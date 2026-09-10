@@ -1,0 +1,5 @@
+# Mudlet / robocze
+*.tmp
+*.bak
+*~
+.DS_Store
