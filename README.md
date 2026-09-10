@@ -2,7 +2,7 @@
 
 Zestaw skryptów do polskiego MUD-a **Warlock**, trzymany w plikach i pod gitem,
 ładowany do Mudleta jedną linijką. Zamiast klikać w edytorze Mudleta (Alt+E)
-i eksportować XML-e, edytujesz pliki `.lua` i wpisujesz w grze `wlreload`.
+i eksportować XML-e, edytujesz pliki `.lua` i wpisujesz w grze `reload`.
 
 Testowane pod **Mudlet 4.19.1**, profil `Warlock`.
 
@@ -10,11 +10,14 @@ Testowane pod **Mudlet 4.19.1**, profil `Warlock`.
 
 ## Szybki start
 
-1. Mudlet → **Alt+E** → zakładka **Scripts** → **Add Item**, nazwa np. `wl-bootstrap`.
-2. Wklej treść z sekcji [Bootstrap](#bootstrap) na końcu tego pliku, **Save**.
+> Pierwszy raz? Weź **`MANUAL.md`** — to samo, ale krok po kroku, z opisem
+> każdego kliknięcia i co robić, gdy coś nie zadziała.
+
+1. Mudlet → **Alt+E** → **Ctrl+3** (sekcja Scripts) → **Add Item**, nazwa `wl-bootstrap`.
+2. Wklej treść z sekcji [Bootstrap](#bootstrap) na końcu tego pliku, **Ctrl+S**, potem **Ctrl+Shift+S**.
 3. W oknie gry wpisz `wl` — powinno wypisać status.
 
-Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `wlreload`.
+Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 
 ### Komendy w grze
 
@@ -24,7 +27,7 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `wlreload`.
 | `wl` | status: ile czego się załadowało, które gałęzie są włączone |
 | `wl konflikty` | wypisuje kolizje wewnątrz starego zestawu (te same skróty klawiszowe, te same aliasy) |
 
-> **`reload` to nie to samo co `/reload`.** Ten ze ukośnikiem należy do paczki
+> **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
 > Nasz alias to gołe `reload`, bez ukośnika — sprawdzone, że żaden ze 164
 > wzorców aliasów starego zestawu go nie łapie. To istotne, bo Mudlet odpala
@@ -55,6 +58,8 @@ tools/
   migrate.py              generator modułów z XML-a
   tests/unit.lua          testy jednostkowe rdzenia
   tests/smoke.lua         pełne załadowanie na zaślepkach API
+MANUAL.md                 instrukcja krok po kroku (dla użytkownika)
+CLAUDE.md                 kontekst projektu i zasady pracy
 MIGRACJA-UWAGI.md         lista uwag z migracji — do decyzji
 MIGRACJA-RAPORT.md        statystyki migracji (generowany)
 ```
@@ -81,7 +86,7 @@ Wszystko, co zestaw tworzy w Mudlecie, to obiekty **tymczasowe**
 3. ładuje się rdzeń, potem gałęzie legacy, potem Twoje moduły,
 4. leci podsumowanie.
 
-Dzięki temu `wlreload` można wciskać ile się chce — liczba zarejestrowanych
+Dzięki temu `reload` można wciskać ile się chce — liczba zarejestrowanych
 rzeczy się nie zmienia. Jest na to test (`tools/tests/smoke.lua` ładuje zestaw
 trzy razy i porównuje stany).
 
@@ -164,7 +169,7 @@ Kolejność dla gałęzi, którą chcesz przenieść (na przykładzie `user`):
    albo po prostu skopiuj katalog `~/.config/mudlet/profiles/Warlock`.
 2. Alt+E → usuń z profilu elementy tej gałęzi.
 3. W `modules/legacy/manifest.lua` ustaw `user = true`.
-4. W grze: `wlreload`, potem `wl` — sprawdź, czy liczby się zgadzają.
+4. W grze: `reload`, potem `wl` — sprawdź, czy liczby się zgadzają.
 
 Zanim to zrobisz, przeczytaj `MIGRACJA-UWAGI.md` — punkt **A1** opisuje, że
 w profilu **cały zestaw jest dziś zduplikowany** i wszystko odpala się dwa razy.
@@ -179,7 +184,7 @@ w `modules/legacy/` są generowane i zostaną nadpisane.
 
 1. Skopiuj `modules/przyklad.lua` na własną nazwę.
 2. Dopisz nazwę pliku do listy w `modules/enabled.lua`.
-3. `wlreload`.
+3. `reload`.
 
 Moduł to plik zwracający funkcję przyjmującą `wl`:
 
@@ -301,4 +306,4 @@ wl_bootstrap()
 
 Skrypt Mudleta wykonuje się przy zapisie i przy starcie profilu, więc zestaw
 ładuje się sam po każdym uruchomieniu Mudleta. W trakcie gry przeładowujesz
-go aliasem `wlreload` — bootstrapa nie trzeba już dotykać.
+go aliasem `reload` — bootstrapa nie trzeba już dotykać.

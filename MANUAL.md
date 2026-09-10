@@ -1,0 +1,340 @@
+# Instrukcja obsługi — krok po kroku
+
+Ta instrukcja zakłada, że nie robiłeś wcześniej nic w edytorze Mudleta.
+Nie musisz nic umieć z Lua ani z gita. Przejdź punkty po kolei.
+
+Napisana pod **Mudlet 4.19.1** z angielskim interfejsem (taki masz ustawiony)
+i profil **Warlock**.
+
+---
+
+## Spis treści
+
+1. [O co w tym chodzi](#1-o-co-w-tym-chodzi)
+2. [Zanim zaczniesz](#2-zanim-zaczniesz)
+3. [Instalacja bootstrapa — raz, 8 kliknięć](#3-instalacja-bootstrapa)
+4. [Sprawdzenie, czy działa](#4-sprawdzenie-czy-działa)
+5. [Codzienne używanie](#5-codzienne-używanie)
+6. [Kiedy coś nie działa](#6-kiedy-coś-nie-działa)
+7. [Jak to wyłączyć albo usunąć](#7-jak-to-wyłączyć-albo-usunąć)
+8. [Słowniczek](#8-słowniczek)
+
+---
+
+## 1. O co w tym chodzi
+
+Do tej pory Twoje triggery i aliasy siedziały **w środku Mudleta** — klikałeś je
+w edytorze, a żeby zrobić kopię, eksportowałeś XML-a. Problemy: nie widać
+historii zmian, trudno cokolwiek porównać, łatwo o duplikaty.
+
+Teraz będzie tak: skrypty leżą jako **zwykłe pliki tekstowe** w
+`E:\programy\Warlock-scripts\`. Mudlet dostaje **jedną** malutką rzecz —
+tzw. **bootstrap** — którego jedynym zadaniem jest powiedzenie
+„wczytaj sobie pliki z tego katalogu".
+
+```
+   Mudlet                          Dysk
+   ┌──────────────────┐            ┌──────────────────────────────┐
+   │  skrypt          │            │ E:\programy\Warlock-scripts\ │
+   │  "wl-bootstrap"  │ ──czyta──► │   init.lua                   │
+   │  (10 linijek,    │            │   modules\...                │
+   │   wklejasz RAZ)  │            │   (tu pracujemy)             │
+   └──────────────────┘            └──────────────────────────────┘
+```
+
+Bootstrap wklejasz **jeden raz w życiu**. Potem każda zmiana to edycja pliku
+na dysku i wpisanie `reload` w oknie gry. Do edytora Mudleta już nie wracasz.
+
+---
+
+## 2. Zanim zaczniesz
+
+Sprawdź trzy rzeczy:
+
+- [ ] **Katalog istnieje.** Otwórz Eksplorator i wejdź w `E:\programy\Warlock-scripts`.
+      Powinieneś zobaczyć m.in. `init.lua`, folder `modules` i ten plik.
+      Jeśli katalogu nie ma albo jest gdzie indziej — zapamiętaj właściwą ścieżkę,
+      będzie potrzebna w kroku 3.6.
+- [ ] **Mudlet jest uruchomiony** i masz otwarty profil **Warlock**
+      (ten, którym normalnie grasz — nie „Chimera" ani „ArkadiA").
+- [ ] **Kopia bezpieczeństwa profilu.** Nie jest wymagana, bo bootstrap niczego
+      w profilu nie zmienia, ale skoro pierwszy raz — zrób.
+      Najprostszy i najpewniejszy sposób: **zamknij Mudleta** i skopiuj cały
+      katalog `C:\Users\Komputer\.config\mudlet\profiles\Warlock`
+      gdzieś obok (np. jako `Warlock-kopia`). Tyle wystarczy — tam siedzi
+      wszystko: triggery, aliasy, mapa i bazy.
+
+> **Ważne, żeby nie było niespodzianki:** po instalacji bootstrapa **nic Ci się
+> nie zmieni w grze**. Wszystkie gałęzie starego zestawu są na razie wyłączone
+> (celowo — inaczej wszystko odpalałoby się podwójnie). Zobaczysz tylko
+> komunikat startowy. To jest poprawne zachowanie, nie błąd.
+
+---
+
+## 3. Instalacja bootstrapa
+
+### 3.1. Otwórz edytor skryptów
+
+W oknie Mudleta naciśnij **Alt+E**.
+
+Alternatywnie: górne menu **Toolbox** → **Script editor**.
+
+Otworzy się osobne okno „Editor". Na górze ma rząd zakładek:
+**Triggers / Aliases / Scripts / Timers / Keys / Buttons / Variables**.
+
+### 3.2. Przejdź do sekcji **Scripts**
+
+Naciśnij **Ctrl+3**. To najpewniejszy sposób — Mudlet ma stałe skróty na
+sekcje edytora: Triggers = Ctrl+1, Aliases = Ctrl+2, **Scripts = Ctrl+3**,
+Timers = Ctrl+4, Keys = Ctrl+5.
+
+(Można też kliknąć przycisk **Scripts** na górnym pasku okna Editor.)
+
+Po lewej stronie zobaczysz listę istniejących skryptów (`gui-drop`,
+`deleteOldProfiles`, `warlock_scripts` i inne). **Niczego z tej listy nie ruszaj.**
+
+### 3.3. Kliknij pustą przestrzeń pod listą
+
+To ważne: chodzi o to, żeby nowy skrypt powstał na **samej górze** drzewa,
+a nie w środku istniejącego folderu.
+
+Kliknij na **pustym miejscu poniżej ostatniej pozycji** na liście po lewej.
+Nic nie powinno być podświetlone.
+
+### 3.4. Kliknij **Add Item**
+
+Przycisk **Add Item** jest na pasku narzędzi u góry okna Editor
+(ikonka z zieloną kropką / plusem — najedź myszką, pokaże się podpowiedź
+„Add Item").
+
+Na liście pojawi się nowa pozycja o nazwie `New script`.
+
+### 3.5. Wpisz nazwę
+
+Po prawej stronie, w polu **Name:** (u samej góry), wpisz:
+
+```
+wl-bootstrap
+```
+
+### 3.6. Wklej kod
+
+Poniżej pola z nazwą jest duże białe pole na kod (pod sekcją
+„Event Handler" — tej sekcji **nie dotykaj**, zostaw pustą).
+
+Kliknij w to duże pole i wklej **całość** poniższego kodu:
+
+```lua
+-- Bootstrap zestawu Warlock-scripts.
+-- Jedyne zadanie: wskazać katalog repozytorium i załadować init.lua.
+-- Wszystko inne dzieje się w plikach na dysku.
+
+local WL_ROOT = "e:/programy/Warlock-scripts"
+
+function wl_bootstrap()
+  local entry = WL_ROOT .. "/init.lua"
+
+  local f = io.open(entry, "r")
+  if not f then
+    cecho("\n<red>[wl] nie znalazlem " .. entry ..
+          " - sprawdz sciezke WL_ROOT w skrypcie wl-bootstrap.<reset>\n")
+    return
+  end
+  f:close()
+
+  local chunk, err = loadfile(entry)
+  if not chunk then
+    cecho("\n<red>[wl] blad skladni w init.lua:<reset>\n" .. tostring(err) .. "\n")
+    return
+  end
+
+  local ok, err2 = pcall(chunk)
+  if not ok then
+    cecho("\n<red>[wl] blad przy ladowaniu:<reset>\n" .. tostring(err2) .. "\n")
+  end
+end
+
+wl_bootstrap()
+```
+
+> **Uwaga na ścieżkę.** W linijce `local WL_ROOT = ...` są **ukośniki w prawo**
+> (`/`), nie w lewo (`\`), i **mała litera** `e:`. Tak ma być — Mudlet tak lubi.
+> Jeśli Twój katalog jest gdzie indziej, zmień **tylko tę jedną linijkę**,
+> np. na `local WL_ROOT = "d:/gry/Warlock-scripts"`.
+
+### 3.7. Zapisz skrypt
+
+Kliknij **Save Script** na pasku narzędzi (ikonka dyskietki),
+albo naciśnij **Ctrl+S**.
+
+**W tym momencie skrypt się wykonuje.** Jeśli wszystko poszło dobrze, w oknie
+gry (tym z tyłu) pojawi się komunikat — sprawdzisz go w kroku 4.
+
+### 3.8. Zapisz profil
+
+Naciśnij **Ctrl+Shift+S** (albo przycisk **Save Profile**).
+
+Dzięki temu bootstrap przetrwa restart Mudleta. **To jedyny raz, kiedy musisz
+o tym pamiętać.**
+
+Zamknij okno Editor (Alt+E albo krzyżyk).
+
+---
+
+## 4. Sprawdzenie, czy działa
+
+Wróć do okna gry, kliknij w linijkę do wpisywania komend i wpisz:
+
+```
+wl
+```
+
+Powinieneś zobaczyć mniej więcej to:
+
+```
+(wl): zaladowanie #1: triggery 0, aliasy 4, keybindy 0, skrypty 0 (pominieto nieaktywnych: 0)
+    [  ]  legacy/mudlet_builtin  wylaczone (8 plikow, 15 elementow) - modules/legacy/manifest.lua
+    [  ]  legacy/warlock_scripts wylaczone (34 plikow, 260 elementow) - modules/legacy/manifest.lua
+    [  ]  legacy/user            wylaczone (22 plikow, 111 elementow) - modules/legacy/manifest.lua
+    komendy: reload lub wlreload (przeladuj), wl (status), wl konflikty
+```
+
+Jak to czytać:
+
+| fragment | znaczenie |
+|---|---|
+| `zaladowanie #1` | licznik przeładowań w tej sesji Mudleta |
+| `aliasy 4` | 4 aliasy sterujące: `reload`, `wlreload`, `wl`, `wl konflikty` |
+| `triggery 0` | nic ze starego zestawu nie jest jeszcze włączone — **tak ma być** |
+| `[  ]` na początku wiersza | gałąź **wyłączona** (włączona ma `[wl]` i jest zielona) |
+| `pominieto nieaktywnych` | elementy, które w Mudlecie i tak były wyłączone |
+
+**Jeśli to widzisz — gotowe.** Bootstrap działa i nigdy więcej go nie dotkniesz.
+
+Sprawdź jeszcze dwie komendy:
+
+- `reload` → powinno napisać `sprzatniete po poprzednim zaladowaniu: ...`
+  i znowu wypisać status. Możesz to wciskać ile chcesz — liczby się nie zmienią,
+  duplikatów nie będzie.
+- `wl konflikty` → wypisze miejsca, gdzie stary zestaw sam ze sobą koliduje
+  (np. `Ctrl+1` przypisany do dwóch różnych rzeczy).
+
+---
+
+## 5. Codzienne używanie
+
+Od teraz cykl pracy wygląda tak:
+
+```
+   1. plik na dysku się zmienia          2. w grze wpisujesz
+      (ja go edytuję albo Ty)      ────►    reload
+                                                 │
+                                                 ▼
+                                    3. zmiana działa od razu
+```
+
+**Nie musisz** restartować Mudleta. **Nie musisz** wchodzić w Alt+E.
+**Nie musisz** nic zapisywać w Mudlecie.
+
+Po restarcie Mudleta zestaw ładuje się sam (bootstrap odpala się przy starcie
+profilu).
+
+### Trzy komendy, które warto pamiętać
+
+| komenda | kiedy |
+|---|---|
+| `reload` | po każdej zmianie w plikach |
+| `wl` | gdy chcesz sprawdzić, co jest załadowane |
+| `wl konflikty` | gdy coś odpala się podwójnie albo dziwnie |
+
+> **`reload` to nie to samo co `/reload`.** Ten drugi, z ukośnikiem, należy do
+> paczki `warlock_scripts` i przeładowuje **jej** pliki — zostaw go w spokoju.
+
+---
+
+## 6. Kiedy coś nie działa
+
+Komunikaty na czerwono w oknie gry to nie katastrofa — one dokładnie mówią,
+co jest nie tak.
+
+| co widzisz | co to znaczy | co zrobić |
+|---|---|---|
+| `[wl] nie znalazlem e:/programy/Warlock-scripts/init.lua` | zła ścieżka w bootstrapie | Alt+E → Scripts → `wl-bootstrap` → popraw linijkę `WL_ROOT` → Ctrl+S |
+| `[wl] blad skladni w init.lua` | plik na dysku jest uszkodzony | napisz mi — podaj treść komunikatu |
+| `[wl] blad przy ladowaniu` | coś się wywaliło w trakcie ładowania | j.w. |
+| nic się nie dzieje po wpisaniu `wl` | bootstrap się nie wykonał | Alt+E → Scripts → kliknij `wl-bootstrap` → Ctrl+S (zapis = wykonanie) |
+| `wl` idzie do gry jako komenda (MUD odpowiada „Nie rozumiem") | j.w. — aliasy nie są zarejestrowane | j.w. |
+| po `reload` liczby rosną z każdym razem | to byłby błąd — **zgłoś mi natychmiast** | — |
+
+### Gdzie szukać szczegółów błędu
+
+W oknie Editor (Alt+E) jest sekcja **Errors** — obok Triggers, Aliases,
+Scripts itd. Mudlet wypisuje tam błędy Lua razem z numerami linii.
+Jeśli mi stamtąd wkleisz tekst, od razu wiem, co naprawić.
+
+Drugie źródło to komunikaty na czerwono bezpośrednio w oknie gry — te też
+warto po prostu skopiować i wkleić mi w całości.
+
+### Awaryjne wyłączenie wszystkiego
+
+Gdyby zestaw zaczął przeszkadzać w graniu, wpisz w grze:
+
+```
+lua wl.cleanup()
+```
+
+To ubija wszystko, co zestaw zarejestrował, i zostawia Mudleta w spokoju
+do końca sesji. (`lua ...` to alias Mudleta do wykonywania kodu.)
+
+---
+
+## 7. Jak to wyłączyć albo usunąć
+
+**Na chwilę:** Alt+E → **Scripts** → kliknij `wl-bootstrap` → przycisk
+**Deactivate** na pasku → Ctrl+Shift+S. Po restarcie Mudleta zestaw się nie załaduje.
+
+**Na stałe:** Alt+E → **Scripts** → kliknij `wl-bootstrap` → **Delete Item**
+→ Ctrl+Shift+S.
+
+W obu przypadkach Twój stary zestaw (triggery, aliasy, keybindy w profilu)
+zostaje nietknięty i działa jak działał — bo bootstrap nigdy go nie ruszał.
+
+---
+
+## 8. Słowniczek
+
+**Bootstrap** — mały skrypt-rozrusznik. Nie robi nic sam, tylko wskazuje, skąd
+wczytać właściwe rzeczy.
+
+**Profil** — w Mudlecie osobny „zestaw ustawień na grę". Masz trzy: `Warlock`,
+`Chimera`, `ArkadiA`. Wszystko, co tu robimy, dotyczy tylko `Warlock`.
+
+**Trigger** — reakcja na tekst z gry („gdy zobaczysz X, zrób Y").
+
+**Alias** — skrót na komendę („gdy wpiszę `/wor`, wyślij trzy komendy po kolei").
+
+**Keybind** — to samo, ale na klawisz (np. Ctrl+1).
+
+**Skrypt** — kod, który wykonuje się raz przy ładowaniu i zwykle definiuje
+funkcje używane przez triggery i aliasy.
+
+**Gałąź / manifest** — stary zestaw jest podzielony na trzy części
+(`user` = Twoje własne rzeczy, `warlock_scripts` = paczka z internetu,
+`mudlet_builtin` = rzeczy Mudleta). W pliku `modules/legacy/manifest.lua`
+decydujesz, które z nich mają się ładować z plików. **Na razie wszystkie są
+wyłączone i nie zmieniaj tego bez uzgodnienia** — powód jest opisany
+w `MIGRACJA-UWAGI.md`, punkt A1.
+
+**`reload`** — przeładowanie zestawu z plików. Sprząta po poprzednim
+załadowaniu, więc nie da się zrobić duplikatów.
+
+---
+
+## Co dalej
+
+Gdy chcesz nowy skrypt albo automatyzację — wklej mi log z gry
+(surowy tekst tego, co wypisuje MUD) i powiedz, co ma się dziać.
+Resztą zajmę się ja: napiszę moduł, sprawdzę, czy nie gryzie się ze starym
+zestawem, i powiem Ci, co wpisać. Ty wpisujesz `reload`.
+
+Zasady i kontekst naszej współpracy są w `CLAUDE.md`.
