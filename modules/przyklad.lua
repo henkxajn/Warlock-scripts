@@ -15,7 +15,10 @@ return function(wl)
 
 -- --- 1. Alias ---------------------------------------------------------------
 
-local aliasSpec = { regex = "^/przyklad$" }
+-- sample = przykladowa komenda; dzieki niej kontrola kolizji sprawdzi tez,
+-- czy nie lapie jej ktorys z aliasow starego zestawu (samo porownanie
+-- wzorcow by tego nie wykrylo).
+local aliasSpec = { regex = "^/przyklad$", sample = "/przyklad" }
 
 if wl.checkConflicts(aliasSpec) then
   wl.remember("aliases", tempAlias(aliasSpec.regex, function()
@@ -37,6 +40,7 @@ local triggerSpec = {
   },
   -- highlight = { fg = "#00ff00", bg = "#000000" },
   -- matchAll  = true,
+  sample = "Witaj w krainie Warlock.",   -- do kontroli kolizji, nie do dzialania
   code = function()
     wl.info("kraina: " .. tostring(matches[2]))
   end,

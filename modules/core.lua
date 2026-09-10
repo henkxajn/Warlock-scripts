@@ -329,17 +329,38 @@ local function loadLegacyIndex()
   return wl._conflicts
 end
 
+-- Sprawdza, czy tekst 'sample' zostalby zlapany przez wzorzec legacy danego typu.
+local function sampleHits(kind, pattern, sample)
+  if kind == "substring" then return string.find(sample, pattern, 1, true) ~= nil end
+  if kind == "begin" then return string.sub(sample, 1, #pattern) == pattern end
+  if kind == "exact" then return sample == pattern end
+  return rexMatches(pattern, sample) == true
+end
+
 -- Zwraca liste kolizji. Sprawdza:
---   * alias: identyczny regex albo taki sam "trzon" komendy
---   * trigger: identyczny wzorzec
---   * key: ten sam kod klawisza + modyfikator
+--   * alias: identyczny regex; a jesli podasz spec.sample (przykladowa komenda)
+--     - takze to, czy ktorykolwiek alias legacy ja lapie,
+--   * trigger: identyczny wzorzec; z spec.sample - czy ktorys wzorzec legacy
+--     zlapalby te sama linie,
+--   * key: ten sam kod klawisza + modyfikator.
+-- spec.sample warto podawac: sama rownosc wzorcow nie wykryje np. tego, ze
+-- nowy '^/z (.+)$' gryzie sie ze starym '^/z (.*)'.
 function wl.findConflicts(spec)
   local legacy = loadLegacyIndex()
   local hits = {}
+  -- Bez rex_pcre nie umiemy sprawdzic wzorcow regex wzgledem probki. Lepiej
+  -- powiedziec to glosno, niz cicho zwrocic "brak kolizji".
+  if spec.sample and rexMatches("a", "a") == nil then
+    wl.warn("brak rex_pcre - sprawdzenie kolizji po probce jest niepelne ("
+            .. tostring(spec.path or spec.regex) .. ")")
+  end
   if spec.regex then
     for _, a in ipairs(legacy.aliases) do
       if a.regex == spec.regex then
         table.insert(hits, string.format("alias '%s' ma identyczny wzorzec jak %s", spec.regex, a.path))
+      elseif spec.sample and rexMatches(a.regex, spec.sample) == true then
+        table.insert(hits, string.format("komende %q lapie tez alias legacy %s (%s)",
+                                         spec.sample, a.path, a.regex))
       end
     end
   end
@@ -347,6 +368,9 @@ function wl.findConflicts(spec)
     for _, t in ipairs(legacy.triggers) do
       if t.pattern == p[2] and t.type == p[1] then
         table.insert(hits, string.format("wzorzec %q wystepuje juz w %s", p[2], t.path))
+      elseif spec.sample and sampleHits(t.type, t.pattern, spec.sample) then
+        table.insert(hits, string.format("linie %q lapie tez trigger legacy %s (%s)",
+                                         spec.sample, t.path, t.pattern))
       end
     end
   end
@@ -422,10 +446,15 @@ function wl.reload()
 end
 
 function wl.registerControlAliases()
-  -- UWAGA: stary zestaw ma juz alias '^/reload$' (paczka warlock_scripts,
-  -- wola load_scripts(true)). Dlatego wlasny alias nazywa sie inaczej -
-  -- gdyby nazwy sie pokryly, Mudlet odpalilby OBA (aliasy nie zatrzymuja sie
-  -- na pierwszym dopasowaniu).
+  -- UWAGA: stary zestaw ma alias '^/reload$' (paczka warlock_scripts, wola
+  -- load_scripts(true)) - to CO INNEGO niz przeladowanie tego zestawu.
+  -- Nasz alias to gole 'reload', bez ukosnika: sprawdzone, ze zaden z 164
+  -- wzorcow aliasow legacy go nie lapie. To istotne, bo Mudlet odpala
+  -- WSZYSTKIE pasujace aliasy, a nie tylko pierwszy.
+  -- 'wlreload' zostaje jako jednoznaczny synonim.
+  wl.remember("aliases", tempAlias("^reload$", function()
+    wl.reload()
+  end))
   wl.remember("aliases", tempAlias("^wlreload$", function()
     wl.reload()
   end))
@@ -456,7 +485,7 @@ function wl.status()
   if wl.problems and #wl.problems > 0 then
     cecho("\n    <orange>problemy przy ladowaniu: " .. #wl.problems .. " (zobacz wyzej)<reset>")
   end
-  cecho("\n    komendy: <cyan>wlreload<reset> (przeladuj), <cyan>wl<reset> (status), <cyan>wl konflikty<reset>\n")
+  cecho("\n    komendy: <cyan>reload<reset> lub <cyan>wlreload<reset> (przeladuj), <cyan>wl<reset> (status), <cyan>wl konflikty<reset>\n")
 end
 
 end

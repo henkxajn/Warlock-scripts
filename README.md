@@ -20,14 +20,16 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `wlreload`.
 
 | komenda | co robi |
 |---|---|
-| `wlreload` | przeładowuje cały zestaw (sprząta stare, ładuje od nowa) |
+| `reload` (albo `wlreload`) | przeładowuje cały zestaw (sprząta stare, ładuje od nowa) |
 | `wl` | status: ile czego się załadowało, które gałęzie są włączone |
 | `wl konflikty` | wypisuje kolizje wewnątrz starego zestawu (te same skróty klawiszowe, te same aliasy) |
 
-> Alias przeładowania nazywa się `wlreload`, a **nie** `/reload` — `/reload`
-> jest już zajęty przez paczkę `warlock_scripts` (woła `load_scripts(true)`).
-> Mudlet odpala **wszystkie** pasujące aliasy, więc ta sama nazwa oznaczałaby,
-> że jedno wpisanie robi dwie różne rzeczy.
+> **`reload` to nie to samo co `/reload`.** Ten ze ukośnikiem należy do paczki
+> `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
+> Nasz alias to gołe `reload`, bez ukośnika — sprawdzone, że żaden ze 164
+> wzorców aliasów starego zestawu go nie łapie. To istotne, bo Mudlet odpala
+> **wszystkie** pasujące aliasy, a nie tylko pierwszy: gdyby nazwy się pokryły,
+> jedno wpisanie robiłoby dwie różne rzeczy naraz.
 
 ---
 
@@ -206,6 +208,20 @@ z modułami) i wypisuje ostrzeżenie, gdy:
 
 Zwraca `true`, gdy czysto. Sprawdzanie działa też dla gałęzi wyłączonych
 w manifeście — bo one nadal siedzą w profilu Mudleta i nadal odpalają.
+
+**Podawaj `sample`.** Porównanie samych wzorców nie wykryje, że nowy
+`^/z (.+)$` gryzie się ze starym `^/z (.*)` — bo to różne napisy. Gdy dopiszesz
+`sample` (przykładowa komenda dla aliasu, przykładowa linia z gry dla triggera),
+rdzeń sprawdzi dodatkowo, czy **którykolwiek** wzorzec legacy złapałby ten sam
+tekst; regexy idą przez `rex_pcre`, czyli ten sam silnik co w Mudlecie:
+
+```lua
+wl.checkConflicts{ regex = "^/zbierz$", sample = "/zbierz" }
+wl.checkConflicts{ patterns = { { "regex", "^Zabiles (.+)\\.$" } },
+                   sample = "Zabiles kobolda." }
+```
+
+Ten drugi przykład od razu pokaże, że linię łapią już triggery `kosztownosci`.
 
 Zajęte skróty warto znać z góry: **F1, F2, F5, F6, F8, F12** oraz większość
 kombinacji z **Ctrl/Alt + cyfra** należy do `warlock_scripts` i do Twoich
