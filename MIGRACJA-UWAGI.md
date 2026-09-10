@@ -209,9 +209,17 @@ Tego bym u siebie nie ruszał, bo aktualizacja paczki i tak nadpisze zmiany.
 
 W PCRE `|` rozdziela **cały** wzorzec, więc to znaczy: „linia zaczyna się od
 `Jestes tak zmeczony`" **albo** „linia kończy się na `a, ze nie mozesz isc
-(w tym kierunku).`". Prawie na pewno chodziło o `zmeczon(y|a)`. Efekt: dla
-postaci żeńskiej `(w tym kierunku)` trafia do `matches[2]` tylko przypadkiem,
-a dla męskiej `matches[2]` jest puste.
+(w tym kierunku).`". Prawie na pewno chodziło o `zmeczon(y|a)`.
+
+**To dotyczy Ciebie bezpośrednio** (postać męska): linia
+`Jestes tak zmeczony, ze nie mozesz isc w tym kierunku.` wpada w pierwszą
+gałąź alternatywy, która **nie ma żadnej grupy przechwytującej** — więc
+trigger owszem odpala `trigger_nie_przeszlismy_func()`, ale `matches[2]`
+jest puste i funkcja nie wie, w którym kierunku nie udało się przejść.
+(Paradoksalnie dla postaci żeńskiej wzorzec działa „poprawnie", bo wpada
+w drugą gałąź — tę z grupą.)
+
+Poprawka po stronie paczki: `^Jestes tak zmeczon(?:y|a), ze nie mozesz isc (w tym kierunku)\.$`
 
 ### C2. Ścieżka do dźwięku z komputera autora paczki
 

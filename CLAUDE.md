@@ -14,12 +14,16 @@ Otwarte decyzje po migracji: `MIGRACJA-UWAGI.md`.
 Te informacje wpływają na to, które komunikaty gry są istotne i jakie formy
 gramatyczne muszą łapać wzorce.
 
-- **Elfka** — postać **żeńska**. To ma realne znaczenie techniczne: Warlock
-  odmienia komunikaty przez rodzaj (`Jestes zmeczona` vs `Jestes zmeczony`,
-  `ledwo zywa` vs `ledwo zywy`). Przy pisaniu wzorców domyślnie celuj w formy
-  żeńskie, a jeśli wzorzec ma być uniwersalny — używaj grup typu `zmeczon(y|a)`.
-  W starym zestawie widać ten podział: triggery `Kondycja [n/14]` (męskie)
-  i `KKondycja [n/14]` (żeńskie), `Zmeczenie [n/10]` i `Zmeczenie Kobieta[n/10]`.
+- **Elf** — postać **męska**. To ma realne znaczenie techniczne: Warlock
+  odmienia komunikaty przez rodzaj (`Jestes zmeczony`, `ledwo zywy`,
+  `Zabiles`, `Poczyniles postepy`). Przy pisaniu wzorców domyślnie celuj
+  w formy **męskie**; jeśli wzorzec ma być uniwersalny (bo dotyczy też innych
+  postaci w lokacji) — używaj grup typu `zmeczon(y|a)`, tak jak robi to stary
+  zestaw w triggerze `moje_cudze_hp`.
+  Uwaga przy czytaniu starego zestawu: triggery `KKondycja [n/14]`
+  i `Zmeczenie Kobieta[n/10]` to warianty żeńskie — dla tej postaci **nigdy się
+  nie odpalą** (to komunikaty w drugiej osobie, więc zawsze o graczu).
+  Istotne są `Kondycja [n/14]` i `Zmeczenie [n/10]`.
 - **Walka:** dwa miecze (styl dwuręczny/dual wield) + magia. Istotne komunikaty:
   ciosy, uniki, parowania, zastawy tarczą, obrażenia, rozbrojenie, równowaga.
 - **Magia:** koncentracja, inkantacje, cooldowny, runy. Stary zestaw ma na to
