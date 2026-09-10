@@ -58,113 +58,125 @@ Nie wymyślamy nowego mechanizmu.
 
 # KROK 0 — porządki
 
-## 0a. Usunięcie zdublowanego zestawu
+## 0a. Wyłączenie zdublowanego zestawu
 
 Folder `2026-02-21#20-32-00` powstał przy imporcie profilu do Mudleta. Zawiera
 kopię **bajt w bajt** rzeczy, które już były w profilu — plus Twoje własne
 rzeczy, których nie ma nigdzie indziej. Obie kopie są aktywne, więc wszystko
 odpala się podwójnie.
 
-Usuwamy **11 podfolderów** (275 elementów). Wszystko, co unikalne, zostaje.
+### Metoda: wyłączamy, nie kasujemy
 
-### Sprawdzian PRZED (żeby zobaczyć różnicę)
+**Deactivate zamiast Delete.** Efekt jest identyczny (sprawdzone w źródłach
+Mudleta: `TTrigger::match`, `TAlias::match` i `TKey::match` zaczynają się od
+`if (isActive())`, a do rzeczy w środku folderu Mudlet w ogóle nie schodzi, gdy
+folder jest wyłączony), ale **wszystko da się cofnąć jednym kliknięciem**.
+Jeśli wyłączysz nie ten folder co trzeba, od razu to zobaczysz — coś przestanie
+działać — i po prostu włączasz z powrotem. Skasowanego nie odzyskasz.
 
-Wpisz w grze:
+Kasować można później, na spokojnie, jak wszystko będzie chodzić.
+
+### Jak się tam dostać
+
+1. W oknie gry: **Alt+E** — otwiera osobne okno **Editor**.
+2. **Dopiero w tym oknie** naciskasz Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+5.
+   (`Alt+3` nie robi nic — to musi być `Ctrl`, i to wewnątrz okna Editor.)
+
+### Gdzie dokładnie jest ten folder
+
+Tak wygląda Twoja lista po lewej stronie — sprawdzone w zapisanym profilu.
+W Triggerach, Aliasach i Keys szukany folder jest **ostatni na liście**:
 
 ```
-lua echo(exists("zgony", "trigger"))
+Ctrl+1  Triggers            Ctrl+2  Aliases
+ 1. warlock_scripts/         1. run-lua-code/
+ 2. kosztownosci             2. deleteOldProfiles/
+ 3. 2026-02-21#20-32-00/ ←   3. enable-accessibility/
+                             4. echo/
+Ctrl+5  Keys                 5. warlock_scripts/
+ 1. warlock_scripts/         6. 2026-02-21#20-32-00/ ←
+ 2. zaslona
+ 3. zaslona off             Ctrl+3  Scripts
+ 4. 2026-02-21#20-32-00/ ←   1. deleteOldProfiles/
+                             2. gui-drop/
+                             3. WarlockScriptsInstaller/
+                             4. warlock_scripts/
+                             5. 2026-02-21#20-32-00/ ←
+                             6. wl-bootstrap
 ```
 
-Powinno pokazać **2**. Po sprzątaniu ma pokazać **1**.
+Kliknij **trójkącik/strzałkę** obok folderu z datą, żeby go rozwinąć.
 
-To samo dla aliasów:
+### Co wyłączyć — 7 folderów
 
-```
-lua echo(exists("help", "alias"))
-```
+Wewnątrz rozwiniętego `2026-02-21#20-32-00` klikasz pozycję i naciskasz
+**Deactivate** na górnym pasku. Nazwa powinna zszarzeć.
 
-Też **2** → potem **1**.
+**Ctrl+1 — Triggers** (1 folder, 170 elementów):
 
-### Kopia bezpieczeństwa
+- [ ] `warlock_scripts`
 
-Zamknij Mudleta i skopiuj katalog
-`C:\Users\Komputer\.config\mudlet\profiles\Warlock` np. jako `Warlock-kopia`.
-Potem uruchom Mudleta z powrotem.
+**Ctrl+2 — Aliases** (5 folderów, 57 elementów):
 
-### ⚠ Jedna rzecz, na którą musisz uważać
+- [ ] `echo`
+- [ ] `run-lua-code`
+- [ ] `enable-accessibility`
+- [ ] `deleteOldProfiles`
+- [ ] `warlock_scripts`
 
-W każdej sekcji jest folder `warlock_scripts` **na górze listy** (ten zostaje!)
-i drugi **wewnątrz** `2026-02-21#20-32-00` (ten usuwamy). Nazywają się tak samo.
+**Ctrl+5 — Keys** (1 folder, 39 elementów):
+
+- [ ] `warlock_scripts`
+
+Potem **Ctrl+Shift+S** (Save Profile).
+
+### ⚠ Jedyne miejsce, gdzie można się pomylić
+
+W każdej sekcji są **dwa** foldery `warlock_scripts`. Ten **na górze listy
+zostaje** — jego nie ruszasz. Ten do wyłączenia jest **wcięty pod folderem
+z datą**:
 
 ```
 Triggers
-├── warlock_scripts          ← ZOSTAJE (nie ruszaj!)
+├── warlock_scripts          ← ZOSTAJE aktywny
 ├── kosztownosci
-└── 2026-02-21#20-32-00      ← ZOSTAJE (nie ruszaj całego!)
-    ├── warlock_scripts      ← TO USUWAMY (jest wcięte, pod folderem z datą)
-    ├── kosztownosci
-    ├── wesparcie
-    └── ... (reszta zostaje)
+└── 2026-02-21#20-32-00      ← ZOSTAJE aktywny (w środku są Twoje rzeczy!)
+    └── warlock_scripts      ← TEN wyłączamy (wcięty, pod datą)
 ```
 
-Rozpoznasz właściwy po tym, że jest **wcięty pod folderem z datą**.
-Folder z datą musi być rozwinięty (kliknij strzałkę/trójkącik obok niego).
+Nie wyłączaj całego folderu z datą — w środku siedzą Twoje własne skrypty
+(Zielnik, Kalendarz, Górnik, 50 aliasów, keybindy z1–z5…).
 
-### Co usunąć — sekcja po sekcji
+### Sprawdzian
 
-Otwórz **Alt+E**. Dla każdego punktu: kliknij pozycję na liście po lewej,
-potem przycisk **Delete Item** na górnym pasku.
+Wpisz w grze `/pomoc`. **Przed** wyłączeniem pomoc wypisuje się **dwa razy**,
+**po** — raz. To samo z każdym innym aliasem paczki.
 
-**Ctrl+1 — Triggers** — rozwiń `2026-02-21#20-32-00`, usuń w środku:
+Uwaga: `exists("zgony", "trigger")` po samym *wyłączeniu* nadal pokaże **2**,
+bo liczy zarejestrowane pozycje niezależnie od tego, czy są aktywne. Na 1
+zejdzie dopiero po skasowaniu. Do sprawdzenia „czy przestało się dublować"
+używaj `/pomoc`.
 
-- [ ] `warlock_scripts` (170 elementów)
+### Sekcja Scripts — osobna sprawa
 
-**Ctrl+2 — Aliases** — rozwiń `2026-02-21#20-32-00`, usuń w środku:
+W Scripts też są 4 duplikaty (`gui-drop`, `deleteOldProfiles`,
+`warlock_scripts`, `WarlockScriptsInstaller`), ale tam **wyłączenie nic nie
+da**: Mudlet wykonuje ciało skryptu przy wczytywaniu profilu niezależnie od
+tego, czy jest aktywny (flaga rządzi tylko obsługą zdarzeń — sprawdzone
+w `XMLimport::readScript` i `TScript::setScript`).
 
-- [ ] `echo` (4)
-- [ ] `run-lua-code` (1)
-- [ ] `enable-accessibility` (2)
-- [ ] `deleteOldProfiles` (1)
-- [ ] `warlock_scripts` (49)
+Na szczęście akurat tam duplikacja jest nieszkodliwa: te skrypty tylko
+definiują funkcje, więc drugi przebieg nadpisuje to samo. `warlock_scripts/init`
+to `require("warlock_scripts")`, a Lua i tak cache'uje moduły. **Zostaw je
+na razie w spokoju** — skasujemy przy okazji.
 
-**Ctrl+3 — Scripts** — rozwiń `2026-02-21#20-32-00`, usuń w środku:
+### Przy okazji: `wl-bootstrap` jest oznaczony jako nieaktywny
 
-- [ ] `gui-drop` (6)
-- [ ] `deleteOldProfiles` (1)
-- [ ] `warlock_scripts` (1)
-- [ ] `WarlockScriptsInstaller` (1)
+W zapisanym profilu ma `isActive="no"`. Zestaw i tak się ładuje (ciało skryptu
+wykonuje się niezależnie od flagi), ale to myli i zablokowałoby obsługę zdarzeń,
+gdybyśmy kiedyś ją dodali.
 
-**Ctrl+5 — Keys** — rozwiń `2026-02-21#20-32-00`, usuń w środku:
-
-- [ ] `warlock_scripts` (39)
-
-### Zapisz i sprawdź
-
-1. **Ctrl+Shift+S** (Save Profile).
-2. W grze: `lua echo(exists("zgony", "trigger"))` → ma być **1**.
-3. W grze: `lua echo(exists("help", "alias"))` → ma być **1**.
-4. Wpisz `/pomoc` — pomoc ma się wypisać **raz**, nie dwa razy.
-
-### Czego NIE usuwać
-
-Te rzeczy istnieją **tylko** w folderze z datą — to Twoje własne skrypty:
-
-- **Triggers:** kosztownosci, kosztownosci2, wesparcie, pogrzebki,
-  modlitwa gotowa, sfera czar, niewielkie rana, unik, zauwazalna rana,
-  spora rane, masakra / śmierć, spece, swietlista lanca,
-  leczenie najma kolory, spodnie, lowca, ziola,
-  wykonujesz inna czynnosc, w ciele nie ma, Znalazles, start oceny,
-  koniec oceny, zbieraj linie
-- **Aliases:** 50 pozycji (balon, sloik, wor, dob, tab, lowiectwo,
-  skladniki do sakwy, czas, kosci, wez rudy…)
-- **Scripts:** licznik pogrzebow, efekty/, Geyser, TabletPanel v13/v14/v15,
-  Zielnik (4 wersje), Lazik zielarz (2 wersje), Pojemniki, Zielnik nowy,
-  Jubiler, Kalendarz najnowszy, Gornik
-- **Keys:** z1–z5, mieso i skory do/z plecaka, gzabij wszystkich, kowal,
-  symbole, oceniaj, plecak, medytuj, jedzenie i picie, zlecenia,
-  narozkaz przejdz przed indre, przejdz przed najemnika
-
----
+**Napraw:** Ctrl+3 → kliknij `wl-bootstrap` → **Activate** → Ctrl+Shift+S.
 
 ## 0b. Drobne usterki — czekam na Twoje decyzje
 
