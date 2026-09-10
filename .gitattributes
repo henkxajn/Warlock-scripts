@@ -1,0 +1,3 @@
+# Zadnej konwersji koncow linii - legacy/ ma zostac bajt w bajt taki,
+# jaki wyszedl z Mudleta, a pliki .lua i tak dzialaja z LF.
+* -text

@@ -1,0 +1,459 @@
+-- ---------------------------------------------------------------------------
+-- modules/core.lua - rdzen zestawu.
+--
+-- Odpowiada za:
+--   * centralny rejestr ID (wl.ids) i sprzatanie przy przeladowaniu
+--   * wierne mapowanie definicji z Mudleta na temp*-API (patrz README)
+--   * alias przeladowania
+--   * wykrywanie kolizji nowych modulow ze starym zestawem
+--
+-- Ten plik jest pisany recznie. Pliki w modules/legacy/<galaz>/ sa generowane
+-- przez tools/migrate.py i nie nalezy ich edytowac.
+-- ---------------------------------------------------------------------------
+
+return function(wl)
+
+-- ===========================================================================
+-- 1. Rejestr ID + sprzatanie
+-- ===========================================================================
+
+-- wl.ids zyje w _G.wl, wiec przezywa przeladowanie pliku init.lua.
+-- Kazdy temp* zwraca ID; trzymamy je wszystkie, zeby przy nastepnym
+-- zaladowaniu zabic dokladnie to, co sami stworzylismy - i nic wiecej.
+
+function wl.remember(kind, id)
+  if type(id) == "number" and id > 0 then
+    table.insert(wl.ids[kind], id)
+    return id
+  end
+  wl.warn(string.format("nie udalo sie utworzyc %s (zwrocono %s)", kind, tostring(id)))
+  return nil
+end
+
+function wl.cleanup()
+  local killed = { triggers = 0, aliases = 0, keys = 0, handlers = 0 }
+  for _, id in ipairs(wl.ids.triggers or {}) do
+    if pcall(killTrigger, tostring(id)) then killed.triggers = killed.triggers + 1 end
+  end
+  for _, id in ipairs(wl.ids.aliases or {}) do
+    if pcall(killAlias, tostring(id)) then killed.aliases = killed.aliases + 1 end
+  end
+  -- UWAGA: killKey przyjmuje NAZWE, a temp-keye Mudlet nazywa numerem swojego ID.
+  for _, id in ipairs(wl.ids.keys or {}) do
+    if pcall(killKey, tostring(id)) then killed.keys = killed.keys + 1 end
+  end
+  for _, id in ipairs(wl.ids.handlers or {}) do
+    if pcall(killAnonymousEventHandler, id) then killed.handlers = killed.handlers + 1 end
+  end
+  wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {} }
+  return killed
+end
+
+-- ===========================================================================
+-- 2. Komunikaty
+-- ===========================================================================
+
+function wl.info(msg)
+  cecho("\n<DeepSkyBlue>(wl)<reset>: " .. msg)
+end
+
+function wl.warn(msg)
+  cecho("\n<DeepSkyBlue>(wl)<orange>: " .. msg .. "<reset>")
+  wl.problems = wl.problems or {}
+  table.insert(wl.problems, msg)
+end
+
+-- ===========================================================================
+-- 3. Konwersja wzorcow
+-- ===========================================================================
+
+-- Wzorzec doslowny -> rownowazny PCRE. Escapujemy wylacznie ASCII spoza
+-- [A-Za-z0-9_]; bajty UTF-8 zostaja nietkniete (Mudlet kompiluje wzorce
+-- z PCRE_UTF8|PCRE_UCP, wiec backslash przed bajtem ciagu dalszego psulby je).
+local function escapeLiteral(text)
+  return (text:gsub("[^%w_]", function(c)
+    if c:byte() < 128 then return "\\" .. c end
+    return c
+  end))
+end
+
+-- Mudlet trzyma typ wzorca osobno. tempComplexRegexTrigger obsluguje tylko
+-- PCRE, wiec wzorce doslowne zamieniamy na rownowazne PCRE:
+--   substring "abc"  -> abc            (dopasowanie w dowolnym miejscu linii)
+--   begin     "abc"  -> ^abc           (PCRE bez MULTILINE = poczatek linii)
+--   exact     "abc"  -> ^abc$          (Mudlet obcina konczace \n, $ tez)
+-- Zestaw grup przechwytujacych sie nie zmienia: matches[1] jest identyczne
+-- jak w oryginale (odpowiednio: wzorzec / wzorzec / cala linia).
+local function toRegex(kind, pattern)
+  if kind == "regex" then return pattern end
+  if kind == "substring" then return escapeLiteral(pattern) end
+  if kind == "begin" then return "^" .. escapeLiteral(pattern) end
+  if kind == "exact" then return "^" .. escapeLiteral(pattern) .. "$" end
+  error("nieobslugiwany typ wzorca: " .. tostring(kind))
+end
+
+-- ===========================================================================
+-- 4. Emulacja lancucha trigger-rodzic -> trigger-dziecko
+-- ===========================================================================
+-- W Mudlecie trigger zagniezdzony jest sprawdzany TYLKO wtedy, gdy rodzic
+-- dopasowal sie do TEJ SAMEJ linii (TTrigger::match: "if (conditionMet ...)
+-- for (auto trigger : *mpMyChildrenList)"). Wzorce w obrebie jednego rodzica
+-- lacza sie przez OR, kolejne poziomy zagniezdzenia przez AND.
+-- temp*-triggery sa zawsze plaskie, wiec ten warunek sprawdzamy w kodzie.
+
+local rexCache = {}
+
+local function rexMatches(pattern, subject)
+  local engine = rawget(_G, "rex_pcre") or rawget(_G, "rex")
+  if not engine then return nil end          -- nil = nie umiem ocenic
+  local re = rexCache[pattern]
+  if re == nil then
+    local ok, compiled = pcall(engine.new, pattern)
+    re = ok and compiled or false
+    rexCache[pattern] = re
+  end
+  if re == false then return nil end
+  local ok, from = pcall(function() return re:find(subject) end)
+  if not ok then return nil end
+  return from ~= nil
+end
+
+local function ancestorMatches(anc, currentLine)
+  for _, p in ipairs(anc.patterns) do
+    local kind, pat = p[1], p[2]
+    if kind == "substring" then
+      if string.find(currentLine, pat, 1, true) then return true end
+    elseif kind == "begin" then
+      if string.sub(currentLine, 1, #pat) == pat then return true end
+    elseif kind == "exact" then
+      if currentLine == pat then return true end
+    elseif kind == "regex" then
+      local m = rexMatches(pat, currentLine)
+      if m == nil then
+        -- Brak rex_pcre: nie potrafimy odtworzyc warunku rodzica. Zachowujemy
+        -- sie zachowawczo (nie odpalamy), bo falszywe odpalenie triggera
+        -- lancuchowego jest grozniejsze niz jego brak.
+        wl.warn("brak rex_pcre - trigger lancuchowy '" .. tostring(anc.name)
+                .. "' nie zostanie odpalony")
+        return false
+      end
+      if m then return true end
+    end
+  end
+  return false
+end
+
+local function chainGuard(parents, fn)
+  return function()
+    local currentLine = line or ""
+    for i = 1, #parents do
+      if not ancestorMatches(parents[i], currentLine) then return end
+    end
+    return fn()
+  end
+end
+
+-- ===========================================================================
+-- 5. Rejestracja elementow
+-- ===========================================================================
+
+wl.stats = wl.stats or {}
+
+local function skip(spec, why)
+  wl.stats.skipped = (wl.stats.skipped or 0) + 1
+  wl.stats.skipReasons = wl.stats.skipReasons or {}
+  wl.stats.skipReasons[why] = (wl.stats.skipReasons[why] or 0) + 1
+end
+
+-- Pole "command" w triggerze/aliasie/keybindzie: Mudlet najpierw WYSYLA
+-- komende (Host::send(cmd) - z rozwijaniem aliasow), a dopiero potem
+-- uruchamia skrypt. expandAlias(cmd) to dokladnie to samo wywolanie.
+local function withCommand(spec, fn)
+  local cmd = spec.command
+  if not cmd or cmd == "" then return fn end
+  return function()
+    expandAlias(cmd)
+    return fn()
+  end
+end
+
+-- Elementy, ktorych oryginal ma blad skladni Lua, generator zapisuje jako
+-- brokenCode (tekst 1:1, bez poprawek). Probujemy je skompilowac tak, jak
+-- robi to Mudlet - i tak samo glosno zglaszamy blad.
+local function resolveCode(spec)
+  if spec.brokenCode then
+    local f, err = loadstring(spec.brokenCode, "@" .. tostring(spec.path))
+    if not f then
+      wl.warn("blad skladni w oryginalnym kodzie " .. tostring(spec.path)
+              .. ": " .. tostring(err))
+      return nil
+    end
+    return f
+  end
+  return spec.code
+end
+
+local function needsComplex(spec)
+  return #spec.patterns > 1
+      or spec.multiline or spec.matchAll or spec.filter
+      or spec.highlight ~= nil or spec.sound ~= nil
+      or (spec.fireLength or 0) ~= 0
+      or (spec.lineDelta or 0) ~= 0
+end
+
+function wl.trigger(spec)
+  if not spec.active then return skip(spec, "nieaktywne") end
+  if #spec.patterns == 0 then return skip(spec, "brak wzorcow") end
+  local code = resolveCode(spec)
+  if not code then return skip(spec, "blad skladni w oryginale") end
+
+  local fn = withCommand(spec, code)
+  if spec.parents and #spec.parents > 0 then
+    fn = chainGuard(spec.parents, fn)
+  end
+
+  if not needsComplex(spec) then
+    -- Jeden wzorzec, zero opcji: uzywamy natywnej funkcji dla danego typu.
+    -- To najwierniejsza i najszybsza sciezka (bez konwersji na PCRE).
+    local kind, pat = spec.patterns[1][1], spec.patterns[1][2]
+    local id
+    if kind == "regex" then id = tempRegexTrigger(pat, fn)
+    elseif kind == "substring" then id = tempTrigger(pat, fn)
+    elseif kind == "begin" then id = tempBeginOfLineTrigger(pat, fn)
+    elseif kind == "exact" then id = tempExactMatchTrigger(pat, fn)
+    elseif kind == "prompt" then id = tempPromptTrigger(fn)
+    else
+      return wl.warn("nieobslugiwany typ wzorca '" .. tostring(kind)
+                     .. "' w " .. spec.path)
+    end
+    wl.remember("triggers", id)
+    wl.stats.triggers = (wl.stats.triggers or 0) + 1
+    return id
+  end
+
+  -- Sciezka pelna: tempComplexRegexTrigger odwzorowuje wszystkie opcje
+  -- (multiline, /g, podswietlanie, dzwiek, fireLength, lineDelta) tym samym
+  -- kodem C++, ktory obsluguje oryginalne triggery.
+  --
+  -- Wywolane po raz drugi z ta sama nazwa DOKLADA wzorzec do istniejacego
+  -- triggera i tworzy nowy obiekt - stary trzeba ubic samemu, inaczej zostaje
+  -- duplikat. Nazwa zawiera numer zaladowania, zeby nie trafic na osierocony
+  -- trigger z poprzedniej sesji.
+  local name = string.format("wl#%d:%s", wl.loadId, spec.path)
+  local hlFg, hlBg = 0, 0
+  if spec.highlight then
+    hlFg = spec.highlight.fg
+    hlBg = spec.highlight.bg
+    -- Mudlet wlacza podswietlanie tylko gdy OBA argumenty sa stringami.
+    if not hlFg or hlFg == "" or not hlBg or hlBg == "" then
+      wl.warn("niepelne kolory podswietlenia w " .. spec.path .. " - pomijam podswietlanie")
+      hlFg, hlBg = 0, 0
+    end
+  end
+
+  local prev, id = nil, nil
+  for _, p in ipairs(spec.patterns) do
+    id = tempComplexRegexTrigger(
+      name,                              --  1 nazwa (klucz akumulacji wzorcow)
+      toRegex(p[1], p[2]),               --  2 wzorzec PCRE
+      fn,                                --  3 kod
+      spec.multiline and 1 or 0,         --  4 multiline (AND miedzy liniami)
+      0, 0,                              --  5,6 color-trigger: liczba = wylaczony
+      spec.filter and 1 or 0,            --  7 filter
+      spec.matchAll and 1 or 0,          --  8 /g
+      hlFg, hlBg,                        --  9,10 podswietlanie: string = wlaczone
+      spec.sound or 0,                   -- 11 plik dzwiekowy: string = wlaczony
+      spec.fireLength or 0,              -- 12 fireLength (mStayOpen)
+      spec.lineDelta or 0)               -- 13 lineDelta
+    if prev then pcall(killTrigger, tostring(prev)) end
+    prev = id
+  end
+  wl.remember("triggers", id)
+  wl.stats.triggers = (wl.stats.triggers or 0) + 1
+  return id
+end
+
+function wl.alias(spec)
+  if not spec.active then return skip(spec, "nieaktywne") end
+  local code = resolveCode(spec)
+  if not code then return skip(spec, "blad skladni w oryginale") end
+  local id = tempAlias(spec.regex, withCommand(spec, code))
+  wl.remember("aliases", id)
+  wl.stats.aliases = (wl.stats.aliases or 0) + 1
+  return id
+end
+
+function wl.key(spec)
+  if not spec.active then return skip(spec, "nieaktywne") end
+  -- tempKey(modyfikator, kod, kod_lua) - trzy argumenty, inaczej Mudlet
+  -- potraktuje pierwszy argument jako kod klawisza.
+  local code = resolveCode(spec)
+  if not code then return skip(spec, "blad skladni w oryginale") end
+  local id = tempKey(spec.keyModifier or 0, spec.keyCode, withCommand(spec, code))
+  wl.remember("keys", id)
+  wl.stats.keys = (wl.stats.keys or 0) + 1
+  return id
+end
+
+function wl.script(spec)
+  if not spec.active then return skip(spec, "nieaktywne") end
+  -- Skrypt Mudleta wykonuje sie raz, w momencie kompilacji (TLuaInterpreter::
+  -- compile robi luaL_loadbuffer + lua_pcall). Tutaj tak samo: uruchamiamy
+  -- cialo od razu, zeby zdefiniowalo swoje globalne funkcje.
+  local code = resolveCode(spec)
+  if not code then return skip(spec, "blad skladni w oryginale") end
+  local ok, err = pcall(code)
+  if not ok then
+    wl.warn("blad w skrypcie " .. spec.path .. ": " .. tostring(err))
+    return
+  end
+  -- eventHandlerList: Mudlet wola globalna funkcje o nazwie skryptu.
+  for _, ev in ipairs(spec.events or {}) do
+    local hid = registerAnonymousEventHandler(ev, spec.name)
+    wl.remember("handlers", hid)
+  end
+  wl.stats.scripts = (wl.stats.scripts or 0) + 1
+end
+
+-- ===========================================================================
+-- 6. Kontrola kolizji nowych modulow ze starym zestawem
+-- ===========================================================================
+-- Wymog: kazda NOWA funkcja ma byc sprawdzona pod katem konfliktu wzorcow
+-- triggerow i nazw aliasow ze starym zestawem. wl.checkConflicts() robi to
+-- mechanicznie; wywolaj ja w swoim module przed rejestracja.
+
+local function loadLegacyIndex()
+  if wl._conflicts ~= nil then return wl._conflicts end
+  local f = loadfile(wl.base .. "/modules/legacy/conflicts.lua")
+  wl._conflicts = f and f() or { aliases = {}, triggers = {}, keys = {} }
+  return wl._conflicts
+end
+
+-- Zwraca liste kolizji. Sprawdza:
+--   * alias: identyczny regex albo taki sam "trzon" komendy
+--   * trigger: identyczny wzorzec
+--   * key: ten sam kod klawisza + modyfikator
+function wl.findConflicts(spec)
+  local legacy = loadLegacyIndex()
+  local hits = {}
+  if spec.regex then
+    for _, a in ipairs(legacy.aliases) do
+      if a.regex == spec.regex then
+        table.insert(hits, string.format("alias '%s' ma identyczny wzorzec jak %s", spec.regex, a.path))
+      end
+    end
+  end
+  for _, p in ipairs(spec.patterns or {}) do
+    for _, t in ipairs(legacy.triggers) do
+      if t.pattern == p[2] and t.type == p[1] then
+        table.insert(hits, string.format("wzorzec %q wystepuje juz w %s", p[2], t.path))
+      end
+    end
+  end
+  if spec.keyCode then
+    for _, k in ipairs(legacy.keys) do
+      if k.keyCode == spec.keyCode and k.keyModifier == (spec.keyModifier or 0) then
+        table.insert(hits, string.format("keybind (kod %d, mod %d) jest juz zajety przez %s",
+                                         spec.keyCode, spec.keyModifier or 0, k.path))
+      end
+    end
+  end
+  return hits
+end
+
+-- Wypisuje ostrzezenie, jesli cos koliduje. Zwraca true, gdy czysto.
+function wl.checkConflicts(spec)
+  local hits = wl.findConflicts(spec)
+  for _, h in ipairs(hits) do
+    wl.warn("KOLIZJA z legacy: " .. h)
+  end
+  return #hits == 0
+end
+
+-- Kolizje wewnatrz calego starego zestawu (do raportu / aliasu /wl konflikty).
+function wl.legacyInternalConflicts()
+  local legacy = loadLegacyIndex()
+  local out = {}
+  local byKey, byAlias = {}, {}
+  for _, k in ipairs(legacy.keys) do
+    if k.active then
+      local id = k.keyCode .. "/" .. k.keyModifier
+      byKey[id] = byKey[id] or {}
+      table.insert(byKey[id], k.path)
+    end
+  end
+  for id, paths in pairs(byKey) do
+    if #paths > 1 then
+      table.insert(out, "keybind " .. id .. ": " .. table.concat(paths, "  +  "))
+    end
+  end
+  for _, a in ipairs(legacy.aliases) do
+    if a.active then
+      byAlias[a.regex] = byAlias[a.regex] or {}
+      table.insert(byAlias[a.regex], a.path)
+    end
+  end
+  for rx, paths in pairs(byAlias) do
+    if #paths > 1 then
+      table.insert(out, "alias " .. string.format("%q", rx) .. ": " .. table.concat(paths, "  +  "))
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+-- ===========================================================================
+-- 7. Aliasy sterujace
+-- ===========================================================================
+
+function wl.reload()
+  local entry = wl.base .. "/init.lua"
+  local f, err = loadfile(entry)
+  if not f then
+    cecho("\n<DeepSkyBlue>(wl)<red>: blad skladni w " .. entry .. ":\n" .. tostring(err) .. "<reset>\n")
+    return false
+  end
+  local ok, err2 = pcall(f)
+  if not ok then
+    cecho("\n<DeepSkyBlue>(wl)<red>: blad wykonania: " .. tostring(err2) .. "<reset>\n")
+    return false
+  end
+  return true
+end
+
+function wl.registerControlAliases()
+  -- UWAGA: stary zestaw ma juz alias '^/reload$' (paczka warlock_scripts,
+  -- wola load_scripts(true)). Dlatego wlasny alias nazywa sie inaczej -
+  -- gdyby nazwy sie pokryly, Mudlet odpalilby OBA (aliasy nie zatrzymuja sie
+  -- na pierwszym dopasowaniu).
+  wl.remember("aliases", tempAlias("^wlreload$", function()
+    wl.reload()
+  end))
+  wl.remember("aliases", tempAlias("^wl$", function()
+    wl.status()
+  end))
+  wl.remember("aliases", tempAlias("^wl konflikty$", function()
+    local c = wl.legacyInternalConflicts()
+    if #c == 0 then
+      wl.info("brak kolizji wewnatrz starego zestawu")
+    else
+      wl.info("kolizje wewnatrz starego zestawu (" .. #c .. "):")
+      for _, x in ipairs(c) do cecho("\n    <orange>" .. x .. "<reset>") end
+    end
+  end))
+end
+
+function wl.status()
+  local s = wl.stats
+  wl.info(string.format("zaladowanie #%d: triggery %d, aliasy %d, keybindy %d, skrypty %d (pominieto nieaktywnych: %d)",
+    wl.loadId, s.triggers or 0, s.aliases or 0, s.keys or 0, s.scripts or 0, s.skipped or 0))
+  for _, m in ipairs(wl.manifestSummary or {}) do
+    cecho("\n    " .. m)
+  end
+  if wl.problems and #wl.problems > 0 then
+    cecho("\n    <orange>problemy przy ladowaniu: " .. #wl.problems .. " (zobacz wyzej)<reset>")
+  end
+  cecho("\n    komendy: <cyan>wlreload<reset> (przeladuj), <cyan>wl<reset> (status), <cyan>wl konflikty<reset>\n")
+end
+
+end
