@@ -1,0 +1,288 @@
+# Warlock — skrypty Mudletowe
+
+Zestaw skryptów do polskiego MUD-a **Warlock**, trzymany w plikach i pod gitem,
+ładowany do Mudleta jedną linijką. Zamiast klikać w edytorze Mudleta (Alt+E)
+i eksportować XML-e, edytujesz pliki `.lua` i wpisujesz w grze `wlreload`.
+
+Testowane pod **Mudlet 4.19.1**, profil `Warlock`.
+
+---
+
+## Szybki start
+
+1. Mudlet → **Alt+E** → zakładka **Scripts** → **Add Item**, nazwa np. `wl-bootstrap`.
+2. Wklej treść z sekcji [Bootstrap](#bootstrap) na końcu tego pliku, **Save**.
+3. W oknie gry wpisz `wl` — powinno wypisać status.
+
+Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `wlreload`.
+
+### Komendy w grze
+
+| komenda | co robi |
+|---|---|
+| `wlreload` | przeładowuje cały zestaw (sprząta stare, ładuje od nowa) |
+| `wl` | status: ile czego się załadowało, które gałęzie są włączone |
+| `wl konflikty` | wypisuje kolizje wewnątrz starego zestawu (te same skróty klawiszowe, te same aliasy) |
+
+> Alias przeładowania nazywa się `wlreload`, a **nie** `/reload` — `/reload`
+> jest już zajęty przez paczkę `warlock_scripts` (woła `load_scripts(true)`).
+> Mudlet odpala **wszystkie** pasujące aliasy, więc ta sama nazwa oznaczałaby,
+> że jedno wpisanie robi dwie różne rzeczy.
+
+---
+
+## Układ katalogów
+
+```
+init.lua                  punkt wejścia — to jego ładuje bootstrap
+modules/
+  core.lua                rdzeń: rejestr ID, sprzątanie, mapowanie na API Mudleta,
+                          aliasy sterujące, wykrywanie kolizji
+  enabled.lua             lista Twoich nowych modułów  <-- tu dopisujesz nowe
+  przyklad.lua            szablon nowego modułu (wyłączony)
+  legacy/
+    manifest.lua          które gałęzie starego zestawu ładować  (ręczny)
+    init.lua              loader gałęzi                          (ręczny)
+    index.lua             lista plików w kolejności ładowania    (generowany)
+    conflicts.lua         spis wzorców legacy do kontroli kolizji(generowany)
+    user/ warlock_scripts/ mudlet_builtin/                       (generowane)
+legacy/
+  warlock-indra.mpackage  oryginalny eksport z Mudleta, nietknięty
+  stary-setup.xml         ten sam eksport, wypakowany  <-- źródło migracji
+tools/
+  migrate.py              generator modułów z XML-a
+  tests/unit.lua          testy jednostkowe rdzenia
+  tests/smoke.lua         pełne załadowanie na zaślepkach API
+MIGRACJA-UWAGI.md         lista uwag z migracji — do decyzji
+MIGRACJA-RAPORT.md        statystyki migracji (generowany)
+```
+
+**Plików w `modules/legacy/user/`, `warlock_scripts/`, `mudlet_builtin/`,
+`index.lua` i `conflicts.lua` nie edytuj ręcznie** — nadpisze je
+`python tools/migrate.py`. Pliki `modules/legacy/init.lua` i `manifest.lua`
+są ręczne i generator ich nie rusza.
+
+---
+
+## Jak działa przeładowanie bez duplikatów
+
+Wszystko, co zestaw tworzy w Mudlecie, to obiekty **tymczasowe**
+(`tempRegexTrigger`, `tempAlias`, `tempKey`, …). Każde takie wywołanie zwraca ID.
+
+`init.lua` trzyma te ID w `wl.ids` — a `wl` żyje w `_G`, więc przeżywa ponowne
+`dofile()`. Kolejność przy każdym załadowaniu:
+
+1. jeśli `wl.cleanup` istnieje (czyli był już wcześniejszy przebieg) — ubija
+   **wszystkie** ID z rejestru: `killTrigger`, `killAlias`, `killKey`,
+   `killAnonymousEventHandler`,
+2. rejestr jest czyszczony, licznik `wl.loadId` rośnie,
+3. ładuje się rdzeń, potem gałęzie legacy, potem Twoje moduły,
+4. leci podsumowanie.
+
+Dzięki temu `wlreload` można wciskać ile się chce — liczba zarejestrowanych
+rzeczy się nie zmienia. Jest na to test (`tools/tests/smoke.lua` ładuje zestaw
+trzy razy i porównuje stany).
+
+**Jedyny warunek:** rejestruj wszystko przez `wl.remember(...)` albo przez
+`wl.trigger/alias/key/script`. Co zarejestrujesz z pominięciem rejestru, tego
+sprzątanie nie znajdzie.
+
+---
+
+## Mapowanie XML Mudleta → Lua
+
+Migracja jest wierna, nie „mniej więcej". Poniżej co na co się przekłada
+i dlaczego akurat tak — sprawdzone w źródłach Mudleta 4.19.1
+(`TTrigger.cpp`, `TAlias.cpp`, `TLuaInterpreterMudletObjects.cpp`).
+
+| w Mudlecie | w Lua |
+|---|---|
+| trigger, 1 wzorzec typu *regex* | `tempRegexTrigger` |
+| trigger, 1 wzorzec *substring* | `tempTrigger` |
+| trigger, 1 wzorzec *begin of line* | `tempBeginOfLineTrigger` |
+| trigger, 1 wzorzec *exact match* | `tempExactMatchTrigger` |
+| trigger z >1 wzorcem lub z jakąkolwiek opcją | `tempComplexRegexTrigger` |
+| pole *command* (trigger / alias / keybind) | `expandAlias(cmd)` przed kodem |
+| alias | `tempAlias` |
+| keybind | `tempKey(modyfikator, kod, kod_lua)` |
+| skrypt | ciało uruchamiane raz przy ładowaniu |
+| lista event handlerów skryptu | `registerAnonymousEventHandler(event, nazwa)` |
+| element wyłączony (własny lub przez folder) | nie jest rejestrowany, zostaje w pliku z `active = false` |
+
+### Cztery decyzje, które wymagały zajrzenia w źródła
+
+**1. Wzorce jednego triggera nie są rozbijane na osobne triggery.**
+`TTrigger::match()` dla triggera nie-multiline robi `break` na **pierwszym**
+pasującym wzorcu — trigger odpala się raz na linię. Gdyby rozbić wzorce na
+osobne triggery, trigger „Gagi walki" (21 wzorców, kod `deleteLine()`) skasowałby
+kilkanaście linii zamiast jednej. Dlatego wielowzorcowe triggery powstają przez
+wielokrotne `tempComplexRegexTrigger` z **tą samą nazwą** — Mudlet dokłada wtedy
+wzorzec do istniejącego triggera. Ponieważ tworzy przy tym nowy obiekt i **nie
+kasuje** starego, rdzeń ubija poprzednie ID od razu po każdym kroku. Nazwa zawiera
+numer załadowania (`wl#3:/ścieżka`), żeby nigdy nie trafić na osierocony trigger
+z poprzedniej sesji ani na trigger o tej samej nazwie z paczki w profilu.
+
+**2. `expandAlias`, nie `send`.**
+Pole *command* w Mudlecie to `Host::send(cmd, true, false)` — z rozwijaniem
+aliasów. Lua-owe `send()` woła `Host::send(cmd, true, true)`, czyli **bez**
+rozwijania. Różnica jest realna: trigger `kosztownosci` ma w komendzie `/zsk`,
+czyli własny alias. Przez `send()` poszłoby do gry dosłowne `/zsk`.
+`expandAlias(cmd)` to bajt w bajt to samo wywołanie co pole *command*.
+
+**3. Wzorce dosłowne w ścieżce złożonej idą na PCRE.**
+`tempComplexRegexTrigger` obsługuje tylko PCRE, więc gdy trigger łączy wzorce
+różnych typów, dosłowne są escapowane: `substring "a.b"` → `a\.b`,
+*begin* → `^a\.b`, *exact* → `^a\.b$`. Mudlet kompiluje wzorce z
+`PCRE_UTF8|PCRE_UCP` i bez `PCRE_MULTILINE`, więc `^`/`$` znaczą początek
+i koniec linii, a bajty UTF-8 zostają nieescapowane. Zawartość `matches[1]`
+jest identyczna jak w oryginale (odpowiednio: wzorzec / wzorzec / cała linia —
+zgodnie z `processSubstringMatch`, `processBeginOfLine`, `processExactMatch`).
+Trigger z jednym wzorcem dosłownym i bez opcji idzie natywną funkcją, bez konwersji.
+
+**4. Triggery-dzieci mają strażnika warunku rodzica.**
+W Mudlecie zagnieżdżony trigger jest sprawdzany tylko wtedy, gdy rodzic dopasował
+się do **tej samej linii** (`TTrigger::match`: `if (conditionMet || mPatterns.empty())
+for (auto trigger : *mpMyChildrenList)`). Wzorce w obrębie rodzica łączy OR,
+kolejne poziomy zagnieżdżenia AND. Temp-triggery są płaskie, więc rdzeń sprawdza
+ten warunek w kodzie (`chainGuard`) — wzorce dosłowne zwykłym `string.find`,
+regexy przez `rex_pcre` (Mudlet ładuje ten moduł przy starcie).
+
+---
+
+## Przełączenie z paczki Mudleta na pliki
+
+**W `modules/legacy/manifest.lua` domyślnie wszystko jest wyłączone.** To celowe:
+Twój profil nadal ma te triggery i aliasy zainstalowane, a Mudlet odpala każdy
+pasujący trigger i każdy pasujący alias — więc włączenie gałęzi bez wcześniejszego
+usunięcia jej z profilu oznacza podwójne odpalanie i podwójnie wysyłane komendy.
+
+Kolejność dla gałęzi, którą chcesz przenieść (na przykładzie `user`):
+
+1. Zrób kopię profilu — Mudlet: **Games → Warlock → prawym → Export/Backup**,
+   albo po prostu skopiuj katalog `~/.config/mudlet/profiles/Warlock`.
+2. Alt+E → usuń z profilu elementy tej gałęzi.
+3. W `modules/legacy/manifest.lua` ustaw `user = true`.
+4. W grze: `wlreload`, potem `wl` — sprawdź, czy liczby się zgadzają.
+
+Zanim to zrobisz, przeczytaj `MIGRACJA-UWAGI.md` — punkt **A1** opisuje, że
+w profilu **cały zestaw jest dziś zduplikowany** i wszystko odpala się dwa razy.
+To warto rozstrzygnąć jako pierwsze.
+
+---
+
+## Dodawanie nowych rzeczy
+
+Nowe moduły idą do `modules/` i **nie mieszają się z legacy** — pliki
+w `modules/legacy/` są generowane i zostaną nadpisane.
+
+1. Skopiuj `modules/przyklad.lua` na własną nazwę.
+2. Dopisz nazwę pliku do listy w `modules/enabled.lua`.
+3. `wlreload`.
+
+Moduł to plik zwracający funkcję przyjmującą `wl`:
+
+```lua
+return function(wl)
+  local spec = {
+    path = "nowe/moj_modul/cos", name = "cos", active = true,
+    patterns = { { "regex", "^Cos sie stalo\\.$" } },
+    code = function() wl.info("stalo sie") end,
+  }
+  if wl.checkConflicts(spec) then
+    wl.trigger(spec)
+  end
+end
+```
+
+### Kontrola kolizji ze starym zestawem
+
+`wl.checkConflicts(spec)` porównuje to, co chcesz zarejestrować, ze spisem
+całego starego zestawu (`modules/legacy/conflicts.lua`, generowany razem
+z modułami) i wypisuje ostrzeżenie, gdy:
+
+- alias ma **identyczny wzorzec** jak alias legacy,
+- trigger ma **identyczny wzorzec** (tego samego typu) jak trigger legacy,
+- keybind zajmuje **ten sam skrót** (kod klawisza + modyfikator).
+
+Zwraca `true`, gdy czysto. Sprawdzanie działa też dla gałęzi wyłączonych
+w manifeście — bo one nadal siedzą w profilu Mudleta i nadal odpalają.
+
+Zajęte skróty warto znać z góry: **F1, F2, F5, F6, F8, F12** oraz większość
+kombinacji z **Ctrl/Alt + cyfra** należy do `warlock_scripts` i do Twoich
+keybindów. `wl konflikty` pokazuje aktualny stan.
+
+---
+
+## Regeneracja modułów z XML-a
+
+Gdyby trzeba było powtórzyć migrację (np. po nowym eksporcie z Mudleta):
+
+```
+python tools/migrate.py
+```
+
+Czyta `legacy/stary-setup.xml`, nadpisuje `modules/legacy/{user,warlock_scripts,
+mudlet_builtin}/`, `index.lua`, `conflicts.lua` oraz `MIGRACJA-RAPORT.md`.
+
+Jeśli w `PATH` (albo w zmiennej `LUAC`) jest `luac5.1`, generator sprawdza
+składnię każdego ciała funkcji. Elementy z błędem składni w oryginale **nie są
+poprawiane** — trafiają do pola `brokenCode` jako tekst, żeby jeden zepsuty
+element nie wywalił całego pliku modułu; runtime zgłosi błąd przy rejestracji,
+tak samo jak zrobiłby Mudlet.
+
+## Testy
+
+```
+lua5.1 tools/tests/unit.lua              # 22 asercje na rdzeniu
+lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3
+luac5.1 -p init.lua modules/**/*.lua     # sama składnia
+```
+
+Testy używają zaślepek API Mudleta odwzorowujących kontrakt z wersji 4.19.1
+(m.in. to, że `killKey` bierze **nazwę**, a temp-keye Mudlet nazywa numerem ID,
+oraz że `tempComplexRegexTrigger` włącza podświetlanie tylko gdy **oba**
+argumenty kolorów są stringami).
+
+---
+
+## Bootstrap
+
+Do wklejenia **raz** w Mudlecie: **Alt+E → Scripts → Add Item**, nazwa
+`wl-bootstrap`, treść poniżej, potem **Save**.
+
+```lua
+-- Bootstrap zestawu Warlock-scripts.
+-- Jedyne zadanie: wskazać katalog repozytorium i załadować init.lua.
+-- Wszystko inne dzieje się w plikach na dysku.
+
+local WL_ROOT = "e:/programy/Warlock-scripts"
+
+function wl_bootstrap()
+  local entry = WL_ROOT .. "/init.lua"
+
+  local f = io.open(entry, "r")
+  if not f then
+    cecho("\n<red>[wl] nie znalazlem " .. entry ..
+          " - sprawdz sciezke WL_ROOT w skrypcie wl-bootstrap.<reset>\n")
+    return
+  end
+  f:close()
+
+  local chunk, err = loadfile(entry)
+  if not chunk then
+    cecho("\n<red>[wl] blad skladni w init.lua:<reset>\n" .. tostring(err) .. "\n")
+    return
+  end
+
+  local ok, err2 = pcall(chunk)
+  if not ok then
+    cecho("\n<red>[wl] blad przy ladowaniu:<reset>\n" .. tostring(err2) .. "\n")
+  end
+end
+
+wl_bootstrap()
+```
+
+Skrypt Mudleta wykonuje się przy zapisie i przy starcie profilu, więc zestaw
+ładuje się sam po każdym uruchomieniu Mudleta. W trakcie gry przeładowujesz
+go aliasem `wlreload` — bootstrapa nie trzeba już dotykać.

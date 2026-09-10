@@ -1,0 +1,254 @@
+# Uwagi z migracji — do Twojej decyzji
+
+**Niczego tutaj nie poprawiłem.** Kod i wzorce w `modules/legacy/` są przepisane
+1:1 z `legacy/stary-setup.xml`. Poniżej lista rzeczy, które wyszły przy okazji —
+w formacie: *co / gdzie / dlaczego / propozycja*. Czekam na Twoją decyzję przy
+każdym punkcie.
+
+Punkty **A1–A3** są strukturalne i trzeba je rozstrzygnąć przed włączeniem
+czegokolwiek w `modules/legacy/manifest.lua`. Reszta to zwykłe usterki.
+
+---
+
+## A. Rzeczy strukturalne
+
+### A1. Cały zestaw jest w profilu Mudleta zduplikowany — wszystko odpala się dwa razy
+
+**Co.** W profilu istnieje folder `2026-02-21#20-32-00` (w triggerach, aliasach,
+skryptach i keybindach). Zawiera **kopię bajt-w-bajt** wszystkiego, co leży poza
+nim, plus rzeczy, które są tylko tam.
+
+**Gdzie.** 275 zduplikowanych elementów: 170 triggerów, 57 aliasów, 39
+keybindów, 9 skryptów. Zdublowane gałęzie: `warlock_scripts`, `echo`,
+`run-lua-code`, `deleteOldProfiles`, `enable-accessibility`, `gui-drop`,
+`WarlockScriptsInstaller`. Porównanie kanoniczne: identyczne co do bajtu
+(sprawdzone `tools/migrate.py`, sekcja wykrywania duplikatów).
+
+**Dlaczego to problem.** Taki folder z datą Mudlet tworzy przy imporcie profilu
+(Alt+E → Import). Obie kopie są **aktywne**, a Mudlet nie zatrzymuje się na
+pierwszym trafieniu między osobnymi triggerami ani aliasami — odpalają się
+wszystkie pasujące. Czyli: każdy trigger z `warlock_scripts` liczy/koloruje
+dwa razy, a każdy alias wysyła swoją komendę **dwukrotnie**.
+
+**Co zrobiłem.** W repo każdy element występuje **raz**. Pominięte kopie są
+wypisane w `MIGRACJA-RAPORT.md`. Nic nie zginęło — 111 rzeczy, które istnieją
+tylko w folderze z datą (Twoje własne triggery, aliasy, keybindy i skrypty),
+jest w gałęzi `user`.
+
+**Propozycja.** W Mudlecie (Alt+E) usunąć z folderu `2026-02-21#20-32-00`
+te siedem podfolderów-duplikatów, zostawiając w nim resztę. To jedyny punkt
+z tej listy, który realnie zmienia zachowanie gry na Twoją korzyść od razu.
+Powiedz, czy mam przygotować dokładną listę klików — sam w profilu nic nie ruszam.
+
+---
+
+### A2. `warlock_scripts` to paczka zewnętrzna z własnym auto-updaterem
+
+**Co.** Gałąź `warlock_scripts` (170 triggerów, 49 aliasów, 39 keybindów,
+skrypt `init`) to nie Twój kod, tylko paczka **WarlockMud/mudlet-scripts
+v2.1.19** z GitHuba.
+
+**Gdzie.** Kod Lua leży na dysku w
+`~/.config/mudlet/profiles/Warlock/warlock_scripts/`, a jedyny skrypt w
+Mudlecie to `init` o treści `require("warlock_scripts")`. Triggery i aliasy
+w tej gałęzi to cienkie bindingi — np. alias `/runy` ma w sobie tylko
+`alias_runy_func()`, a cała logika jest w plikach paczki.
+
+**Dlaczego to problem.** Przepisanie tej gałęzi do repo i włączenie jej =
+rozwidlenie paczki. Alias `/aktualizuj_skrypty` (i instalator) i tak nadpisze
+wersję w Mudlecie przy kolejnej aktualizacji, więc repo zacznie się rozjeżdżać
+z upstreamem. Do tego same bindingi bez plików paczki na dysku i tak nic nie robią.
+
+**Propozycja.** Zostawić paczkę zainstalowaną w Mudlecie i trzymać
+`warlock_scripts = false` w manifeście. Przepisana wersja 1:1 leży w repo na
+wypadek, gdybyś kiedyś chciał się od upstreamu odciąć — wtedy trzeba będzie
+odinstalować paczkę z Mudleta, a `require("warlock_scripts")` przenieść do
+`init.lua`.
+
+---
+
+### A3. Pięć gałęzi to paczki dostarczane razem z Mudletem
+
+**Co.** `echo`, `run-lua-code`, `deleteOldProfiles`, `enable-accessibility`,
+`gui-drop` — 8 aliasów i 7 skryptów.
+
+**Dlaczego.** Mudlet instaluje je sam w każdym profilu (są w
+`Mudlet/app-4.19.1/mudlet-lua/lua/`). Rejestrowanie ich drugi raz z repo nie ma sensu.
+
+**Propozycja.** `mudlet_builtin = false` na stałe. Są w repo tylko po to, żeby
+migracja była kompletna i żeby nie było wątpliwości, że czegoś nie pominąłem.
+
+---
+
+## B. Usterki w Twoich własnych rzeczach
+
+### B1. Alias `/wor` zdefiniowany dwa razy, identycznie
+
+**Gdzie.** `modules/legacy/user/aliasy/_glowne.lua:32` (`/2026-02-21#20-32-00/wor`)
+oraz `modules/legacy/user/aliasy/dob.lua:14` (`/2026-02-21#20-32-00/dob/wor`).
+Oba aktywne, oba `^/wor$`, oba z komendą
+`otworz woreczek;wloz ziola do woreczka;zamknij woreczek`.
+
+**Dlaczego.** Mudlet odpala wszystkie pasujące aliasy → woreczek otwiera się
+i zamyka dwa razy przy każdym `/wor`.
+
+**Propozycja.** Skasować ten w `dob/` (siedzi jako dziecko aliasu `/dob`, co
+wygląda na przypadek przy przeciąganiu w edytorze). Potwierdź, to usunę z repo.
+
+### B2. Ctrl+1 i Ctrl+2 mają po dwa różne keybindy
+
+**Gdzie.** `modules/legacy/user/keys/_glowne.lua`:
+- Ctrl+1: `/zaslona` → `przejdz za gorzoma` **oraz** `/2026-02-21#20-32-00/z1` → `/z 1`
+- Ctrl+2: `/zaslona off` → `przejdz do przodu` **oraz** `/2026-02-21#20-32-00/z2` → `/z 2`
+
+**Dlaczego.** Jedno naciśnięcie wysyła obie komendy naraz.
+
+**Propozycja.** Zdecyduj, który zestaw zostaje. Sama funkcja wykrywania takich
+kolizji jest już w rdzeniu — `wl konflikty` wypisze je w grze.
+
+### B3. Dwa aktywne triggery `kosztownosci` z różnymi komendami
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:14` i `:26`.
+- `/kosztownosci` — wzorce `Zabiles`, `zabil`; komenda `wez kosztownosci z ciala`
+- `/2026-02-21#20-32-00/kosztownosci` — 13 wzorców; komenda
+  `wez kosztownosci z ciala;wloz monety do plecaka;wloz symbole do plecaka;wez kosztownosci;/zsk`
+
+**Dlaczego.** Wzorzec `zabil` (substring) w pierwszym łapie praktycznie każdą
+linię o zabiciu, więc po każdym zabiciu lecą **obie** sekwencje komend —
+`wez kosztownosci z ciala` idzie dwa razy.
+
+**Propozycja.** Zostawić ten dłuższy, skasować `/kosztownosci`. Do decyzji.
+
+### B4. `modlitwa gotowa` i `sfera czar` to ten sam trigger
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:93` i `:107`.
+Identyczny wzorzec i identyczny kod (kolorowanie na fiolet). Oba aktywne.
+
+**Dlaczego.** Kolorowanie wykonuje się dwa razy — efekt ten sam, ale to martwy
+narzut i mylące przy szukaniu.
+
+**Propozycja.** Skasować jeden (chyba `sfera czar` — nazwa nie pasuje do treści).
+
+### B5. `zsk reset` — wywołanie Lua wpisane w pole *command*
+
+**Gdzie.** `modules/legacy/user/aliasy/_glowne.lua:214` — alias `^/resetritual$`
+ma `command = "alias_reset_ritual()"` i **pusty** skrypt.
+
+**Dlaczego.** Pole *command* Mudlet wysyła do gry jako tekst. Czyli `/resetritual`
+wysyła do MUD-a dosłownie `alias_reset_ritual()` zamiast wywołać funkcję.
+Dla porównania sąsiedni alias `^/ritual$` ma `alias_ritual()` poprawnie w skrypcie.
+
+**Propozycja.** Przenieść `alias_reset_ritual()` z `command` do `code`. Jednolinijkowa
+poprawka, ale to zmiana merytoryczna — czekam na zgodę.
+
+### B6. `leczenie najma kolory` — błąd składni Lua w oryginale
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:399`, trigger
+`/2026-02-21#20-32-00/leczenie najma kolory`. Feralny fragment:
+
+```lua
+setFgColor(r,  setFgColor(r, g, b)
+resetFormat()
+```
+
+Niedomknięty nawias po pierwszym `setFgColor(r,` oraz brak `end` domykającego
+`if matched then`.
+
+**Dlaczego.** Ten trigger jest **wyłączony** (`isActive=no`), więc dziś nic nie psuje —
+ale gdybyś go włączył, Mudlet odrzuci go przy kompilacji. Kod jest w repo
+zachowany 1:1 w polu `brokenCode`; runtime zgłosi błąd przy próbie rejestracji,
+dokładnie tak jak Mudlet, i nie wywali całego pliku modułu.
+
+**Propozycja.** Docelowo pewnie: `setFgColor(r, g, b)` + `end` przed
+`resetFormat()`. Ale nie zgaduję intencji — powiedz, czy poprawiam.
+
+### B7. `kosztownosci` — ten sam wzorzec dwa razy, drugi martwy
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:37-38` — `najemnik zabil`
+raz jako *substring*, zaraz potem jako *regex*.
+
+**Dlaczego.** Mudlet w triggerze nie-multiline przerywa na pierwszym pasującym
+wzorcu, więc wersja *regex* nigdy nie zadziała.
+
+**Propozycja.** Skasować drugą. Czysta kosmetyka, zero zmiany zachowania.
+
+### B8. Aliasy bez zakotwiczenia końca
+
+**Gdzie.** `^/wsmzp`, `^/nns`, `^/dosloika`, `^/wbdw`, `^/wrdw`
+(`modules/legacy/user/aliasy/_glowne.lua`).
+
+**Dlaczego.** Bez `$` alias łapie też dłuższe komendy — `/nns` zadziała
+na `/nnstan`, `/wbdw` na `/wbdwxyz`. Dziś nic się o to nie ociera, ale przy
+dokładaniu nowych aliasów łatwo o niespodziankę.
+
+**Propozycja.** Dopisać `$`. Do decyzji — zostawiam jak jest.
+
+### B9. `swietlista lanca` — bardzo ogólny wzorzec
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:260`, pierwszy wzorzec to
+substring `lanca`.
+
+**Dlaczego.** Złapie każdą linię ze słowem „lanca" w środku (również w odmianach
+typu „lancach"), nie tylko czar. Nie wiem, czy to zamierzone.
+
+**Propozycja.** Zawęzić, jeśli łapie za dużo. Tylko sygnalizuję.
+
+---
+
+## C. Usterki w paczce zewnętrznej (`warlock_scripts`) — do zgłoszenia upstreamowi
+
+Tego bym u siebie nie ruszał, bo aktualizacja paczki i tak nadpisze zmiany.
+
+### C1. Alternatywa bez nawiasu w `Nie_przeszlismy`
+
+**Gdzie.** `modules/legacy/warlock_scripts/triggery/warlock_chodzenie.lua:31`
+
+```
+^Jestes tak zmeczony|a, ze nie mozesz isc (w tym kierunku).$
+```
+
+W PCRE `|` rozdziela **cały** wzorzec, więc to znaczy: „linia zaczyna się od
+`Jestes tak zmeczony`" **albo** „linia kończy się na `a, ze nie mozesz isc
+(w tym kierunku).`". Prawie na pewno chodziło o `zmeczon(y|a)`. Efekt: dla
+postaci żeńskiej `(w tym kierunku)` trafia do `matches[2]` tylko przypadkiem,
+a dla męskiej `matches[2]` jest puste.
+
+### C2. Ścieżka do dźwięku z komputera autora paczki
+
+**Gdzie.** `modules/legacy/warlock_scripts/triggery/warlock_dzwieki.lua:33`
+
+```
+C:/Users/mateu/.config/mudlet/profiles/Warlock Dev/warlock_scripts/media/pop.wav
+```
+
+Na Twoim komputerze tej ścieżki nie ma — plik leży pod
+`C:/Users/Komputer/.config/mudlet/profiles/Warlock/warlock_scripts/media/pop.wav`.
+Czyli dźwięk osiągnięć nigdy nie zagrał. Powinno używać `getMudletHomeDir()`.
+
+### C3. Literówka `jeg` w `zbroja_czyjas`
+
+**Gdzie.** `modules/legacy/warlock_scripts/triggery/warlock_walka.lua:196` —
+`(twoj|jeg|jego)`. `jeg` nie jest polskim słowem; wygląda na ucięte `jego`.
+Nieszkodliwe (alternatywa `jego` i tak łapie), ale to martwy wariant.
+
+### C4. Polskie znaki w nazwie triggera
+
+**Gdzie.** `modules/legacy/warlock_scripts/triggery/warlock_postac.lua:32` —
+trigger nazywa się `umiejętności`. Kosmetyka; w repo nazwa jest zachowana
+poprawnie w UTF-8.
+
+---
+
+## D. Rzeczy, które sprawdziłem i są OK (żeby nie było wątpliwości)
+
+- **„Gagi walki"** (21 luźnych wzorców, kod `deleteLine()`) działa poprawnie
+  dokładnie dlatego, że Mudlet przerywa na pierwszym pasującym wzorcu.
+  Migracja to zachowuje — wzorce **nie** są rozbijane na osobne triggery.
+  Gdyby były, ten trigger kasowałby po kilkanaście linii naraz.
+- **Trigger `kosztownosci`** ma w komendzie `/zsk`, czyli wywołuje własny alias.
+  Dlatego pole *command* jest odwzorowane przez `expandAlias()`, a nie `send()` —
+  `send()` wysłałby `/zsk` dosłownie do gry.
+- **Triggery-dzieci** (9 sztuk w `warlock_scripts`) są odpalane tylko wtedy, gdy
+  ta sama linia spełnia warunek rodzica — tak samo jak w Mudlecie.
+- **Podświetlanie, `/g`, multiline, `lineDelta`, dźwięk** idą przez
+  `tempComplexRegexTrigger`, czyli ten sam kod C++, który obsługuje oryginały.

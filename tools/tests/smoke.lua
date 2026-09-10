@@ -106,15 +106,24 @@ function tempKey(mod, keycode, code)
   return newId("keys", "key " .. tostring(mod) .. "/" .. tostring(keycode))
 end
 
+-- Skrypty legacy (np. "efekty new") same wolaja killTrigger na wlasnych,
+-- przechowywanych u siebie ID. Pod zaslepkami te zmienne nie istnieja, wiec
+-- dostajemy tam smieci - to artefakt testu, nie blad zestawu. Rdzen zawsze
+-- podaje ID liczbowe, wiec po tym je rozrozniamy.
+local foreignKills = 0
 local function killer(kind)
   return function(id)
-    id = tostring(id)
-    if live[kind][id] == nil then
-      fail("proba ubicia nieistniejacego " .. kind .. " id=" .. id
+    local key = tostring(id)
+    if live[kind][key] == nil then
+      if tonumber(key) == nil then
+        foreignKills = foreignKills + 1     -- wywolanie z kodu legacy
+        return false
+      end
+      fail("proba ubicia nieistniejacego " .. kind .. " id=" .. key
            .. " | SKAD: " .. (debug.traceback("", 2):gsub("%s+", " "):sub(1, 200)))
       return false
     end
-    live[kind][id] = nil
+    live[kind][key] = nil
     return true
   end
 end
@@ -194,6 +203,7 @@ local uk = {}
 for k in pairs(unknownGlobals) do uk[#uk + 1] = k end
 table.sort(uk)
 print(("\nNieznane globalne dotkniete przez kod legacy: %d"):format(#uk))
+print(("Wywolania killTrigger z kodu legacy (artefakt zaslepek): %d"):format(foreignKills))
 
 if #errors > 0 then
   print(("\n!!! BLEDY (%d):"):format(#errors))

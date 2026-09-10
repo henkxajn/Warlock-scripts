@@ -445,8 +445,11 @@ end
 
 function wl.status()
   local s = wl.stats
+  -- Liczymy z rejestru ID, nie ze statystyk modulow - dzieki temu widac tez
+  -- aliasy sterujace i wszystko, co zarejestrowaly Twoje wlasne moduly.
   wl.info(string.format("zaladowanie #%d: triggery %d, aliasy %d, keybindy %d, skrypty %d (pominieto nieaktywnych: %d)",
-    wl.loadId, s.triggers or 0, s.aliases or 0, s.keys or 0, s.scripts or 0, s.skipped or 0))
+    wl.loadId, #wl.ids.triggers, #wl.ids.aliases, #wl.ids.keys,
+    s.scripts or 0, s.skipped or 0))
   for _, m in ipairs(wl.manifestSummary or {}) do
     cecho("\n    " .. m)
   end
