@@ -42,6 +42,7 @@ wl.problems = {}
 wl.loadId = 1
 assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wspolne/bloki.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/skale.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
 
@@ -144,11 +145,33 @@ if gladius then
 end
 
 -- ===========================================================================
-print("\n-- prompt na wlasnej linii nie psuje bloku --")
+print("\n-- PROMPT KONCZY BLOK --")
 -- ===========================================================================
--- Ostatnia linia obu blokow to samotny ">" - znak zachety.
-rowne(bloki[1][#bloki[1]], ">", "w materiale faktycznie jest samotny prompt")
-ok(miecz and miecz.suma == 11, "i nie przeszkodzil w rozbiorze")
+-- Po kazdej odpowiedzi gra wysyla znak zachety w osobnej linii. To pewny
+-- koniec bloku "ocen" - lepszy niz zgadywanie cisza, bo trzecia sekcja
+-- (statystyki broni) potrafi przyjsc z sekundowym opoznieniem i blok
+-- zamykany po 800 ms ciszy gubil ja regularnie.
+for i, b in ipairs(bloki) do
+  rowne(b[#b], ">", "blok " .. i .. " konczy sie samotnym promptem")
+end
+ok(miecz and miecz.suma == 11, "prompt w buforze nie przeszkadza w rozbiorze")
+
+-- Maszyna stanow z takim wzorcem konca zamyka blok dokladnie na prompcie.
+local zebrane
+local z = wl.blok.zbieracz{
+  nazwa = "ocen",
+  od = { "begin", "Starannie oceniasz" },
+  koniec = function(l) return wl.txt.trim(l) == ">" end,
+  gotowe = function(linie, powod) zebrane = { linie = linie, powod = powod } end,
+}
+for _, l in ipairs(bloki[1]) do z:linia(l) end
+ok(zebrane ~= nil, "blok domkniety na prompcie, bez czekania na cisze")
+if zebrane then
+  rowne(zebrane.powod, "koniec", "powod zamkniecia: wzorzec konca, nie cisza")
+  rowne(#zebrane.linie, #bloki[1] - 1, "prompt NIE trafia do bufora")
+  local r = wl.ocen.przedmiot(zebrane.linie)
+  rowne(r and r.suma, 11, "i rozbior takiego bloku daje komplet")
+end
 
 -- ===========================================================================
 print("")

@@ -164,7 +164,7 @@ gramatyczne muszą łapać wzorce.
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
-lua5.1 tools/tests/surowe.lua            # 52 asercje na PRAWDZIWYM strumieniu z gry
+lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia

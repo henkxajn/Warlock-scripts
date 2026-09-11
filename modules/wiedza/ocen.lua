@@ -404,7 +404,9 @@ function ocen.przedmiot(linie)
   end
   r.klucz = wl.txt.norm(r.nazwa)
 
-  r.wartoscOpis = tekst:match("jest wart[a]?%s+([^.]+)%.")
+  -- "jest wart", "jest warta", ale takze "to ubranie jest WARTE ..." -
+  -- gra odmienia przez rodzaj przedmiotu, a %a? lapalo tylko dwie formy.
+  r.wartoscOpis = tekst:match("jest wart[aeo]?%s+([^.]+)%.")
   r.wartosc = ocen.cenaNaMiedz(r.wartoscOpis)
 
   r.okres = tekst:match("mogl%a*%s+ci%s+jeszcze%s+(.-)%s+sluzyc")

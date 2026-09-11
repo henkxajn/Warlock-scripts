@@ -28,11 +28,23 @@ local W = wl.widok
 local podglad = { wlaczony = false, surowe = false, licznik = 0 }
 wl.ocenPodglad = podglad
 
--- Ile ciszy konczy blok. Caly "ocen" przychodzi jedna porcja, ale serwer
--- potrafi rozbic ja na kilka pakietow. Za krotko = blok urwany w polowie,
--- za dlugo = wpadnie linia walki. Rozbior ignoruje nieznane linie, wiec
--- ten drugi blad jest tanszy.
-local CISZA_MS = 800
+-- KONIEC BLOKU: PROMPT.
+--
+-- Po kazdej odpowiedzi gra wysyla znak zachety w osobnej linii. Widac to
+-- w zrzucie "wl ocen surowe" - ostatnia linia bloku "ocen" to zawsze samotne
+-- ">". To jest pewny terminator i nie trzeba przy nim niczego zgadywac.
+--
+-- (Paczka warlock_scripts kasuje te linie z EKRANU triggerem "usun_prompt",
+-- ale deleteLine nie zabiera jej triggerom - nasz podajnik ja widzi.)
+local function koniecNaPrompcie(linia)
+  return wl.txt.trim(linia) == ">"
+end
+
+-- Cisza zostaje jako WYJSCIE AWARYJNE, na wypadek gdyby promptu zabraklo.
+-- Dlatego moze byc teraz dluga: wczesniej 800 ms bylo jedynym koncem i za
+-- kazdym razem, gdy serwer przysylal trzecia sekcje "ocen" z opoznieniem,
+-- blok zamykal sie za wczesnie i bron ladowala w bazie jako "inne".
+local CISZA_MS = 3000
 
 local ZNANE_STATY = { "Wywazenie", "Skutecznosc", "Parowanie", "Obrazenia krytyczne", "Szybkosc" }
 
@@ -63,16 +75,26 @@ end
 
 local function pozycjaListy(wiersz)
   local wartosc, maks = ocenaPozycji(wiersz)
-  local liczba = wartosc > 0 and string.format("%3d", wartosc) or "  -"
   local nazwa = W.pole(wiersz.nazwa, NAZWA_W_LISCIE)
   local wart = string.format("%13s", cena(wiersz.wartosc))
+  local kolorNazwy = (tonumber(wiersz.splugawiony) == 1) and "<dark_orange>" or "<white>"
 
-  W.linia("<" .. W.kolorOceny(wartosc, maks) .. ">" .. liczba .. "<reset> "
-          .. W.pasek(wartosc, maks, 14) .. "  "
-          .. (tonumber(wiersz.splugawiony) == 1 and "<dark_orange>" or "<white>")
-          .. nazwa .. "<reset>"
-          .. "<grey>" .. wart .. "<reset>",
-          3 + 1 + 14 + 2 + NAZWA_W_LISCIE + 13)
+  -- Bizuteria i "pozostale" nie maja oceny jakosci - gra jej dla nich nie
+  -- podaje. Pusty pasek wygladalby jak "najgorsze z mozliwych", wiec w tym
+  -- miejscu pokazujemy zamiast niego skrot efektow.
+  local lewa, dlLewej
+  if wartosc > 0 then
+    lewa = "<" .. W.kolorOceny(wartosc, maks) .. ">" .. string.format("%3d", wartosc)
+           .. "<reset> " .. W.pasek(wartosc, maks, 14)
+    dlLewej = 3 + 1 + 14
+  else
+    local efekty = tostring(wiersz.efekty or ""):gsub("^%u+:%s*", ""):gsub("%s*|%s*", "  ")
+    lewa = "<grey>" .. W.pole(efekty ~= "" and efekty or "-", 18) .. "<reset>"
+    dlLewej = 18
+  end
+
+  W.linia(lewa .. "  " .. kolorNazwy .. nazwa .. "<reset><grey>" .. wart .. "<reset>",
+          dlLewej + 2 + NAZWA_W_LISCIE + 13)
 end
 
 local NAGLOWKI = {
@@ -266,7 +288,7 @@ wl.blok.nasluchuj{
   -- w ogole nie trafia - blok nie startuje i skleja sie z poprzednim.
   od = { "regex", "^[> ]*Starannie oceniasz " },
   probka = "Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata.",
-  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
+  koniec = koniecNaPrompcie, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
     podglad.licznik = podglad.licznik + 1
     local r, err = wl.ocen.przedmiot(linie)
@@ -301,7 +323,7 @@ wl.blok.nasluchuj{
   nazwa = "ocen-mob",
   od = { "regex", "^[> ]*Przygladasz sie z bliska " },
   probka = "Przygladasz sie z bliska garbatemu dlugorekiemu goblinowi.",
-  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
+  koniec = koniecNaPrompcie, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie)
     if not podglad.wlaczony then return end
     local r = wl.ocen.mob(linie)
@@ -324,7 +346,7 @@ wl.blok.nasluchuj{
   nazwa = "ocen-staty",
   od = { "regex", "^[> ]*Wywazenie:" },
   probka = "Wywazenie: przyzwoicie wywazony [6/14]      Skutecznosc: malo skuteczny [5/14]",
-  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 12,
+  koniec = koniecNaPrompcie, restart = true, bezczynnoscMs = CISZA_MS, limit = 12,
   gotowe = function(linie)
     local dane = wl.ocen.statystykiBroni(linie)
     if not dane then return end
