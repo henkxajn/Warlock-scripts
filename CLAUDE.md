@@ -105,9 +105,19 @@ gramatyczne muszą łapać wzorce.
   szkodzi tam, gdzie dwa triggery wysyłają komendę do gry albo zmieniają ten sam
   stan — wtedy gra dostaje polecenie dwa razy. Trigger, który tylko **czyta**
   linię i coś wypisuje (jak podpowiedź zbrojowni przy `Zabiles`), może spokojnie
-  dzielić linię ze starym zestawem. W takim wypadku: wywołaj `wl.checkConflicts`
-  **dla raportu**, ale rejestruj mimo wyniku — i napisz w kodzie komentarzem,
-  dlaczego to bezpieczne.
+  dzielić linię ze starym zestawem. Deklaruje się to **flagą w specyfikacji**:
+
+  ```lua
+  local spec = { path = "...", obserwator = true, patterns = {...} }
+  if wl.checkConflicts(spec) then wl.trigger(spec) end   -- zwykły kształt
+  ```
+
+  `obserwator = true` nie wycisza sprawdzania — kolizje nadal są liczone, tylko
+  trafiają do osobnego spisu (jedna linia w `wl`) zamiast na listę problemów.
+  **Nie jest to furtka na „wyłącz ostrzeżenie, bo zawadza".** Jeśli element
+  cokolwiek wysyła (`send`, `expandAlias`, zapis do wspólnego stanu) — nie jest
+  obserwatorem i kolizja **ma** boleć. Nigdy nie obchodź tego przez ignorowanie
+  wyniku `checkConflicts`.
 - **Indeks kolizji bywa nieaktualny.** `modules/legacy/conflicts.lua` pochodzi
   z `legacy/stary-setup.xml` — eksportu sprzed migracji. Gdy w profilu coś
   zostanie wyłączone (jak w kroku 0 planu), indeks nadal uważa to za aktywne
@@ -180,7 +190,7 @@ wartość ≥ 100 000 (`wl.zbrojownia.progi`); UNIKAT przechodzi zawsze.
 ## Testy
 
 ```bash
-lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
+lua5.1 tools/tests/unit.lua              # 32 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry

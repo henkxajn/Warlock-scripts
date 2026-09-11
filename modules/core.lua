@@ -426,12 +426,29 @@ end
 -- element nigdy sie nie odpali, wiec nie ma czego dublowac. Bez tego rozroznienia
 -- nie dalo by sie napisac np. przechwytywania "ocen": uzytkownik ma tam
 -- wylaczony wlasny trigger z dokladnie tym samym wzorcem.
+-- spec.obserwator = true oznacza: ten element tylko CZYTA linie i cos wypisuje,
+-- nie wysyla do gry zadnej komendy i nie zmienia stanu, na ktorym opiera sie
+-- cokolwiek innego.
+--
+-- Dublowanie szkodzi tam, gdzie akcja wykona sie dwa razy - gra dostanie
+-- polecenie dwukrotnie. Obserwator nie ma czego zdublowac, wiec wspoldzielenie
+-- linii ze starym zestawem jest dla niego normalne (podpowiedz zbrojowni przy
+-- "Zabiles" siedzi na tej samej linii co stary trigger kosztownosci - i tak ma
+-- byc). Takie kolizje zbieramy do osobnego spisu i pokazujemy jedna linia
+-- w podsumowaniu, zamiast straszyc nimi przy kazdym przeladowaniu.
+--
+-- To NIE jest furtka na "wylacz ostrzezenie, bo zawadza". Jesli element
+-- cokolwiek wysyla (send, expandAlias, wpis do wspolnego stanu) - nie jest
+-- obserwatorem i kolizja musi bolec.
 function wl.checkConflicts(spec)
   local hits = wl.findConflicts(spec)
   local aktywnych = 0
   wl.kolizjeWylaczone = wl.kolizjeWylaczone or {}
+  wl.kolizjeObserwatora = wl.kolizjeObserwatora or {}
   for _, h in ipairs(hits) do
-    if h.aktywny then
+    if h.aktywny and spec.obserwator then
+      table.insert(wl.kolizjeObserwatora, h.opis)
+    elseif h.aktywny then
       aktywnych = aktywnych + 1
       wl.warn("KOLIZJA z legacy: " .. h.opis)
     else
@@ -545,6 +562,10 @@ function wl.status()
   end
   if wl.problems and #wl.problems > 0 then
     cecho("\n    <orange>problemy przy ladowaniu: " .. #wl.problems .. " (zobacz wyzej)<reset>")
+  end
+  if wl.kolizjeObserwatora and #wl.kolizjeObserwatora > 0 then
+    cecho("\n    <grey>wspoldzielone linie (elementy, ktore tylko czytaja i nic nie wysylaja): "
+          .. #wl.kolizjeObserwatora .. " - tak ma byc<reset>")
   end
   if wl.kolizjeWylaczone and #wl.kolizjeWylaczone > 0 then
     cecho("\n    <grey>kolizje wzorcow tylko z WYLACZONYMI elementami starego zestawu: "

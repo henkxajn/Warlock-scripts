@@ -138,6 +138,63 @@ wl.trigger{ path="/t/broken", name="broken", active=true, patterns={{"regex","q"
 ok(#log == 0, "zepsuty kod => brak rejestracji")
 ok(#wl.problems == 1, "zepsuty kod => dokladnie jedno ostrzezenie")
 
+print("\n-- kolizje: obserwator vs element, ktory cos robi --")
+-- Podstawiamy wlasny indeks legacy - test ma sprawdzac ZASADE, nie to, co
+-- akurat siedzi w profilu uzytkownika (conflicts.lua sie zmienia).
+wl._conflicts = {
+  aliases = {},
+  keys = {},
+  triggers = {
+    { type = "substring", pattern = "Zabiles", path = "/stare/kosztownosci", active = true },
+    { type = "substring", pattern = "Zabiles", path = "/stare/wylaczone", active = false },
+  },
+}
+
+local function swiezeLiczniki()
+  wl.problems, wl.kolizjeWylaczone, wl.kolizjeObserwatora = {}, {}, {}
+end
+
+-- Liczymy same KOLIZJE, nie wszystkie ostrzezenia: bez rex_pcre findConflicts
+-- slusznie dorzuca "sprawdzenie po probce jest niepelne", a to inna sprawa.
+local function ileKolizji()
+  local n = 0
+  for _, m in ipairs(wl.problems) do
+    if m:find("KOLIZJA", 1, true) then n = n + 1 end
+  end
+  return n
+end
+
+-- 1. Element, ktory COS ROBI: kolizja z aktywnym musi blokowac i krzyczec.
+swiezeLiczniki()
+local wolno = wl.checkConflicts{ path = "/nowe/zbieracz", name = "zbieracz",
+  patterns = { { "regex", "^Zabiles (.+)$" } }, sample = "Zabiles goblina." }
+ok(wolno == false, "kolizja z AKTYWNYM elementem blokuje rejestracje")
+ok(ileKolizji() == 1, "  i zglasza dokladnie jedna kolizje")
+ok(#wl.kolizjeWylaczone == 1, "  kolizja z wylaczonym idzie do osobnego spisu")
+
+-- 2. Ten sam wzorzec, ale zadeklarowany jako obserwator: wolno, i po cichu.
+swiezeLiczniki()
+wolno = wl.checkConflicts{ path = "/nowe/podpowiedz", name = "podpowiedz",
+  obserwator = true,
+  patterns = { { "regex", "^Zabiles (.+)$" } }, sample = "Zabiles goblina." }
+ok(wolno == true, "obserwator moze wspoldzielic linie")
+ok(ileKolizji() == 0, "  i nie zglasza problemu przy kazdym przeladowaniu")
+ok(#wl.kolizjeObserwatora == 1, "  wspoldzielona linia trafia do wlasnego spisu")
+
+-- 3. Flaga nie moze byc furtka: obserwator nadal LICZY kolizje, tylko inaczej
+--    je raportuje. Gdyby ktos ja wpisal do elementu wysylajacego komendy,
+--    spis nadal pokaze, ze linia jest dzielona.
+ok(type(wl.kolizjeObserwatora[1]) == "string"
+   and wl.kolizjeObserwatora[1]:find("kosztownosci", 1, true) ~= nil,
+   "  spis mowi, z CZYM linia jest dzielona")
+
+swiezeLiczniki()
+wolno = wl.checkConflicts{ path = "/nowe/wolne", name = "wolne", obserwator = true,
+  patterns = { { "regex", "^Nic takiego$" } }, sample = "Nic takiego" }
+ok(wolno == true and #wl.kolizjeObserwatora == 0,
+   "obserwator bez kolizji niczego nie dopisuje")
+wl._conflicts = nil
+
 print("\n-- sprzatanie ubija wszystko z rejestru --")
 local n = 0 for _ in pairs(live) do n = n + 1 end
 ok(n > 0, "przed sprzataniem cos zyje (" .. n .. ")")

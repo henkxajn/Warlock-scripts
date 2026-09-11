@@ -416,6 +416,12 @@ local specZabicia = {
   path = "/nowe/zabicie",
   name = "zabicie",
   active = true,
+  -- Niczego nie wysylamy do gry - czytamy baze i wypisujemy tekst. Na linii
+  -- "Zabiles ..." siedza juz dwa aktywne triggery starego zestawu (zgony
+  -- z paczki i kosztownosci), ktore WYSYLAJA komendy. Wspoldzielenie linii
+  -- z nimi jest bezpieczne wlasnie dlatego, ze my nic nie robimy - i to
+  -- deklaruje ponizsza flaga. Patrz wl.checkConflicts.
+  obserwator = true,
   patterns = { { "regex", "^[> ]*Zabiles (.+)\\.$" } },
   sample = "Zabiles wyrosnietego pobliznionego goblina.",
   code = function()
@@ -438,15 +444,9 @@ local specZabicia = {
     cecho("\n")
   end,
 }
--- Rejestrujemy MIMO ewentualnej kolizji, i to jest przemyslane.
---
--- Na linii "Zabiles ..." siedzi juz aktywny trigger kosztownosci, ktory wysyla
--- komendy zbierania lupu. Dublowanie grozi tylko tam, gdzie dwa elementy
--- WYSYLAJA KOMENDY - wtedy akcja wykona sie dwa razy. Ten trigger niczego nie
--- wysyla, tylko czyta baze i wypisuje podpowiedz, wiec wspoldzielenie linii
--- jest tu normalne i pozadane. checkConflicts wolamy dla samego raportu.
-wl.checkConflicts(specZabicia)
-wl.trigger(specZabicia)
+if wl.checkConflicts(specZabicia) then
+  wl.trigger(specZabicia)
+end
 
 -- ===========================================================================
 -- Komendy
