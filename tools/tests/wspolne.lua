@@ -259,6 +259,41 @@ print("\n-- wl.blok.nasluchuj: podlaczenie do Mudleta (mini-symulator) --")
 local zywe = {}          -- kolejnosc ma znaczenie: nowe ida na koniec
 local nrBiezacy = 0
 
+-- Zaslepki timerow odwzorowuja KONTRAKT Mudleta, nie wygode naszego kodu:
+--   "Deletes a tempTimer. Use the Timer ID returned by tempTimer() as name
+--    parameter. ID is a string and not a number."   (CoreMudlet.lua 4.19.1)
+-- Podanie liczby nic nie ubija i NIE zglasza bledu - wiec zaslepka musi
+-- zachowac sie tak samo, inaczej przepusci dokladnie ten blad, ktory raz juz
+-- uciął blok "ocen" w polowie (timer zalozony po linii startowej nigdy nie
+-- ginal i zamykal blok 400 ms pozniej, przed statystykami).
+local timery, zleKasowaneTimery = {}, 0
+function tempTimer(sekundy, fn)
+  local id = newId()
+  timery[id] = { sekundy = sekundy, fn = fn }
+  return id
+end
+function killTimer(id)
+  if type(id) ~= "string" then
+    zleKasowaneTimery = zleKasowaneTimery + 1
+    return false                       -- tak samo cicho jak Mudlet
+  end
+  local n = tonumber(id)
+  if n == nil or timery[n] == nil then return false end
+  timery[n] = nil
+  return true
+end
+local function ileZywychTimerow()
+  local i = 0
+  for _ in pairs(timery) do i = i + 1 end
+  return i
+end
+local function odpalTimery()
+  local doOdpalenia = {}
+  for id, t in pairs(timery) do doOdpalenia[#doOdpalenia + 1] = { id = id, fn = t.fn } end
+  timery = {}
+  for _, t in ipairs(doOdpalenia) do t.fn() end
+end
+
 local function rejestruj(rodzaj, wzorzec, fn)
   local id = newId()
   zywe[#zywe + 1] = { id = id, rodzaj = rodzaj, wzorzec = wzorzec, fn = fn }
@@ -341,6 +376,45 @@ rowne(#zywe, poRejestracji, "i znowu nic nie zostalo zywe")
 print("\n-- wl.blok.nasluchuj: rejestr sprzatania nie puchnie --")
 rowne(#wl.ids.triggers, 1,
       "po dwoch blokach w rejestrze wl.ids.triggers zostaje tylko trigger startowy")
+
+print("\n-- wl.blok.nasluchuj: domkniecie po ciszy (bezczynnoscMs) --")
+-- To jest regresja na bledzie, ktory w grze ucial blok "ocen" tuz przed
+-- statystykami: killTimer dostawal LICZBE zamiast stringa, wiec nie ubijal
+-- niczego, a najstarszy timer zamykal blok po czasie liczonym od linii
+-- startowej, a nie od ostatniej.
+local przezCisze = {}
+local sluchCisza = wl.blok.nasluchuj{
+  nazwa = "cisza",
+  od = { "begin", "OCEN" },
+  probka = "OCEN cos",
+  koniec = false,              -- zaden wzorzec nie konczy - tylko cisza
+  restart = true,
+  bezczynnoscMs = 400,
+  gotowe = function(linie, powod)
+    przezCisze[#przezCisze + 1] = { linie = linie, powod = powod }
+  end,
+}
+ok(sluchCisza ~= nil, "nasluch z domknieciem po ciszy zarejestrowany")
+
+zleKasowaneTimery = 0
+podaj("OCEN miecz")
+rowne(ileZywychTimerow(), 1, "po linii startowej zyje DOKLADNIE jeden timer")
+podaj("opis raz")
+podaj("opis dwa")
+podaj("")
+podaj("statystyki tutaj")
+rowne(ileZywychTimerow(), 1,
+      "po czterech kolejnych liniach NADAL jeden timer - kazdy nowy ubija poprzedni")
+rowne(zleKasowaneTimery, 0,
+      "killTimer ani razu nie dostal liczby zamiast stringa")
+rowne(#przezCisze, 0, "blok jeszcze otwarty, bo linie wciaz przychodza")
+
+odpalTimery()
+rowne(#przezCisze, 1, "cisza domknela blok")
+rowne(przezCisze[1].powod, "cisza", "powod zamkniecia")
+rowne(table.concat(przezCisze[1].linie, "|"), "OCEN miecz|opis raz|opis dwa||statystyki tutaj",
+      "w bloku sa WSZYSTKIE linie, lacznie z ta po pustej - to jest ta regresja")
+rowne(ileZywychTimerow(), 0, "po domknieciu nie zostaje zaden timer")
 
 print("\n-- wl.blok.nasluchuj: blad w obsludze nie zostawia wiszacego triggera --")
 local zly = wl.blok.nasluchuj{

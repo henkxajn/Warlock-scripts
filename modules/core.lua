@@ -46,8 +46,11 @@ function wl.cleanup()
   for _, id in ipairs(wl.ids.handlers or {}) do
     if pcall(killAnonymousEventHandler, id) then killed.handlers = killed.handlers + 1 end
   end
+  -- killTimer, tak samo jak killTrigger i killKey, chce ID jako STRING
+  -- ("ID is a string and not a number" - CoreMudlet.lua 4.19.1). Podane
+  -- liczba nie ubija niczego i nie zglasza bledu.
   for _, id in ipairs(wl.ids.timers or {}) do
-    if pcall(killTimer, id) then killed.timers = killed.timers + 1 end
+    if pcall(killTimer, tostring(id)) then killed.timers = killed.timers + 1 end
   end
   wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
   return killed

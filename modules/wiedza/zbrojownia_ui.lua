@@ -21,8 +21,15 @@ return function(wl)
 assert(wl.zbrojownia and wl.ocen and wl.blok, "zbrojownia_ui wymaga wl.zbrojownia, wl.ocen, wl.blok")
 
 local zb = wl.zbrojownia
-local podglad = { wlaczony = false, licznik = 0 }
+local podglad = { wlaczony = false, surowe = false, licznik = 0 }
 wl.ocenPodglad = podglad
+
+-- Ile ciszy konczy blok. 800 ms, bo caly "ocen" przychodzi jedna porcja,
+-- ale serwer potrafi rozbic ja na kilka pakietow. Za krotko = blok urwany
+-- w polowie (tak zginely raz statystyki broni); za dlugo = do bloku wpadnie
+-- linia walki, ktora akurat nadeszla. Rozbior ignoruje nieznane linie, wiec
+-- ten drugi blad jest tanszy.
+local CISZA_MS = 800
 
 -- ===========================================================================
 -- Rysowanie
@@ -176,7 +183,7 @@ wl.blok.nasluchuj{
   nazwa = "ocen-przedmiot",
   od = { "begin", "Starannie oceniasz " },
   probka = "Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata.",
-  koniec = false, restart = true, bezczynnoscMs = 400, limit = 80,
+  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
     podglad.licznik = podglad.licznik + 1
     local r, err = wl.ocen.przedmiot(linie)
@@ -187,6 +194,25 @@ wl.blok.nasluchuj{
       end
       cecho("\n")
       return
+    end
+
+    -- Samodiagnoza urwanego bloku. Bron ZAWSZE ma tabelke statystyk i Sume -
+    -- jesli rozpoznalismy ja po rece, a Sumy nie ma, to znaczy, ze blok
+    -- skonczyl sie przed statystykami (tak dzialo sie, gdy timer ciszy nie
+    -- dawal sie ubic). Lepiej powiedziec to glosno, niz po cichu zapisac
+    -- polowe przedmiotu.
+    if r.reka and not r.suma then
+      wl.warn("ocen: blok wyglada na URWANY - jest reka, nie ma statystyk ani Sumy."
+              .. " Zglos mi to i wlacz <cyan>wl ocen surowe<reset>, zeby zobaczyc zlapane linie.")
+    end
+
+    if podglad.surowe then
+      cecho(string.format("\n<DeepSkyBlue>(ocen)<reset> <grey>surowe linie (%d), zamkniete przez: %s<reset>",
+                          #linie, powod))
+      for i, l in ipairs(linie) do
+        cecho(string.format("\n      %2d| %s", i, l == "" and "<grey>(PUSTA)<reset>" or l))
+      end
+      cecho("\n")
     end
 
     local ok2, wiersz, nowy = pcall(zb.zapiszPrzedmiot, r)
@@ -208,7 +234,7 @@ wl.blok.nasluchuj{
   nazwa = "ocen-mob",
   od = { "begin", "Przygladasz sie z bliska " },
   probka = "Przygladasz sie z bliska garbatemu dlugorekiemu goblinowi.",
-  koniec = false, restart = true, bezczynnoscMs = 400, limit = 80,
+  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
     if not podglad.wlaczony then return end
     local r, err = wl.ocen.mob(linie)
@@ -298,6 +324,17 @@ end
 
 alias("^zb$", "zb", function() komendaZb("") end)
 alias("^zb (.+)$", "zb szabla", function() komendaZb(matches[2]) end)
+
+alias("^wl ocen surowe$", "wl ocen surowe", function()
+  podglad.surowe = not podglad.surowe
+  if podglad.surowe then
+    wl.info("podglad SUROWYCH linii <green>WLACZONY<reset> - przy kazdym 'ocen' wypisze "
+            .. "dokladnie te linie, ktore zlapal blok, z numerami i pustymi liniami.")
+    wl.info("to jest narzedzie do zglaszania bledow: wklej mi ten wydruk.")
+  else
+    wl.info("podglad surowych linii wylaczony")
+  end
+end)
 
 alias("^wl ocen$", "wl ocen", function()
   podglad.wlaczony = not podglad.wlaczony

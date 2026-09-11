@@ -247,9 +247,15 @@ function blok.nasluchuj(spec)
   local idTimera = nil
   local z                                    -- wypelniane nizej
 
+  -- UWAGA, ta sama pulapka co przy killKey: killTimer przyjmuje ID jako
+  -- STRING, nie liczbe ("Use the Timer ID returned by tempTimer() as name
+  -- parameter. ID is a string and not a number." - CoreMudlet.lua 4.19.1).
+  -- Podany liczba po prostu nic nie ubija i NIE zglasza bledu. Skutek byl
+  -- taki, ze zaden timer nie ginal, a ten zalozony po linii startowej ucinal
+  -- blok 400 ms po jego poczatku - czyli w srodku, tuz przed statystykami.
   local function skasujTimer()
     if idTimera then
-      pcall(killTimer, idTimera)
+      pcall(killTimer, tostring(idTimera))
       zapomnijTimer(idTimera)
       idTimera = nil
     end

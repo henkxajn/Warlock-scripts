@@ -119,6 +119,15 @@ gramatyczne muszą łapać wzorce.
   i `git diff` pokaże cały plik jako zmieniony, zamiast trzech dopisanych linii.
 - W Mudlecie siedzi jeden skrypt `wl-bootstrap`, który robi
   `loadfile(".../init.lua")`. Nic więcej.
+- **Pułapki API Mudleta, na które już wpadliśmy** (wszystkie udokumentowane
+  w `mudlet-lua/lua/CoreMudlet.lua` i `DB.lua` wersji 4.19.1):
+  `killTrigger`, `killKey` i **`killTimer` przyjmują ID jako STRING, nie
+  liczbę** — podane liczbą nie kasują niczego i **nie zgłaszają błędu**.
+  `db:fetch` sprawdza `if query then`, a pusta tablica w Lua jest prawdziwa,
+  więc pusta lista warunków daje `WHERE ()`; `db:fetch_sql` na błędzie
+  składni zwraca po cichu `nil`. W `cecho` `<cokolwiek>` to znacznik koloru.
+  Zaślepki w `tools/tests/` odwzorowują te kontrakty — jeśli dokładasz
+  wywołanie API Mudleta, dołóż też kontrakt do zaślepki.
 - Dostępne w Mudlecie: `rex_pcre` (PCRE dla Lua), `lfs`, `lsqlite3`, `yajl`,
   `lua-utf8`, `lpeg`. Wzorce triggerów Mudlet kompiluje z `PCRE_UTF8|PCRE_UCP`,
   bez `PCRE_MULTILINE`.
@@ -138,6 +147,7 @@ gramatyczne muszą łapać wzorce.
 | `wl konflikty` | kolizje wewnątrz starego zestawu |
 | `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]` |
 | `wl ocen` | podgląd rozbioru `ocen` (zapis do bazy i tak działa) |
+| `wl ocen surowe` | wypisuje surowe złapane linie — do zgłaszania błędów |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -149,7 +159,7 @@ gramatyczne muszą łapać wzorce.
 
 ```bash
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
-lua5.1 tools/tests/wspolne.lua           # 107 asercji na warstwach wspólnych
+lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 100 asercji na PRAWDZIWYM logu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 44 asercje: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
