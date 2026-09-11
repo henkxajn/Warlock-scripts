@@ -132,6 +132,31 @@ function txt.pusta(s)
   return txt.clean(s) == ""
 end
 
+-- Skleja liste linii w jeden tekst, po jednej spacji miedzy nimi.
+-- Puste linie pomija. Zakres 'od'/'do' opcjonalny (indeksy w liscie).
+--
+-- PO CO. Warlock zawija kazda wiadomosc na okolo 100 znakach - zdanie
+-- "Oceniasz, ze X wazy 57 kilogramow, zas jego objetosc wynosi 72 litry."
+-- potrafi przyjsc jako dwie linie. Wzorzec zalozony na jednej linii nie
+-- zlapie takiego zdania i nikt tego nie zauwazy, dopoki nie trafi sie
+-- dluzsza nazwa.
+--
+-- Sklejania NIE da sie zrobic automatycznie: to word wrap, wiec dlugosci
+-- linii rozkladaja sie od ~92 do 101 znakow, a konczaca spacja jest tylko
+-- na czesci zawinietych linii (w zmierzonym logu: 197 z 1815). Kazda
+-- heurystyka "to jest ciag dalszy" bylaby zgadywaniem. Dlatego sklejamy
+-- CALY blok w jeden tekst i puszczamy po nim wzorzec - wtedy zawijanie
+-- przestaje mie znaczenie.
+function txt.zlacz(linie, od, do_)
+  if type(linie) ~= "table" then return txt.clean(linie) end
+  local czesci = {}
+  for i = (od or 1), (do_ or #linie) do
+    local l = txt.trim(linie[i])
+    if l ~= "" then czesci[#czesci + 1] = l end
+  end
+  return table.concat(czesci, " ")
+end
+
 -- Dzieli po DOSLOWNYM separatorze. Kazdy kawalek przez trim, puste pomijane.
 function txt.split(s, sep)
   if s == nil then return {} end

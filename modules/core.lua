@@ -23,6 +23,7 @@ return function(wl)
 
 function wl.remember(kind, id)
   if type(id) == "number" and id > 0 then
+    wl.ids[kind] = wl.ids[kind] or {}
     table.insert(wl.ids[kind], id)
     return id
   end
@@ -31,7 +32,7 @@ function wl.remember(kind, id)
 end
 
 function wl.cleanup()
-  local killed = { triggers = 0, aliases = 0, keys = 0, handlers = 0 }
+  local killed = { triggers = 0, aliases = 0, keys = 0, handlers = 0, timers = 0 }
   for _, id in ipairs(wl.ids.triggers or {}) do
     if pcall(killTrigger, tostring(id)) then killed.triggers = killed.triggers + 1 end
   end
@@ -45,7 +46,10 @@ function wl.cleanup()
   for _, id in ipairs(wl.ids.handlers or {}) do
     if pcall(killAnonymousEventHandler, id) then killed.handlers = killed.handlers + 1 end
   end
-  wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {} }
+  for _, id in ipairs(wl.ids.timers or {}) do
+    if pcall(killTimer, id) then killed.timers = killed.timers + 1 end
+  end
+  wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
   return killed
 end
 
@@ -361,9 +365,20 @@ end
 --   * key: ten sam kod klawisza + modyfikator.
 -- spec.sample warto podawac: sama rownosc wzorcow nie wykryje np. tego, ze
 -- nowy '^/z (.+)$' gryzie sie ze starym '^/z (.*)'.
+-- Zwraca liste trafien: { opis = tekst, aktywny = true/false }.
+--
+-- Pole 'aktywny' bierze sie z eksportu XML, z ktorego wygenerowano
+-- conflicts.lua - czyli ze stanu profilu na moment migracji. Element
+-- WYLACZONY w Mudlecie nie odpali sie nigdy, wiec kolizja z nim jest tylko
+-- informacja, nie przeszkoda. Uwaga na kierunek bledu: gdyby uzytkownik
+-- wlaczyl potem cos, co w eksporcie bylo wylaczone, tej kolizji tu nie
+-- zobaczymy. Po wiekszych zmianach w profilu warto przegenerowac migracje.
 function wl.findConflicts(spec)
   local legacy = loadLegacyIndex()
   local hits = {}
+  local function dodaj(aktywny, tresc)
+    hits[#hits + 1] = { opis = tresc, aktywny = aktywny and true or false }
+  end
   -- Bez rex_pcre nie umiemy sprawdzic wzorcow regex wzgledem probki. Lepiej
   -- powiedziec to glosno, niz cicho zwrocic "brak kolizji".
   if spec.sample and rexMatches("a", "a") == nil then
@@ -373,41 +388,53 @@ function wl.findConflicts(spec)
   if spec.regex then
     for _, a in ipairs(legacy.aliases) do
       if a.regex == spec.regex then
-        table.insert(hits, string.format("alias '%s' ma identyczny wzorzec jak %s", spec.regex, a.path))
+        dodaj(a.active, string.format("alias '%s' ma identyczny wzorzec jak %s", spec.regex, a.path))
       elseif spec.sample and rexMatches(a.regex, spec.sample) == true then
-        table.insert(hits, string.format("komende %q lapie tez alias legacy %s (%s)",
-                                         spec.sample, a.path, a.regex))
+        dodaj(a.active, string.format("komende %q lapie tez alias legacy %s (%s)",
+                                      spec.sample, a.path, a.regex))
       end
     end
   end
   for _, p in ipairs(spec.patterns or {}) do
     for _, t in ipairs(legacy.triggers) do
       if t.pattern == p[2] and t.type == p[1] then
-        table.insert(hits, string.format("wzorzec %q wystepuje juz w %s", p[2], t.path))
+        dodaj(t.active, string.format("wzorzec %q wystepuje juz w %s", p[2], t.path))
       elseif spec.sample and sampleHits(t.type, t.pattern, spec.sample) then
-        table.insert(hits, string.format("linie %q lapie tez trigger legacy %s (%s)",
-                                         spec.sample, t.path, t.pattern))
+        dodaj(t.active, string.format("linie %q lapie tez trigger legacy %s (%s)",
+                                     spec.sample, t.path, t.pattern))
       end
     end
   end
   if spec.keyCode then
     for _, k in ipairs(legacy.keys) do
       if k.keyCode == spec.keyCode and k.keyModifier == (spec.keyModifier or 0) then
-        table.insert(hits, string.format("keybind (kod %d, mod %d) jest juz zajety przez %s",
-                                         spec.keyCode, spec.keyModifier or 0, k.path))
+        dodaj(k.active, string.format("keybind (kod %d, mod %d) jest juz zajety przez %s",
+                                    spec.keyCode, spec.keyModifier or 0, k.path))
       end
     end
   end
   return hits
 end
 
--- Wypisuje ostrzezenie, jesli cos koliduje. Zwraca true, gdy czysto.
+-- Wypisuje ostrzezenie, jesli cos koliduje.
+--
+-- Zwraca true, gdy nie ma kolizji z elementem AKTYWNYM. Kolizja z elementem
+-- wylaczonym w profilu jest zglaszana, ale nie blokuje rejestracji - taki
+-- element nigdy sie nie odpali, wiec nie ma czego dublowac. Bez tego rozroznienia
+-- nie dalo by sie napisac np. przechwytywania "ocen": uzytkownik ma tam
+-- wylaczony wlasny trigger z dokladnie tym samym wzorcem.
 function wl.checkConflicts(spec)
   local hits = wl.findConflicts(spec)
+  local aktywnych = 0
   for _, h in ipairs(hits) do
-    wl.warn("KOLIZJA z legacy: " .. h)
+    if h.aktywny then
+      aktywnych = aktywnych + 1
+      wl.warn("KOLIZJA z legacy: " .. h.opis)
+    else
+      wl.info("(kolizja tylko z WYLACZONYM elementem starego zestawu: " .. h.opis .. ")")
+    end
   end
-  return #hits == 0
+  return aktywnych == 0
 end
 
 -- Kolizje wewnatrz calego starego zestawu (do raportu / aliasu /wl konflikty).

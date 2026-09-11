@@ -1,0 +1,197 @@
+# Material testowy wyciety 1:1 z logu gry (11.09.2026).
+# Zadnych poprawek - lacznie z zawijaniem linii przez serwer.
+# Linie zaczynajace sie od # to komentarz TEGO pliku, nie tresc gry.
+# Zrodlo: ssss.txt linie 160-352 (najemnik, GRACZ w drugiej osobie, gobliny)
+Przygladasz sie z bliska Gorzomowi.
+
+Jest opalonym wysokim orkiem, znanym jako:
+Gorzom Mistrzowsko wyszkolony Paweznik, ork.
+Jest bardzo chudy i wysoki jak na orka. Jego cialo o opalonej, chropowatej skorze jest wiotkie.
+Puculowata twarz cechuja ostry nos, asymetryczne zlote brwi, spierzchniete czerwone usta oraz duze 
+popielate oczy. Ma sterczace uszy. Jego przecietnie dlugie wlosy maja srebrzysta barwe i sa tluste, 
+wasy sa zielone, proste i bardzo dlugie, natomiast broda jest czerwona, zakrecona i dluga. 
+Zauwazasz tez, ze jest on troszke nizszy od ciebie.
+Stoi w pierwszym szeregu przed Indra.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma zakrzywiona lekka szable w prawej rece.
+Jego lewe ramie, tulow, lewe przedramie, lewa dlon, uda i golenie oslania plomienista kunsztowna
+pawez otoczona delikatna szara poswiata. Glowe ochrania mu matowy solidny helm natomiast stopy - 
+ciezka wytrzymala para butow. Na prawym ramieniu i prawym przedramieniu zauwazasz czesciowo 
+przyslonieta pelna czarna zbroje plytowa otoczona nikla szara poswiata. 
+
+Oceniasz, ze Gorzom wazy 130 kilogramow, zas jego objetosc wynosi 110 litrow.
+
+Wydaje ci sie ze poczynil gigantyczne (14/17) postepy jako najemnik.
+Wyglada na w pelni wypoczetego, mentalnie w pelni sil, napitego, najedzonego, i lekko obladowanego.
+Przygladasz sie z bliska Indrze.
+
+Jestes wysokim watlym lesnym elfem, znanym jako:
+Indra Tkniecie Lasu, Pan Zycia, lesny elf.
+Twoja swietlista postac emanuje potezna, wrecz namacalna aura dobra.
+Nosisz na plecach otwarty skorzany mocny plecak.
+Przez ramie przewieszona masz skorzana porzadna torbe gornicza z zelazna klamra.
+Na szyi masz zloty maly medalik i gruby stalowy lancuszek z symbolem Graama, na palcu wskazujacym
+prawej dloni masz zloty sygnet z onyksem, na srodkowym palcu prawej dloni masz wypalana drewniana 
+splugawiona obraczke otoczona nikla szara poswiata, na serdecznym palcu prawej dloni masz srebrny 
+zasniedzialy pierscien otoczony nikla szara poswiata, na palcu wskazujacym lewej dloni masz srebrny 
+zasniedzialy pierscien otoczony nikla szara poswiata, na srodkowym palcu lewej dloni masz srebrny 
+zasniedzialy pierscien otoczony nikla szara poswiata, na serdecznym palcu lewej dloni masz srebrny 
+zasniedzialy pierscien otoczony nikla szara poswiata, na prawym nadgarstku masz waska szczerozlota 
+bransolete otoczona nikla szara poswiata oraz na prawym oku masz zdobiony monokl na srebrnym 
+lancuszku.
+Jestes chudy i bardzo wysoki jak na lesnego elfa. Twoje cialo o oliwkowej, popekanej skorze jest
+watle. Trojkatna twarz jest prosta i pozbawiona wyrazu. 
+Stoisz w drugim szeregu za Gorzomem.
+Jestes w pelni zdrow.
+Twoja twarz zdobi wspaniale wykonany tatuaz przedstawiajacy mlode, jaskrawozielone pedy bluszczu,
+ktore rozchodza sie promieniscie po lewym policzku. Niektore z nich nikna w kaskadzie elfich, 
+dlugich wlosow, a pozostale biegnac w dol po szyi tworza przypominajaca lancuszek ozdobe oplatajac 
+sie wokol karku.
+Twoja postac spowija delikatna magiczna aura mieniacych sie slow mocy, posrod nich jestes w stanie
+wychwycic slowa IthTirEld oznaczajacy Szczesciarz i ElEthNef oznaczajacy Wiecej.
+Trzymasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata w lewej rece oraz krotki
+blekitny gladius otoczony nikla blekitna poswiata w prawej rece.
+Z ramion na tulow, przedramiona i uda, az po golenie splywa ci postrzepiony upiorny plaszcz otoczony
+nikla szara poswiata. Na dloniach zauwazasz czesciowo przyslonieta grafitowa skorzana pare 
+rekawiczek otoczona nikla szara poswiata. 
+Twoje dlugie, elfie wlosy zdaja sie delikatnie zmieniac barwe nieustannie dopasowujac sie do
+otoczenia.
+Twoja chropowata, przypominajaca struktura drewno hebanu skora wyglada na niezwykle odporna na
+ciosy.
+
+Oceniasz, ze Indra otulony czarnym plaszczem wazy 80 kilogramow, zas jego objetosc wynosi 69 litrow.
+Przygladasz sie z bliska garbatemu dlugorekiemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Pokraczne cialo zielonkawego koloru 
+pokryte jest brudem i ropiejacymi pecherzami. Spiczaste uszy stercza spod pozlepianych w kepki 
+wlosow. Groteskowo pokrzywione konczyny goblina poruszaja sie szybko i energicznie. Spragnione krwi 
+spojrzenie kieruje ku tobie, a koscista dlon mocno zaciska sie na dobywanej broni. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z kablakonogim malym splugawionym goblinem i kostropatym dlugorekim goblinem w pierwszym
+szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma matowy maly toporek w prawej rece.
+Jego lewe przedramie i lewa dlon oslania debowa lekka tarcza. Uda i golenie ochraniaja mu kolcze
+lekkie spodenki natomiast tulow - cienka koszulka kolcza. 
+
+Oceniasz, ze garbaty dlugoreki goblin wazy 80 kilogramow, zas jego objetosc wynosi 85 litrow.
+Przygladasz sie z bliska kablakonogiemu malemu splugawionemu goblinowi.
+
+Gdyby pominac zapadniety brzuch, istota ta przypominala by budowa ciala niziolka. Uroda jednak
+sugeruje, iz wiecej ma wspolnego z orkami, nizli jaka kolwiek inna rasa. Pokraczne cialo 
+zielonkawego koloru pokryte jest brudem i ropiejacymi pecherzami. Spiczaste uszy stercza spod 
+pozlepianych w kepki wlosow. Groteskowo pokrzywione konczyny goblina poruszaja sie szybko i 
+energicznie. Wodzi wzrokiem po okolicy wypatrujac swych kolejnych ofiar. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z garbatym dlugorekim goblinem i kostropatym dlugorekim goblinem w pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Ten kablakonogi maly splugawiony goblin wydaje sie byc splugawiony przez ciemne moce.
+Trzyma zebaty dlugi noz w prawej rece.
+Jego lewe przedramie oslania drewniany maly splugawiony puklerz otoczony nikla szara poswiata. Uda
+ochraniaja mu skorzane twarde nagolenniki. Na ramionach, tulowiu oraz prawym przedramieniu zauwazasz 
+czesciowo przyslonieta skorzana wzmacniana kurte. 
+
+Oceniasz, ze kablakonogi maly splugawiony goblin wazy 57 kilogramow, zas jego objetosc wynosi 72
+litry.
+Przygladasz sie z bliska kostropatemu dlugorekiemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Szkaradna glowe goblina porastaja 
+kepki brudnych, pozlepianych wlosow, spod ktorych stercza dlugie spiczaste uszy nieco pomarszczone i 
+poszarpane. Zielonkawe cialo pokryte brudem i ropiejacymi pecherzami. Wpatruje sie w ciebie swymi 
+spragnionymi krwi slepiami mocno zaciskajac na broni koscista dlon. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z kablakonogim malym splugawionym goblinem i garbatym dlugorekim goblinem w pierwszym
+szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma matowy maly toporek w prawej rece.
+Jego lewe przedramie i lewa dlon oslania debowa lekka tarcza. Uda oraz golenie ochraniaja mu kolcze
+lekkie spodenki natomiast tulow - cienka koszulka kolcza. 
+
+Oceniasz, ze kostropaty dlugoreki goblin wazy 52 kilogramy, zas jego objetosc wynosi 71 litrow.
+Przygladasz sie z bliska przygarbionemu nieduzemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Szkaradna glowe goblina porastaja 
+kepki brudnych, pozlepianych wlosow, spod ktorych stercza dlugie spiczaste uszy nieco pomarszczone i 
+poszarpane. Zielonkawe cialo pokryte brudem i ropiejacymi pecherzami. Rozglada sie po okolicy 
+szukajac kolejnych ofiar, ktore swiadomie badz tez celowo, zapuscily sie w te zapomniane korytarze. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z kostropatym dlugorekim goblinem, dwoma metnookimi nieduzymi goblinami, energicznym
+malym goblinem, garbatym nieduzym goblinem i metnookim dlugorekim goblinem w pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma zebaty dlugi noz w prawej rece.
+Jego lewe przedramie oslania drewniany maly puklerz. Uda ochraniaja mu skorzane twarde nagolenniki.
+Na ramionach, tulowiu oraz prawym przedramieniu zauwazasz czesciowo przyslonieta skorzana wzmacniana 
+kurte. 
+
+Oceniasz, ze przygarbiony nieduzy goblin wazy 51 kilogramow, zas jego objetosc wynosi 70 litrow.
+Przygladasz sie z bliska metnookiemu dlugorekiemu goblinowi.
+
+Gdyby pominac zapadniety brzuch, istota ta przypominala by budowa ciala niziolka. Uroda jednak
+sugeruje, iz wiecej ma wspolnego z orkami, nizli jaka kolwiek inna rasa. Szkaradna glowe goblina 
+porastaja kepki brudnych, pozlepianych wlosow, spod ktorych stercza dlugie spiczaste uszy nieco 
+pomarszczone i poszarpane. Zielonkawe cialo pokryte brudem i ropiejacymi pecherzami. Wpatruje sie w 
+ciebie swymi spragnionymi krwi slepiami mocno zaciskajac na broni koscista dlon. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z przygarbionym nieduzym goblinem, kostropatym dlugorekim goblinem, dwoma metnookimi
+nieduzymi goblinami, energicznym malym goblinem i garbatym nieduzym goblinem w pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma zakrzywiona lekka szable w prawej rece.
+Jego lewe przedramie i lewa dlon oslania drewniana popekana tarcza. Uda i golenie ochraniaja mu
+skorzane smierdzace spodnie. Na ramionach, tulowiu oraz prawym przedramieniu zauwazasz czesciowo 
+przyslonieta futrzana ciezka kurte. 
+
+Oceniasz, ze metnooki dlugoreki goblin wazy 66 kilogramow, zas jego objetosc wynosi 86 litrow.
+Przygladasz sie z bliska kostropatemu dlugorekiemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Szkaradna glowe goblina porastaja 
+kepki brudnych, pozlepianych wlosow, spod ktorych stercza dlugie spiczaste uszy nieco pomarszczone i 
+poszarpane. Zielonkawe cialo pokryte brudem i ropiejacymi pecherzami. Rozglada sie po okolicy 
+szukajac kolejnych ofiar, ktore swiadomie badz tez celowo, zapuscily sie w te zapomniane korytarze. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z przygarbionym nieduzym goblinem, dwoma metnookimi nieduzymi goblinami, energicznym
+malym goblinem, garbatym nieduzym goblinem i metnookim dlugorekim goblinem w pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma zakrzywiona lekka szable w prawej rece.
+Jego lewe przedramie i lewa dlon oslania drewniana popekana tarcza. Uda oraz golenie ochraniaja mu
+skorzane smierdzace spodnie. Na ramionach, tulowiu oraz prawym przedramieniu zauwazasz czesciowo 
+przyslonieta futrzana ciezka kurte. 
+
+Oceniasz, ze kostropaty dlugoreki goblin wazy 70 kilogramow, zas jego objetosc wynosi 77 litrow.
+Przygladasz sie z bliska metnookiemu nieduzemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Pokraczne cialo zielonkawego koloru 
+pokryte jest brudem i ropiejacymi pecherzami. Spiczaste uszy stercza spod pozlepianych w kepki 
+wlosow. Groteskowo pokrzywione konczyny goblina poruszaja sie szybko i energicznie. Rozglada sie po 
+okolicy szukajac kolejnych ofiar, ktore swiadomie badz tez celowo, zapuscily sie w te zapomniane 
+korytarze. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z przygarbionym nieduzym goblinem, kostropatym dlugorekim goblinem, energicznym malym
+goblinem, garbatym nieduzym goblinem, metnookim nieduzym goblinem i metnookim dlugorekim goblinem w 
+pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma cwiekowana lekka palke w prawej rece.
+Jego lewe przedramie oslania drewniany maly puklerz. Tulow ochrania mu skorzana poszarpana kurtka
+natomiast uda oraz golenie - skorzane poprzecierane spodnie. 
+
+Oceniasz, ze metnooki nieduzy goblin wazy 61 kilogramow, zas jego objetosc wynosi 73 litry.
+Przygladasz sie z bliska energicznemu malemu goblinowi.
+
+Stworzenie to wzrostem dorownuje przecietnemu niziolkowi, jednak podobienstwo na tym sie konczy.
+Wiecej cech wspolnych ma ze znacznie wiekszymi od siebie orkami. Szkaradna glowe goblina porastaja 
+kepki brudnych, pozlepianych wlosow, spod ktorych stercza dlugie spiczaste uszy nieco pomarszczone i 
+poszarpane. Zielonkawe cialo pokryte brudem i ropiejacymi pecherzami. Rozglada sie po okolicy 
+szukajac kolejnych ofiar, ktore swiadomie badz tez celowo, zapuscily sie w te zapomniane korytarze. 
+Jest on duzo nizszy od ciebie.
+Stoi razem z przygarbionym nieduzym goblinem, kostropatym dlugorekim goblinem, dwoma metnookimi
+nieduzymi goblinami, garbatym nieduzym goblinem i metnookim dlugorekim goblinem w pierwszym szeregu.
+Wyglada na to, ze jest w pelni zdrow.
+Trzyma cwiekowana lekka palke w prawej rece.
+Jego lewe przedramie oslania drewniany maly puklerz. Tulow ochrania mu skorzana poszarpana kurtka
+natomiast uda oraz golenie - skorzane poprzecierane spodnie. 
+
+Oceniasz, ze energiczny maly goblin wazy 68 kilogramow, zas jego objetosc wynosi 70 litrow.

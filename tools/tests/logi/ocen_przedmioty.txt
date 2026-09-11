@@ -1,0 +1,130 @@
+# Material testowy wyciety 1:1 z logu gry (11.09.2026).
+# Zadnych poprawek - lacznie z zawijaniem linii przez serwer
+# i jednym bajtem 0xC2 0xBF ("Byc mo?e"), ktory gra wyslala zamiast "z".
+# Linie zaczynajace sie od # to komentarz TEGO pliku, nie tresc gry.
+# Zrodlo: ssss.txt linie 26-150 (ocen: 2 bronie, 2 zbroje, 2 pierscienie)
+Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata.
+Stalowa glowica utwierdzona do prostej, owinietej drutem rekojesci jest kulista i splaszczona.
+Ramiona rozrosnietego jelca sa nieznacznie nachylone ku szerokiej zastawie, a w jego centrum 
+widnieje taszka, ktora zapobiega przed dostawaniem sie wody do pochwy. Przez srodek stopniowo 
+zwezajacej sie glowni przebiega zbrocze, nadajace lsniacej stali lepszej elastycznosci. Calosc nie 
+jest w zaden sposob zdobiona, jedynie na jelcu widac drobne symbole, ktore przedstawiaja dwa konskie 
+lby skierowane ku sobie.
+Wyglada na to, ze jest w dobrym stanie. [9/10]
+
+Oceniasz, ze stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata wazy 4200 gramow, zas
+jego objetosc wynosi 1000 mililitrow.
+Wydaje ci sie, ze jest wart 4 zlote i 40 srebrnych monet.
+Wyglada na to, ze moglby ci jeszcze chwile sluzyc. [0-4h]
+
+Zauwazasz, iz ten miecz jest przystosowany do chwytania w dowolnej rece.
+Jest otoczony nikla teczowa poswiata.
+Wywazenie: przyzwoicie wywazony [6/14]      Skutecznosc: malo skuteczny [5/14]          
+Parowanie: wyjatkowo zle [1/14]             Szybkosc: w miare szybko [4/7]              
+Obrazenia krytyczne: kiepsko [5/14]         
+Suma: 11                                 
+EFEKTY SPLUGAWIENIA:
+  [ +2 ] obrazenia
+  [ +2 ] wytrzymalosc broni na zlamania
+  [ !! ] nie pozwala na sprzedaz przedmiotu
+
+Starannie oceniasz krotki blekitny gladius otoczony nikla blekitna poswiata.
+Dluga jak ramie doroslego meza klinga zostala wykuta z poblyskujacego blekitnie metalu. Z jednej
+strony ostrze konczy sie sztychem zcietym w dlugi trojkat, dzieki temu mozna wykonywac nim pchniecia 
+zdolne rozpruc nawet najtwardsza kolczuge. Z drugiej strony klinga konczy sie okragla tarczka jelca, 
+a tuz za nim owinieta rzemieniem rekojescia. Chwyt konczy sie stylizowana w zacisnieta piesc 
+przeciwwaga, ktora rownowazy ciezar ostrza.
+Wyglada na to, ze jest w znakomitym stanie. [10/10]
+
+Oceniasz, ze krotki blekitny gladius otoczony nikla blekitna poswiata wazy 3600 gramow, zas jego
+objetosc wynosi 900 mililitrow.
+Wydaje ci sie, ze jest wart 1 zlota i 92 srebrne monety.
+Wyglada na to, ze moglby ci jeszcze krotko sluzyc. [4-12h]
+
+Zauwazasz, iz ten miecz jest przystosowany do chwytania w prawej rece.
+Jest otoczony nikla blekitna poswiata.
+Wywazenie: bardzo dobrze wywazony [11/14]   Skutecznosc: raczej skuteczny [7/14]        
+Parowanie: zle [3/14]                       Szybkosc: w miare szybko [4/7]              
+Obrazenia krytyczne: kiepsko [5/14]         
+Suma: 18                                 
+EFEKTY PRZEDMIOTU:
+  [ +6 ] okres uzytkowania
+
+Starannie oceniasz blekitny lodowy aketon otoczony delikatna szara poswiata.
+Aketon jest rodzajem dosc grubego, ale jednoczesnie miekkiego i elastycznego kaftana, co znaczaco
+wplywa na jego wage i swobode ruchow noszacego. Wykonany z kilku warstw roznych materialow, przede 
+wszystkim skory, stanowi calkiem niezla ochrone ciala przed co slabszymi ranami cietymi, a takze 
+mocniejszymi stluczeniami. Wierzchnia warstwa skory zostala dodatkowo utwardzona, podnoszac jeszcze 
+jego przydatnosc w walce. Ten egzemplarz na calej powierzchni delikatnie polyskuje blekitem, wydaje 
+ci sie ze moze to byc zasluga procesu produkcji ktorej zostal poddany. Kaftan wydaje sie byc pokryte 
+warstewka krystalicznego lodu o nieprzezroczystym snieznobialym kolorze. Na calej powierzchni lodu 
+wyryto jakies runy, ledwo widoczne pod warstwa szronu. Otaczajaca je delikatna mgielka, w ktorej 
+poblyskuja drobinki lodu, promieniuje latwo wyczuwalnym chlodem.
+Wyglada na to, ze jest w znakomitym stanie i w sam raz jak na ciebie.
+
+Oceniasz, ze blekitny lodowy aketon otoczony delikatna szara poswiata wazy 3400 gramow, zas jego
+objetosc wynosi 1200 mililitrow.
+Wydaje ci sie, ze ta zbroja jest warta 4 zlote monety.
+Wyglada na to, ze moglby ci jeszcze troche sluzyc. [12-18h]
+Jest to przeszywka i zaklada sie na tulow i ramiona.
+Jest otoczony delikatna szara poswiata.
+Wydaje ci sie ze chroni przyzwoicie przed obrazeniami fizycznymi.
+EFEKTY PRZEDMIOTU:
+  [ +5 ] wytrzymalosc zbroi na zuzycie
+
+Starannie oceniasz snieznobiala luskowa pare butow otoczona delikatna szara poswiata.
+Obuwie ktore masz przed oczyma wykonane zostalo ze starannie przycietej i wyprawionej skory.
+Snieznobiale smocze luski pokrywaja wieksza czesc, pozostawiajac jedynie kilka miejsc na 
+wypolerowane na najwyzszy polysk srebrne klamry, spinajace boki butow od kostek az po kolana, gdzie 
+pozostawiono niewielkie pekniecie, ulatwiajace wsuniecie nog. Obuwie nie nalezy do najlzejszych, 
+jednak tak chodzenie w czyms tak unikatowym, jak i uzycie ich w walce, z pewnoscia zrekompensuja tak 
+drobna niedogodnosc.
+Wyglada na to, ze jest w znakomitym stanie i troche obszerna jak na ciebie.
+
+Oceniasz, ze snieznobiala luskowa para butow otoczona delikatna szara poswiata wazy 480 gramow, zas
+jej objetosc wynosi 960 mililitrow.
+Wydaje ci sie, ze ta zbroja jest warta 4 platynowe i 12 zlotych monet.
+Wyglada na to, ze moglaby ci jeszcze krotko sluzyc. [4-12h]
+Jest to lekka zbroja i zaklada sie na nogi.
+Jest otoczona delikatna szara poswiata.
+Wydaje ci sie ze chroni doskonale przed obrazeniami fizycznymi.
+Ten przedmiot wyglada na prawdziwie unikalny.
+
+Starannie oceniasz srebrny zasniedzialy pierscien otoczony nikla szara poswiata.
+Byc mo¿e kiedys pierscien ten byl piekna i droga ozdoba, jednak teraz nie posiada zbyt duzej
+wartosci. Jego obraczka jest juz tylko wspomnieniem dawnej swietnosci. Srebro, kiedys zapewne 
+lsniace i jasne, pokrylo sie warstwa ciemnego nalotu, a liczne rysy i brak oczka swiadcza, ze los 
+nie obszedl sie z nim laskawie.
+
+Oceniasz, ze srebrny zasniedzialy pierscien otoczony nikla szara poswiata wazy 110 gramow, zas jego
+objetosc wynosi 5 mililitrow.
+Wydaje ci sie, ze jest wart 4 zlote i 80 srebrnych monet.
+Wyglada na to, ze moglby ci jeszcze dlugo sluzyc. [1-3 dni]
+Wydaje sie, ze mozna go zalozyc na kciuk prawej dloni, na palec wskazujacy prawej dloni, na srodkowy
+palec prawej dloni, na serdeczny palec prawej dloni, na maly palec prawej dloni, na kciuk lewej 
+dloni, na palec wskazujacy lewej dloni, na srodkowy palec lewej dloni, na serdeczny palec lewej 
+dloni i na maly palec lewej dloni.
+Jest otoczony nikla szara poswiata.
+EFEKTY PRZEDMIOTU:
+  [ +2 ] maksymalne zmeczenie
+
+Starannie oceniasz wypalana drewniana splugawiona obraczke otoczona nikla szara poswiata.
+Jasne drewno z jakiego powstala obraczka ozdobione jest wypalonym przez wprawna reke wzorem drobnych
+listkow i wijacych sie miedzy nimi pedow. Chlodna barwa drewna pieknie komponuje sie z cieplymi 
+liniami zdobien. Ozdoba ta, mimo swej prostotu, posiada pewien nieodparty urok, zapewne glownie 
+dzieki niezwykle starannemu i precyzyjnemu wykonaniu.
+
+Oceniasz, ze wypalana drewniana splugawiona obraczka otoczona nikla szara poswiata wazy 10 gramow,
+zas jej objetosc wynosi 52 mililitry.
+Wydaje ci sie, ze jest warta 40 srebrnych monet.
+Wyglada na to, ze moglaby ci jeszcze nieskonczenie dlugo sluzyc. [PERM]
+Wydaje sie, ze mozna ja zalozyc na kciuk prawej dloni, na palec wskazujacy prawej dloni, na srodkowy
+palec prawej dloni, na serdeczny palec prawej dloni, na maly palec prawej dloni, na kciuk lewej 
+dloni, na palec wskazujacy lewej dloni, na srodkowy palec lewej dloni, na serdeczny palec lewej 
+dloni i na maly palec lewej dloni.
+Jest otoczona nikla szara poswiata.
+EFEKTY SPLUGAWIENIA:
+  [ +1 ] maksymalna mane
+  [ +2 ] jasnosc przedmiotu
+  [ !! ] pozwala widziec magiczna energie
+

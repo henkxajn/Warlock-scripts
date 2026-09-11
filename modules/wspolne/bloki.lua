@@ -52,6 +52,13 @@ local ostrzezonoOBraku = false
 function blok.dopasowanie(wzorzec, opis)
   if type(wzorzec) == "function" then return wzorzec end
 
+  -- koniec = false  ->  zaden wzorzec nie konczy bloku. Blok zamknie sie
+  -- wtedy po ciszy (bezczynnoscMs), na kolejnym starcie (restart) albo na
+  -- limicie. Tego potrzebuje "ocen": nie ma tam linii, ktora zawsze konczy.
+  if wzorzec == false then
+    return function() return false end
+  end
+
   if wzorzec == "pusta" or wzorzec == nil then
     return function(linia) return wl.txt.pusta(linia) end
   end
@@ -82,11 +89,19 @@ end
 --   nazwa     = "ocen",                      -- do komunikatow
 --   od        = { "begin", "Oceniasz" },     -- linia otwierajaca
 --   koniec    = "pusta",                     -- linia zamykajaca (domyslnie pusta)
+--   konczNa   = 1,      -- KTORE z kolei trafienie wzorca konca zamyka blok.
+--                       -- W Warlocku pusta linia stoi CZESTO W SRODKU bloku:
+--                       -- w "ocen" przedmiotu oddziela opis od statystyk,
+--                       -- a przy "przygladasz sie" stoi zaraz po pierwszej
+--                       -- linii. Dla takich blokow ustaw 2 albo 3.
 --   zStartem  = true,   -- czy linia otwierajaca wchodzi do bloku (domyslnie tak)
 --   zKoncem   = false,  -- czy linia zamykajaca wchodzi do bloku (domyslnie nie)
 --   surowe    = false,  -- true = zapisuj linie bez czyszczenia z kolorow
 --   restart   = false,  -- true = ponowne trafienie 'od' w trakcie zaczyna od nowa
---   limit     = 60,     -- bezpiecznik
+--   limit     = 60,     -- bezpiecznik na liczbe linii
+--   bezczynnoscMs = 300,-- (tylko nasluchuj) domknij blok po tylu ms ciszy.
+--                       -- Dla "ocen" to JEDYNY pewny koniec - liczba pustych
+--                       -- linii zalezy od przedmiotu. Powod: "cisza".
 --   gotowe    = function(linie, powod) end,  -- powod: "koniec" albo "limit"
 -- }
 --
@@ -106,9 +121,11 @@ function blok.zbieracz(spec)
     surowe    = spec.surowe == true,
     restart   = spec.restart == true,
     limit     = spec.limit or LIMIT_DOMYSLNY,
+    konczNa   = spec.konczNa or 1,
     gotowe    = spec.gotowe,
     stan      = "czeka",
     linie     = {},
+    trafienKonca = 0,
   }, Zbieracz)
   return z
 end
@@ -124,6 +141,7 @@ end
 function Zbieracz:_zacznij(tekst)
   self.stan = "zbiera"
   self.linie = {}
+  self.trafienKonca = 0
   if self.zStartem then self:_dopisz(tekst) end
   return "start"
 end
@@ -136,10 +154,18 @@ function Zbieracz:_zakoncz(powod)
   return powod
 end
 
+-- Domyka blok TERAZ i wola obsluge - o ile cokolwiek zebrano.
+-- Uzywane przez zamkniecie po ciszy (patrz bezczynnoscMs nizej).
+function Zbieracz:zakonczTeraz(powod)
+  if self.stan ~= "zbiera" then return nil end
+  return self:_zakoncz(powod or "cisza")
+end
+
 -- Przerywa zbieranie BEZ wolania obslugi. Do sprzatania.
 function Zbieracz:przerwij()
   self.stan = "czeka"
   self.linie = {}
+  self.trafienKonca = 0
 end
 
 function Zbieracz:linia(tekst)
@@ -157,8 +183,16 @@ function Zbieracz:linia(tekst)
   end
 
   if self.pasujeDo(tekst) then
-    if self.zKoncem then self:_dopisz(tekst) end
-    return self:_zakoncz("koniec")
+    self.trafienKonca = self.trafienKonca + 1
+    if self.trafienKonca >= self.konczNa then
+      if self.zKoncem then self:_dopisz(tekst) end
+      return self:_zakoncz("koniec")
+    end
+    -- To dopiero N-te z kolei trafienie, blok trwa dalej. Linie ZAPISUJEMY:
+    -- przy pustej linii to ona wyznacza granice sekcji w srodku bloku
+    -- (w "ocen" oddziela opis od statystyk) i parser ma z tego pozytek.
+    self:_dopisz(tekst)
+    return "zbieram"
   end
 
   self:_dopisz(tekst)
@@ -184,6 +218,14 @@ local function zapomnij(id)
   end
 end
 
+local function zapomnijTimer(id)
+  local lista = wl.ids and wl.ids.timers
+  if not lista then return end
+  for i = #lista, 1, -1 do
+    if lista[i] == id then table.remove(lista, i); break end
+  end
+end
+
 local function nrLinii()
   if type(getLineNumber) == "function" then
     local ok, n = pcall(getLineNumber)
@@ -202,8 +244,34 @@ function blok.nasluchuj(spec)
 
   local nazwa = spec.nazwa or "blok"
   local idZbierania = nil
+  local idTimera = nil
+  local z                                    -- wypelniane nizej
+
+  local function skasujTimer()
+    if idTimera then
+      pcall(killTimer, idTimera)
+      zapomnijTimer(idTimera)
+      idTimera = nil
+    end
+  end
+
+  -- Blok domyka sie sam po 'bezczynnoscMs' od ostatniej linii.
+  --
+  -- PO CO. Dla "ocen" nie ma wzorca konca, ktory dzialalby zawsze: liczba
+  -- pustych linii w bloku ZALEZY OD PRZEDMIOTU (zmierzone na logu z gry -
+  -- bron 3, zbroja 2, a dwa pierscienie po 2 i 3). Za to cala odpowiedz
+  -- przychodzi jedna porcja, wiec chwila ciszy jest wiarygodnym koncem.
+  local function odswiezTimer()
+    if not spec.bezczynnoscMs then return end
+    skasujTimer()
+    idTimera = wl.remember("timers", tempTimer(spec.bezczynnoscMs / 1000, function()
+      idTimera = nil
+      z:zakonczTeraz("cisza")
+    end))
+  end
 
   local function przestanZbierac()
+    skasujTimer()
     if idZbierania then
       pcall(killTrigger, tostring(idZbierania))
       zapomnij(idZbierania)
@@ -226,7 +294,7 @@ function blok.nasluchuj(spec)
     end
   end
 
-  local z = blok.zbieracz(wewn)
+  z = blok.zbieracz(wewn)
 
   local startSpec = {
     path = "/nowe/blok/" .. nazwa,
@@ -250,7 +318,9 @@ function blok.nasluchuj(spec)
         local nr = nrLinii()
         if nrStartu and nr and nr == nrStartu then return end
         z:linia(rawget(_G, "line") or "")
+        if z:aktywny() then odswiezTimer() end
       end))
+      odswiezTimer()
     end,
   }
 

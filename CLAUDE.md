@@ -148,6 +148,7 @@ gramatyczne muszą łapać wzorce.
 ```bash
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 107 asercji na warstwach wspólnych
+lua5.1 tools/tests/ocen.lua              # 100 asercji na PRAWDZIWYM logu z gry
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -167,15 +168,22 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `ascii`, `male`, `norm`, `pusta`, `split`. Dwie zasady: `clean` do
   **parsowania** (zostawia odstępy w środku linii), `norm` do **porównywania**
   i jako klucz do bazy (ASCII, małe litery, pojedyncze spacje).
-- `wl.baza.otworz{...}` — trwały zapis nad `db:` Mudleta.
-  Testuj przeciwko `tools/tests/zaslepka_db.lua` (kontrakt `db:` z `DB.lua`
-  4.19.1), a nie tylko na silniku pamięciowym — ten drugi sam definiuje, co
-  znaczy „bez kryteriów", i przepuści błąd, który sqlite odrzuci. `:dodaj` do logów
+- `wl.baza.otworz{...}` — trwały zapis nad `db:` Mudleta. `:dodaj` do logów
   zdarzeń, `:zapisz` do katalogów (nadpisuje wg `klucz`). Poza Mudletem sama
   przechodzi na magazyn w pamięci, więc moduły na niej oparte są testowalne.
+  **Testuj przeciwko `tools/tests/zaslepka_db.lua`** (kontrakt `db:` z `DB.lua`
+  4.19.1), a nie tylko na silniku pamięciowym — ten drugi sam definiuje, co
+  znaczy „bez kryteriów", i przepuści błąd, który sqlite odrzuci.
 - `wl.blok.nasluchuj{...}` — wieloliniowe bloki (opis z `ocen`, `ob`, receptura).
   Pod spodem `wl.blok.zbieracz{...}`: czysta maszyna stanów, bez Mudleta —
   to ją testuj, karmiąc `:linia(tekst)`.
+  **Pusta linia NIE jest w Warlocku końcem bloku** — w `ocen` stoi w środku,
+  a ile ich będzie, zależy od przedmiotu (zmierzone: broń 3, zbroja 2,
+  pierścienie 2 i 3). Dlatego `koniec = false` + `bezczynnoscMs = 400`:
+  blok zamyka cisza albo start następnego (`restart = true`).
+- `wl.ocen.przedmiot(linie)` / `wl.ocen.mob(linie)` — rozbiór wyniku `ocen`.
+  Czyste funkcje, testowane na `tools/tests/logi/` (fragmenty prawdziwego logu).
+  W grze: `wl ocen` włącza podgląd rozbioru, nic nie zapisuje.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

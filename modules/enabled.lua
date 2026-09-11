@@ -29,6 +29,10 @@ return {
   "wspolne/baza.lua",        -- wl.baza  - trwaly zapis nad db: Mudleta
   "wspolne/bloki.lua",       -- wl.blok  - przechwytywanie wieloliniowych blokow
 
+  -- Wiedza o grze (krok 2b planu).
+  "wiedza/ocen.lua",         -- wl.ocen  - rozbior wyniku komendy "ocen" (czyste funkcje)
+  "wiedza/ocen_podglad.lua", -- podglad rozbioru w grze: komenda "wl ocen". NIC nie zapisuje.
+
   -- "przyklad.lua",
 
 }

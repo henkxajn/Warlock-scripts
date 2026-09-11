@@ -48,7 +48,7 @@ if type(wl.cleanup) == "function" then
 end
 
 wl.base = BASE
-wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {} }
+wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
 wl.stats = { triggers = 0, aliases = 0, keys = 0, scripts = 0, skipped = 0, skipReasons = {} }
 wl.problems = {}
 wl.manifestSummary = {}
