@@ -82,6 +82,9 @@ migracja była kompletna i żeby nie było wątpliwości, że czegoś nie pomin�
 
 ## B. Usterki w Twoich własnych rzeczach
 
+> **B1–B5 są rozstrzygnięte** (11.09.2026) — decyzje przy każdym punkcie niżej,
+> lista klików w `PLAN_PRAC.md`, krok 0b. **B6–B9 nadal czekają.**
+
 ### B1. Alias `/wor` zdefiniowany dwa razy, identycznie
 
 **Gdzie.** `modules/legacy/user/aliasy/_glowne.lua:32` (`/2026-02-21#20-32-00/wor`)
@@ -93,7 +96,11 @@ Oba aktywne, oba `^/wor$`, oba z komendą
 i zamyka dwa razy przy każdym `/wor`.
 
 **Propozycja.** Skasować ten w `dob/` (siedzi jako dziecko aliasu `/dob`, co
-wygląda na przypadek przy przeciąganiu w edytorze). Potwierdź, to usunę z repo.
+wygląda na przypadek przy przeciąganiu w edytorze).
+
+> **DECYZJA (11.09.2026): tak — ten w `dob/` znika.** W profilu wyłączany przez
+> Deactivate (patrz `PLAN_PRAC.md`, krok 0b). Przy przeprowadzce gałęzi `user`
+> do plików **nie przenosić** wpisu z `modules/legacy/user/aliasy/dob.lua:14`.
 
 ### B2. Ctrl+1 i Ctrl+2 mają po dwa różne keybindy
 
@@ -106,6 +113,15 @@ wygląda na przypadek przy przeciąganiu w edytorze). Potwierdź, to usunę z re
 **Propozycja.** Zdecyduj, który zestaw zostaje. Sama funkcja wykrywania takich
 kolizji jest już w rdzeniu — `wl konflikty` wypisze je w grze.
 
+> **DECYZJA (11.09.2026): zostaje `zaslona` / `zaslona off`.** `z1` i `z2`
+> wyłączone, `z3`–`z5` bez zmian. Przy przeprowadzce **nie przenosić** `z1`
+> i `z2` z `modules/legacy/user/keys/_glowne.lua`.
+>
+> Warto wiedzieć: `z1`–`z5` to komplet (Ctrl+1…Ctrl+5 → `/z 1`…`/z 5`), więc ta
+> decyzja robi w nim dziurę na szeregach 1 i 2. Wariant bez strat — przenieść
+> `zasłonę` na Ctrl+6 / Ctrl+7 (sprawdzone: wolne w obu zestawach; numpadowe 6/7
+> z paczki mają inny modyfikator).
+
 ### B3. Dwa aktywne triggery `kosztownosci` z różnymi komendami
 
 **Gdzie.** `modules/legacy/user/triggery/_glowne.lua:14` i `:26`.
@@ -117,7 +133,11 @@ kolizji jest już w rdzeniu — `wl konflikty` wypisze je w grze.
 linię o zabiciu, więc po każdym zabiciu lecą **obie** sekwencje komend —
 `wez kosztownosci z ciala` idzie dwa razy.
 
-**Propozycja.** Zostawić ten dłuższy, skasować `/kosztownosci`. Do decyzji.
+**Propozycja.** Zostawić ten dłuższy, skasować `/kosztownosci`.
+
+> **DECYZJA (11.09.2026): tak.** Zostaje ten z 13 wzorcami i `/zsk`; krótszy
+> `/kosztownosci` (ten leżący luzem na górze listy triggerów) wyłączony.
+> Przy przeprowadzce **nie przenosić** `_glowne.lua:14`.
 
 ### B4. `modlitwa gotowa` i `sfera czar` to ten sam trigger
 
@@ -129,6 +149,9 @@ narzut i mylące przy szukaniu.
 
 **Propozycja.** Skasować jeden (chyba `sfera czar` — nazwa nie pasuje do treści).
 
+> **DECYZJA (11.09.2026): znika `sfera czar`.** Przy przeprowadzce
+> **nie przenosić** `_glowne.lua:107`.
+
 ### B5. `zsk reset` — wywołanie Lua wpisane w pole *command*
 
 **Gdzie.** `modules/legacy/user/aliasy/_glowne.lua:214` — alias `^/resetritual$`
@@ -138,8 +161,14 @@ ma `command = "alias_reset_ritual()"` i **pusty** skrypt.
 wysyła do MUD-a dosłownie `alias_reset_ritual()` zamiast wywołać funkcję.
 Dla porównania sąsiedni alias `^/ritual$` ma `alias_ritual()` poprawnie w skrypcie.
 
-**Propozycja.** Przenieść `alias_reset_ritual()` z `command` do `code`. Jednolinijkowa
-poprawka, ale to zmiana merytoryczna — czekam na zgodę.
+**Propozycja.** Przenieść `alias_reset_ritual()` z `command` do `code`.
+
+> **DECYZJA (11.09.2026): tak, przenieść.** W profilu: wyciąć tekst z pola
+> *command*, wkleić do okna skryptu (tak, jak ma to zrobione sąsiedni
+> `^/ritual$`). Przy przeprowadzce wpis w `_glowne.lua:214` ma mieć puste
+> `command` i `code = function() alias_reset_ritual() end`.
+> Sprawdzone: funkcja faktycznie istnieje —
+> `modules/legacy/user/scripts/licznik_pogrzebow.lua:131`.
 
 ### B6. `leczenie najma kolory` — błąd składni Lua w oryginale
 

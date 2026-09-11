@@ -22,6 +22,13 @@
 
 return {
 
+  -- Fundament (krok 2 planu). Kolejnosc ma znaczenie: baza i bloki korzystaja
+  -- z wl.txt. Same nie robia nic widocznego w grze poza trzema aliasami
+  -- diagnostycznymi: "wl baza", "wl baza test", "wl bloki".
+  "wspolne/narzedzia.lua",   -- wl.txt   - trim, clean, norm, split...
+  "wspolne/baza.lua",        -- wl.baza  - trwaly zapis nad db: Mudleta
+  "wspolne/bloki.lua",       -- wl.blok  - przechwytywanie wieloliniowych blokow
+
   -- "przyklad.lua",
 
 }

@@ -58,8 +58,37 @@ gramatyczne muszą łapać wzorce.
 
 ## Twarde zasady
 
-- **Nie dotykaj niczego w `C:\Users\Komputer\.config\mudlet\`.** Odczyt jest OK
-  (np. sprawdzenie stanu profilu), zapis — nie. Profil zmienia użytkownik ręcznie.
+- **Profil Mudleta wolno Ci zmieniać samodzielnie** — decyzja użytkownika
+  z 11.09.2026 (wcześniej obowiązywał zakaz zapisu w
+  `C:\Users\Komputer\.config\mudlet\`). Użytkownik oczekuje, że **sam wykonasz
+  zmianę**, a nie że wręczysz mu listę kliknięć do odklikania.
+  Obowiązkowa procedura:
+
+  1. **Sprawdź, czy Mudlet jest zamknięty** (`tasklist | grep -i mudlet`).
+     Jeśli działa — nadpisze Twoją zmianę własnym zapisem przy wyjściu.
+     Wtedy poproś o zamknięcie, zanim cokolwiek ruszysz.
+  2. **Kopia zapasowa** katalogu profilu (pomiń zagnieżdżony `Warlock/` —
+     ma 1,1 GB i nie zawiera zestawu) do
+     `E:\programy\Warlock-profil-backup\<data>_<opis>\`. Potwierdź md5.
+  3. **Edytuj chirurgicznie, nie przez przepisanie XML-a.** Nie serializuj
+     drzewa od nowa (`ET.write`) — przerobi cały plik i diff zrobi się
+     nie do sprawdzenia. Lokalizuj elementy przez `xml.parsers.expat`
+     (`CurrentByteIndex` daje offset bajtowy tagu) skorelowany z `ET` po
+     kolejności dokumentu, i podmieniaj same bajty atrybutu.
+  4. **Najpierw tryb „plan"** — wypisz, co i w której linii by się zmieniło.
+     Dopiero potem zapis.
+  5. **Zapisz jako nowy plik** `current/RRRR-MM-DD#GG-MM-SS.xml` **oraz**
+     nadpisz `current/autosave.xml` tą samą treścią. Mudlet wybiera przy
+     starcie najnowszy plik z `current/`; zapisanie obu zdejmuje pytanie,
+     czy sortuje po czasie, czy po nazwie. Starych zapisów nie ruszaj —
+     to jest historia profilu.
+  6. **Zweryfikuj** porównaniem element po elemencie ze starym plikiem: ile
+     atrybutów się zmieniło, czy liczba elementów jest ta sama, i osobno —
+     czy to, co miało **zostać włączone**, nadal ma `isActive="yes"`.
+
+  Wyłączaj (`isActive="no"`), nie kasuj. Pomyłkę widać od razu i cofa się ją
+  jednym przestawieniem flagi; skasowanego nie odzyskasz.
+  Gotowy skrypt z tej operacji: `tools/profil_krok0.py`.
 - **Zawartość `modules/legacy/` jest generowana** przez `tools/migrate.py`
   z `legacy/stary-setup.xml`. Ręczne są tylko dwa pliki:
   `modules/legacy/init.lua` i `modules/legacy/manifest.lua`.
@@ -83,6 +112,11 @@ gramatyczne muszą łapać wzorce.
 
 - **Mudlet 4.19.1**, Windows, profil **`Warlock`**, interfejs angielski.
 - Katalog repo: `E:\programy\Warlock-scripts` (w Lua: `e:/programy/Warlock-scripts`).
+- **Wszystkie pliki w repo mają zakończenia linii LF**, a `.gitattributes`
+  ustawia `* -text`, czyli git niczego nie konwertuje. Edytując plik skryptem
+  w Pythonie, zapisuj **binarnie** (`open(p, "wb")`) albo podaj
+  `newline=""` — domyślny tryb tekstowy na Windows zamieni LF na CRLF
+  i `git diff` pokaże cały plik jako zmieniony, zamiast trzech dopisanych linii.
 - W Mudlecie siedzi jeden skrypt `wl-bootstrap`, który robi
   `loadfile(".../init.lua")`. Nic więcej.
 - Dostępne w Mudlecie: `rex_pcre` (PCRE dla Lua), `lfs`, `lsqlite3`, `yajl`,
@@ -102,6 +136,8 @@ gramatyczne muszą łapać wzorce.
 | `reload` (lub `wlreload`) | przeładowuje zestaw z plików, bez duplikatów |
 | `wl` | status: co się załadowało, które gałęzie włączone |
 | `wl konflikty` | kolizje wewnątrz starego zestawu |
+| `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
+| `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 **Uwaga:** `/reload` **z ukośnikiem** to alias paczki `warlock_scripts`
@@ -110,7 +146,8 @@ gramatyczne muszą łapać wzorce.
 ## Testy
 
 ```bash
-lua5.1 tools/tests/unit.lua              # 22 asercje na rdzeniu
+lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
+lua5.1 tools/tests/wspolne.lua           # 107 asercji na warstwach wspólnych
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -119,6 +156,29 @@ python tools/migrate.py                  # regeneracja modułów z XML-a
 Lua 5.1 i `luac5.1` nie są zainstalowane w systemie — w razie potrzeby
 pobierz LuaBinaries (`lua-5.1.5_Win64_bin.zip`) do katalogu tymczasowego.
 `migrate.py` bierze ścieżkę do `luac` ze zmiennej `LUAC`.
+
+## Warstwy wspólne — używaj ich, nie pisz od nowa
+
+W `modules/wspolne/` stoi fundament z kroku 2 planu. **Zanim napiszesz własny
+`trim`, własny zapis do pliku albo własne zbieranie linii — sięgnij tutaj.**
+Pełny opis: `README.md`, sekcja „Warstwy wspólne".
+
+- `wl.txt` — `trim`, `stripAnsi`, `stripTags`, `nbsp`, `squeeze`, `clean`,
+  `ascii`, `male`, `norm`, `pusta`, `split`. Dwie zasady: `clean` do
+  **parsowania** (zostawia odstępy w środku linii), `norm` do **porównywania**
+  i jako klucz do bazy (ASCII, małe litery, pojedyncze spacje).
+- `wl.baza.otworz{...}` — trwały zapis nad `db:` Mudleta.
+  Testuj przeciwko `tools/tests/zaslepka_db.lua` (kontrakt `db:` z `DB.lua`
+  4.19.1), a nie tylko na silniku pamięciowym — ten drugi sam definiuje, co
+  znaczy „bez kryteriów", i przepuści błąd, który sqlite odrzuci. `:dodaj` do logów
+  zdarzeń, `:zapisz` do katalogów (nadpisuje wg `klucz`). Poza Mudletem sama
+  przechodzi na magazyn w pamięci, więc moduły na niej oparte są testowalne.
+- `wl.blok.nasluchuj{...}` — wieloliniowe bloki (opis z `ocen`, `ob`, receptura).
+  Pod spodem `wl.blok.zbieracz{...}`: czysta maszyna stanów, bez Mudleta —
+  to ją testuj, karmiąc `:linia(tekst)`.
+- `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
+  dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
+  `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.
 
 ## Szkielet nowego modułu
 

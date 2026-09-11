@@ -26,6 +26,9 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `reload` (albo `wlreload`) | przeładowuje cały zestaw (sprząta stare, ładuje od nowa) |
 | `wl` | status: ile czego się załadowało, które gałęzie są włączone |
 | `wl konflikty` | wypisuje kolizje wewnątrz starego zestawu (te same skróty klawiszowe, te same aliasy) |
+| `wl baza` | które tabele są otwarte, na jakim silniku, ile mają wierszy |
+| `wl baza test` | pełny obieg zapis / odczyt / nadpisanie / usunięcie na tabeli roboczej |
+| `wl bloki` | co nasłuchuje na wieloliniowe bloki i w jakim jest stanie |
 
 > **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
@@ -234,6 +237,94 @@ keybindów. `wl konflikty` pokazuje aktualny stan.
 
 ---
 
+## Warstwy wspólne (`modules/wspolne/`)
+
+Trzy moduły, na których stoją kolejne skrypty. Ładują się jako pierwsze
+(`modules/enabled.lua`) i same nie robią w grze nic poza trzema komendami
+diagnostycznymi z tabeli wyżej.
+
+### `wl.txt` — tekst (`wspolne/narzedzia.lua`)
+
+| funkcja | co robi |
+|---|---|
+| `trim(s)` | obcina białe znaki; `trim(nil)` zwraca `""`, nie wywala się |
+| `stripAnsi(s)` | zdejmuje kody kolorów ANSI (sekwencje SGR) |
+| `stripTags(s)` | zdejmuje znaczniki Mudleta (`<red>`) |
+| `nbsp(s)` | twarda spacja (U+00A0) → zwykła |
+| `squeeze(s)` | ciągi białych znaków → pojedyncza spacja |
+| `clean(s)` | do **parsowania**: tagi + ANSI + NBSP + obcięte brzegi. Odstępy w środku zostają — kolumny z `ocen` mogą być potrzebne |
+| `ascii(s)` | polskie znaki → ASCII, **obie** wielkości liter |
+| `male(s)` | małe litery z zachowaniem ogonków (do wyświetlania) |
+| `norm(s)` | do **porównywania**: `clean` + ASCII + małe + pojedyncze spacje. To jest klucz do bazy, nie tekst do pokazania |
+| `pusta(s)` | czy linia jest pusta po oczyszczeniu |
+| `split(s, sep)` | dzieli po dosłownym separatorze, każdy kawałek przez `trim`, puste pomija |
+
+Uwaga na `norm`: stare kopie `normPL` wołały `:lower()` **przed** podmianą
+`ą`→`a`, a `string.lower` w Lua 5.1 działa bajtowo i nie rusza UTF-8 — przez co
+wielkie polskie litery przechodziły przez całą normalizację nietknięte. Tutaj
+kolejność jest odwrotna.
+
+### `wl.baza` — trwały zapis (`wspolne/baza.lua`)
+
+```lua
+local zbroje = wl.baza.otworz{
+  nazwa  = "zbrojownia",                  -- plik Database_zbrojownia.db w profilu
+  tabela = "sztuki",
+  pola   = { nazwa = "", rodzaj = "", opis = "", kiedy = wl.baza.CZAS },
+  klucz  = { "nazwa" },                   -- po czym nadpisywać
+  indeks = { "rodzaj" },
+}
+
+zbroje:zapisz{ nazwa = "miecz dlugi", rodzaj = "bron", opis = "ostry" }
+local m = zbroje:jeden{ nazwa = "miecz dlugi" }
+for _, x in ipairs(zbroje:znajdz{ rodzaj = "bron" }) do ... end
+```
+
+Typ kolumny bierze się z wartości domyślnej: `""` to tekst, `0` to liczba,
+`wl.baza.CZAS` to znacznik czasu wypełniany przez bazę.
+
+- `:dodaj(rek)` — zawsze nowy wiersz (logi zdarzeń),
+- `:zapisz(rek)` — wstaw albo nadpisz wg `klucz` (katalogi),
+- `:znajdz(kryt)`, `:jeden(kryt)`, `:wszystko()`, `:ile(kryt)`, `:usun(kryt)` —
+  kryteria to zwykła tablica `{ kolumna = wartość }` łączona przez AND,
+- `h.arkusz` — furtka do pełnego API `db:` (np. `db:fetch_sql` do raportów).
+
+**Dwa silniki, jedno API.** W Mudlecie warstwa chodzi na sqlite. Gdy globalnego
+`db` nie ma (czyli w `tools/tests/`), sama przechodzi na magazyn w pamięci —
+dzięki temu moduły zbudowane na niej dają się testować bez Mudleta.
+`wl.baza.silnik()` mówi, który jest aktywny.
+
+### `wl.blok` — wieloliniowe bloki (`wspolne/bloki.lua`)
+
+```lua
+wl.blok.nasluchuj{
+  nazwa  = "ocen",
+  od     = { "begin", "Oceniasz" },     -- musi być wzorcem Mudleta: to staje się triggerem
+  probka = "Oceniasz miecz dlugi.",     -- do kontroli kolizji — podawaj zawsze
+  koniec = "pusta",                     -- domyślnie: pusta linia
+  limit  = 60,                          -- bezpiecznik
+  gotowe = function(linie, powod)       -- powod: "koniec" albo "limit"
+    ...
+  end,
+}
+```
+
+Pozostałe pola: `zStartem` (czy linia otwierająca wchodzi do bloku, domyślnie
+tak), `zKoncem` (czy zamykająca, domyślnie nie), `surowe` (nie czyścić linii),
+`restart` (ponowne trafienie wzorca startu zaczyna blok od nowa).
+
+Wzorzec `od`/`koniec` może być wzorcem Mudleta (`{ "regex", ... }`), napisem
+`"pusta"`, albo zwykłą funkcją `function(linia) return ... end`.
+
+Moduł dzieli się na dwie części: `wl.blok.zbieracz{...}` to **czysta maszyna
+stanów** — karmi się ją linia po linii przez `:linia(tekst)`, nie dotyka
+Mudleta i to ona jest testowana. `wl.blok.nasluchuj{...}` tylko rejestruje
+trigger startowy i na czas bloku dokłada tymczasowy trigger łapiący każdą linię.
+Blok, który się nie domknie, zamyka się sam po `limit` liniach z powodem
+`"limit"` — zamiast zbierać bez końca.
+
+---
+
 ## Regeneracja modułów z XML-a
 
 Gdyby trzeba było powtórzyć migrację (np. po nowym eksporcie z Mudleta):
@@ -254,7 +345,8 @@ tak samo jak zrobiłby Mudlet.
 ## Testy
 
 ```
-lua5.1 tools/tests/unit.lua              # 22 asercje na rdzeniu
+lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
+lua5.1 tools/tests/wspolne.lua           # 107 asercji na warstwach wspólnych
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3
 luac5.1 -p init.lua modules/**/*.lua     # sama składnia
 ```
@@ -263,6 +355,22 @@ Testy używają zaślepek API Mudleta odwzorowujących kontrakt z wersji 4.19.1
 (m.in. to, że `killKey` bierze **nazwę**, a temp-keye Mudlet nazywa numerem ID,
 oraz że `tempComplexRegexTrigger` włącza podświetlanie tylko gdy **oba**
 argumenty kolorów są stringami).
+
+`tools/tests/zaslepka_db.lua` odwzorowuje **kontrakt** warstwy `db:`, przepisany
+z `mudlet-lua/lua/DB.lua` wersji 4.19.1 — razem z pułapkami, na które da się
+rozbić: `db:fetch` robi `if query then` (a pusta tablica w Lua jest prawdziwa),
+`db:AND()` bez argumentów zwraca `"()"`, `db:fetch_sql` na błędzie składni
+zwraca **`nil` po cichu**, `db:update` i `db:delete` wymagają `_row_id`,
+a wiersze z `fetch` to kopie. Dzięki temu `wl.baza.samosprawdzenie()` chodzi
+w testach dwa razy: na silniku pamięciowym i na tej zaślepce.
+
+Powstała po tym, jak `wl.baza` przeszła komplet testów na pamięci i wywróciła
+się w grze na sqlite. Morał: zaślepka ma odwzorowywać cudzy kontrakt, nie
+wygodę własnego kodu.
+
+Czego zaślepki **nie** odwzorowują: `rex_pcre` (wzorce regex działają dopiero
+w Mudlecie) ani prawdziwego sqlite. Tę ostatnią ścieżkę weryfikuje `wl baza test`
+w grze — ten sam zestaw kroków, trzeci silnik.
 
 ---
 

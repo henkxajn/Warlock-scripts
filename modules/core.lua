@@ -118,6 +118,23 @@ local function rexMatches(pattern, subject)
   return from ~= nil
 end
 
+-- Publiczny matcher: czy 'text' zostalby zlapany przez wzorzec danego typu
+-- Mudleta. Uzywa go wykrywanie kolizji (sekcja 6) i warstwa blokow
+-- (modules/wspolne/bloki.lua) - zeby ta sama logika nie byla przepisana
+-- w trzech miejscach.
+--
+-- Zwraca true / false, albo NIL dla typu "regex", gdy nie ma rex_pcre -
+-- czyli "nie umiem tego ocenic". Wolajacy ma to obsluzyc sam; ciche
+-- zwrocenie false udawaloby wiedze, ktorej nie mamy.
+function wl.pasuje(kind, pattern, text)
+  text = text or ""
+  if kind == "substring" then return string.find(text, pattern, 1, true) ~= nil end
+  if kind == "begin" then return string.sub(text, 1, #pattern) == pattern end
+  if kind == "exact" then return text == pattern end
+  if kind == "regex" then return rexMatches(pattern, text) end
+  return nil
+end
+
 local function ancestorMatches(anc, currentLine)
   for _, p in ipairs(anc.patterns) do
     local kind, pat = p[1], p[2]
@@ -330,11 +347,10 @@ local function loadLegacyIndex()
 end
 
 -- Sprawdza, czy tekst 'sample' zostalby zlapany przez wzorzec legacy danego typu.
+-- Brak rex_pcre (wl.pasuje zwraca nil) traktujemy tu jak "nie lapie" - o samym
+-- braku silnika wolajacy zostal juz ostrzezony w wl.findConflicts.
 local function sampleHits(kind, pattern, sample)
-  if kind == "substring" then return string.find(sample, pattern, 1, true) ~= nil end
-  if kind == "begin" then return string.sub(sample, 1, #pattern) == pattern end
-  if kind == "exact" then return sample == pattern end
-  return rexMatches(pattern, sample) == true
+  return wl.pasuje(kind, pattern, sample) == true
 end
 
 -- Zwraca liste kolizji. Sprawdza:

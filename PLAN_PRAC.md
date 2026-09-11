@@ -9,11 +9,12 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 
 | # | Krok | Status |
 |---|---|---|
-| **0** | **Porządki: usunięcie duplikatów + drobne błędy** | ▶ **w toku** |
-| 1 | Kalendarz — pilot przeprowadzki do plików | zbieram logi |
-| 2 | Fundament wiedzy + logger lootu i zbrojownia | zbieram logi |
-| 3 | Bestiariusz | czeka |
-| 4 | Pomocnik alchemika | czeka |
+| **0** | **Porządki: duplikaty + drobne błędy** | ✔ **zrobione 11.09.2026** — do sprawdzenia w grze |
+| 1 | Kalendarz — pilot przeprowadzki do plików | czeka na logi (opisy księżyca) |
+| **2a** | **Fundament: narzędzia + zapis + bloki** | ✔ **zrobione 11.09.2026**, testy zielone |
+| 2b | Logger lootu + zbrojownia | czeka na logi |
+| 3 | Bestiariusz | czeka (fundament gotowy) |
+| 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
 
 ### Dlaczego w tej kolejności
@@ -38,14 +39,26 @@ i skorzystają na tym, że baza wiedzy już istnieje.
 
 Trzy rzeczy znalezione w istniejących skryptach, które kształtują fundament:
 
-- **`trim` istnieje w 10 kopiach**, `stripAngleTags` w 7, `cleanLine`/`normPL`/
-  `stripAnsi` po 3 — i **nie są identyczne**. `trim` w `pojemniki` ma
-  zabezpieczenie `s = s or ""`, w `zielnik_nowy`, `lazik` i `jubiler` nie ma.
-  To samo wywołanie w jednym skrypcie działa, w trzech innych wywala błąd.
-  → wspólny moduł narzędziowy.
+- **Te same funkcje pomocnicze, przepisane po wielekroć i nie tak samo.**
+  Policzone dokładnie w plikach:
+
+  | funkcja | kopii | rozjazd |
+  |---|---|---|
+  | `trim` | 9 pod tą nazwą (+2 pod innymi w `efekty_new`) | 8 ma `s = s or ""`, **`jubiler` nie ma** — tam `trim(nil)` wywala błąd |
+  | `stripAngleTags` | 7 | identyczne |
+  | `stripAnsi` | 2 (+2 warianty w `efekty_new`) | identyczne |
+  | `cleanLine` | 3 | **dwa zachowania**: `pojemniki` pomija `stripAnsi`, łaziki nie |
+  | `normPL` | 3 | **dwa zachowania**: `pojemniki` skleja spacje, łaziki nie |
+
+  Do tego **wszystkie trzy kopie `normPL` gubią WIELKIE polskie litery**:
+  wołają `:lower()` *przed* podmianą `ą`→`a`, a `string.lower` w Lua 5.1
+  działa bajtowo i nie rusza UTF-8. „Żmija" wychodzi z `normPL` jako
+  „Żmija", nie „zmija" — więc porównanie kluczy cicho nie trafia.
+  → wspólny moduł narzędziowy (zrobione: `modules/wspolne/narzedzia.lua`).
 - **Trwałość danych na 4 sposoby**: JSON przez `io.open` (Zielnik),
   `table.save` (Górnik), `getVar`/`setVar` (licznik pogrzebów), własna
-  implementacja (Kalendarz). → jedna warstwa zapisu.
+  implementacja (Kalendarz). → jedna warstwa zapisu
+  (zrobione: `modules/wspolne/baza.lua`).
 - **Skrypty nie sprzątają swoich triggerów**: łazik tworzy 15, ubija 2.
   Po kilku przeładowaniach masz kilkanaście triggerów robiących to samo.
   → wszystko przez `wl.remember`.
@@ -57,6 +70,23 @@ Nie wymyślamy nowego mechanizmu.
 ---
 
 # KROK 0 — porządki
+
+> **✔ WYKONANE 11.09.2026, 08:47.** Zmiany wprowadzone bezpośrednio w profilu
+> Mudleta skryptem `tools/profil_krok0.py` (Mudlet był zamknięty). Efekt:
+> `current/2026-09-11#08-47-45.xml` oraz `autosave.xml`.
+> Kopia zapasowa sprzed zmiany:
+> `E:\programy\Warlock-profil-backup\2026-09-11_przed-krokiem-0\`.
+>
+> **15 zmian, zero kasowania:** 12 rzeczy wyłączonych (`isActive="no"`),
+> `wl-bootstrap` włączony, plus przeniesienie `alias_reset_ritual()` z pola
+> *command* do skryptu. Zweryfikowane porównaniem element po elemencie:
+> liczba elementów identyczna (10 625), zmienionych atrybutów 13, zmienionej
+> treści 2 pola — i nic poza tym. Osobno sprawdzone, że wszystko, co miało
+> zostać włączone (górne `warlock_scripts`, folder z Twoimi rzeczami, dłuższe
+> `kosztownosci`, właściwy `wor`, `zaslona`, `z3`–`z5`), nadal jest aktywne.
+>
+> Opis poniżej zostaje jako dokumentacja tego, co i dlaczego zostało zrobione.
+> **Nie musisz już nic klikać** — zostaje sprawdzenie w grze, patrz „Sprawdzian".
 
 ## 0a. Wyłączenie zdublowanego zestawu
 
@@ -178,21 +208,76 @@ gdybyśmy kiedyś ją dodali.
 
 **Napraw:** Ctrl+3 → kliknij `wl-bootstrap` → **Activate** → Ctrl+Shift+S.
 
-## 0b. Drobne usterki — czekam na Twoje decyzje
+## 0b. Drobne usterki — decyzje podjęte 11.09.2026
 
-Pięć rzeczy, które psują coś **teraz**. Trzy wymagają Twojej decyzji.
-Każdą poprawkę odzwierciedlam też w repo, żeby nie wróciła przy przeprowadzce.
+Pięć rzeczy, które psują coś **teraz**. Decyzje zapadły:
 
 | # | Co | Decyzja |
 |---|---|---|
-| B1 | Alias `/wor` istnieje **dwa razy**, identyczny (`wor` i `dob/wor`) — woreczek otwiera się i zamyka dwukrotnie | usunąć ten w `dob/`? |
-| B2 | **Ctrl+1** robi dwie rzeczy naraz: `zaslona` → `przejdz za gorzoma` **i** `z1` → `/z 1`. To samo **Ctrl+2** | który zostaje? |
-| B3 | Dwa aktywne triggery `kosztownosci` — po każdym zabiciu lecą **obie** sekwencje komend | zostawić ten dłuższy (z `/zsk`)? |
-| B4 | `modlitwa gotowa` i `sfera czar` to **identyczny** trigger (ten sam wzorzec, ten sam kod) | usunąć `sfera czar`? |
-| B5 | Alias `/resetritual` ma `alias_reset_ritual()` w polu *command* zamiast w skrypcie → wysyła ten tekst do gry jako komendę | przenieść do skryptu? |
+| B1 | Alias `/wor` istnieje **dwa razy**, identyczny — woreczek otwiera się i zamyka dwukrotnie | wyłączyć ten w `dob/` |
+| B2 | **Ctrl+1** i **Ctrl+2** robią po dwie rzeczy naraz (`zaslona` + `z1`) | **zostaje `zasłona`** — `z1` i `z2` wyłączone, `z3`–`z5` bez zmian |
+| B3 | Dwa aktywne triggery `kosztownosci` — po każdym zabiciu lecą **obie** sekwencje | zostaje ten dłuższy (z `/zsk`), krótszy wyłączony |
+| B4 | `modlitwa gotowa` i `sfera czar` to identyczny trigger | wyłączyć `sfera czar` |
+| B5 | `/resetritual` ma `alias_reset_ritual()` w polu *command* → wysyła ten tekst do gry jako komendę | przenieść do pola skryptu |
 
-Reszta uwag (B6–B9, C1–C4) jest w `MIGRACJA-UWAGI.md` — poprawimy je przy
-przeprowadzce gałęzi `user` do plików, żeby nie klikać dwa razy.
+**Uwaga do B2:** `z1`–`z5` to komplet pięciu (Ctrl+1…Ctrl+5 → `/z 1`…`/z 5`).
+Wyłączenie `z1` i `z2` robi w nim dziurę — szeregi 1 i 2 zostają tylko do
+wpisania ręcznie. Jeśli zmienisz zdanie, alternatywą bez strat jest przeniesienie
+`zasłony` na wolne **Ctrl+6 / Ctrl+7** (sprawdzone: ani Twoje keybindy, ani
+paczka `warlock_scripts` ich nie zajmują — numpadowe 6/7 z paczki to inny
+modyfikator).
+
+### Gdzie to jest i co kliknąć
+
+Wszędzie **Deactivate**, nie Delete — z tego samego powodu co w 0a: pomyłkę
+widać od razu i cofa się ją jednym kliknięciem. Jedyny wyjątek to B5, bo tam
+trzeba przenieść tekst między polami.
+
+**Ctrl+1 — Triggers**
+
+- [ ] **B3:** `kosztownosci` — pozycja **2 na samej górze listy** (nie ta
+      w folderze z datą!) → Deactivate
+- [ ] **B4:** rozwiń `2026-02-21#20-32-00` → `sfera czar` (21. pozycja,
+      tuż pod `modlitwa gotowa`) → Deactivate
+
+**Ctrl+2 — Aliases**
+
+- [ ] **B1:** rozwiń `2026-02-21#20-32-00` → rozwiń alias `dob` (15. pozycja)
+      → w środku siedzi `wor` → Deactivate.
+      Ten drugi `wor`, leżący luzem w folderze z datą, **zostaje**.
+- [ ] **B5:** w tym samym folderze znajdź alias `zsk reset`
+      (regex `^/resetritual$`). W polu **command** stoi `alias_reset_ritual()`
+      — **wytnij ten tekst**, pole zostaw puste, a tekst **wklej do dużego
+      okna skryptu poniżej**. Sąsiedni alias `zsk` (`^/ritual$`) jest już
+      zrobiony dokładnie tak — możesz na niego zerknąć dla pewności.
+
+**Ctrl+5 — Keys**
+
+- [ ] **B2:** rozwiń `2026-02-21#20-32-00` → `z1` i `z2` (pierwsze dwa klawisze
+      pod folderem `warlock_scripts`) → Deactivate oba.
+      `z3`, `z4`, `z5` **zostawiasz włączone**.
+
+Na koniec **Ctrl+Shift+S**.
+
+### Sprawdzian 0b
+
+| co wpisujesz | przed | po |
+|---|---|---|
+| `/wor` | woreczek otwiera się i zamyka **dwa razy** | raz |
+| `/resetritual` | gra odpowiada, że nie zna komendy `alias_reset_ritual()` | licznik się resetuje, bez komunikatu o błędzie |
+| Ctrl+1 | idzie `przejdz za gorzoma` **i** `/z 1` | tylko `przejdz za gorzoma` |
+| zabicie moba | `wez kosztownosci z ciala` leci **dwa razy** | raz, plus reszta sekwencji z `/zsk` |
+
+### Co z tym w repo
+
+Poprawek **nie wpisuję ręcznie w `modules/legacy/`** — ten katalog jest
+generowany przez `tools/migrate.py` i kolejna regeneracja by je skasowała.
+Decyzje są odnotowane w `MIGRACJA-UWAGI.md` przy punktach B1–B5, żeby nie
+wróciły przy przeprowadzce gałęzi `user` do plików. Dziś i tak liczy się tylko
+żywy profil: cała gałąź `legacy` jest w manifeście wyłączona.
+
+Reszta uwag (B6–B9, C1–C4) czeka w `MIGRACJA-UWAGI.md` — poprawimy je przy
+przeprowadzce, żeby nie klikać dwa razy.
 
 ---
 
@@ -222,17 +307,82 @@ z czymś innym, naturalnym kandydatem jest krok 2 — jest niezależny.
 
 # KROK 2 — fundament wiedzy + loot i zbrojownia
 
-Trzy warstwy, budowane raz i używane przez kroki 2–4:
+## 2a. Fundament — ✔ zrobione 11.09.2026
 
-1. **Narzędzia** — jeden `trim`, `stripAnsi`, `cleanLine`, normalizacja
-   polskich znaków. Koniec z 10 kopiami.
-2. **Zapis** — warstwa nad `db:` Mudleta: zapisz rekord, znajdź, wypisz.
-3. **Przechwytywanie bloków** — wiele komunikatów w Warlocku to kilka linii
-   (opis przedmiotu, opis moba, receptura). Potrzebny mechanizm „zbieraj
-   od linii X do linii Y, potem przetwórz".
+Trzy warstwy, budowane raz i używane przez kroki 2–4. Wszystkie w
+`modules/wspolne/`, wpisane w `modules/enabled.lua`, w grze nie widać po nich
+nic poza trzema komendami diagnostycznymi.
 
-Na tym: logger lootu (co wypadło, gdzie, z czego) i zbrojownia (wynik `ocen`
-zapisany jako opisy, nie liczby — tak jak podaje gra).
+| plik | daje | do czego |
+|---|---|---|
+| `wspolne/narzedzia.lua` | `wl.txt` — `trim`, `stripAnsi`, `stripTags`, `nbsp`, `squeeze`, `clean`, `ascii`, `male`, `norm`, `pusta`, `split` | jedna wersja zamiast dziewięciu, odporna na `nil`, z poprawnym traktowaniem wielkich polskich liter |
+| `wspolne/baza.lua` | `wl.baza.otworz{...}` → `:dodaj`, `:zapisz`, `:znajdz`, `:jeden`, `:wszystko`, `:ile`, `:usun` | trwały zapis nad `db:` Mudleta (pliki `Database_*.db` w profilu) |
+| `wspolne/bloki.lua` | `wl.blok.zbieracz{...}` i `wl.blok.nasluchuj{...}` | „zbieraj od linii X do linii Y, potem przetwórz" — z bezpiecznikiem na blok, który się nie domknie |
+
+Dwie rzeczy warte zapamiętania:
+
+- **`wl.baza` ma dwa silniki.** W Mudlecie chodzi na sqlite. Poza grą
+  (`tools/tests/`) automatycznie przechodzi na magazyn w pamięci — dzięki temu
+  moduły zbudowane na tej warstwie dają się testować bez Mudleta. Jedno API.
+- **`wl.blok` dzieli się na maszynę stanów i podłączenie do Mudleta.** Cała
+  logika decyzyjna siedzi w maszynie, którą karmi się linia po linii — i to ją
+  sprawdzają testy. `nasluchuj` tylko rejestruje trigger i dokłada jej linie.
+
+Komendy w grze: `wl baza` (co otwarte), `wl baza test` (pełny obieg zapis /
+odczyt / nadpisanie / usunięcie na tabeli roboczej), `wl bloki` (co nasłuchuje).
+
+**Co zweryfikowane:** `lua5.1 tools/tests/wspolne.lua` — 107 asercji, zielone;
+`unit.lua` i `smoke.lua` bez regresji (przeładowanie x3, zero duplikatów);
+`luac5.1 -p` na wszystkich plikach. Podłączenie bloków do Mudleta chodzi przez
+mini-symulator w testach — sprawdza cykl życia triggera zbierającego (żeby nic
+nie wisiało po bloku, także gdy obsługa rzuci błędem) i to, że linia startowa
+trafia do bufora raz, mimo że trigger zbierający dostaje ją ponownie.
+
+**Czego NIE zweryfikowałem:** czy trigger zbierający łapie w Warlocku także
+linie puste — od tego zależy domyślny wzorzec końca bloku. Wyjdzie na pierwszym
+prawdziwym bloku na `ocen`.
+
+### Poprawka po pierwszym uruchomieniu w grze (11.09.2026)
+
+`wl baza test` na żywym sqlite od razu pokazał trzy błędy — i o to w nim
+chodziło. Przyczyna była jedna, w `DB.lua` Mudleta 4.19.1:
+
+```lua
+function db:fetch(sheet, query, ...)
+  ...
+  if query then sql = sql .. " WHERE " .. db:AND(unpack(query)) end
+```
+
+**Pusta tablica w Lua jest prawdziwa.** Przekazanie pustej listy warunków
+(czyli „bez kryteriów") dawało `SELECT * FROM t WHERE ()` — błąd składni SQL.
+A `db:fetch_sql` na błędzie zwraca po prostu `nil`, bez wyjątku, więc zepsute
+zapytanie wyglądało jak „zero wyników". Stąd: odczyt po kluczu działał,
+a wszystko bez kryteriów (`ile`, `wszystko`, `usun({})`) cicho zwracało pustkę.
+
+Poprawka: brak kryteriów = **brak drugiego argumentu**, nie pusta tablica.
+Przy okazji `usun({})` idzie teraz przez `db:delete(arkusz, true)`, czyli
+jedno `DELETE` zamiast kasowania wiersz po wierszu.
+
+**Dwie rzeczy z tego wyniknęły, ważniejsze niż sama poprawka:**
+
+1. **Test kłamał.** Kroki „czyszczenie tabeli" i „sprzątanie" sprawdzały tylko
+   `ile() == 0` — a skoro `ile()` zawsze zwracało zero, meldowały „ok",
+   nie skasowawszy niczego. Teraz każdy stan potwierdzają **dwie niezależne
+   ścieżki**: licznik i odczyt po kluczu. Krok, który przechodzi dlatego,
+   że coś nie działa, jest gorszy niż brak kroku.
+2. **Testy sprawdzały naszą warstwę zamiast kontraktu Mudleta.** Silnik
+   pamięciowy przechodził wszystko, bo sam definiował, co znaczy „bez
+   kryteriów". Doszła więc `tools/tests/zaslepka_db.lua` — odwzorowanie
+   *kontraktu* `db:` przepisane z `DB.lua` 4.19.1, razem z jego pułapkami
+   (`if query then`, `db:AND()` → `"()"`, ciche `nil` z `fetch_sql`, wymóg
+   `_row_id` w `update`/`delete`). Cały `samosprawdzenie` chodzi teraz
+   **dwa razy**: na pamięci i na tej zaślepce. Sprawdzone, że po cofnięciu
+   poprawki zaślepka wywala 8 asercji — czyli naprawdę łapie ten błąd.
+
+## 2b. Logger lootu i zbrojownia — czeka na logi
+
+Na fundamencie: logger lootu (co wypadło, gdzie, z czego) i zbrojownia (wynik
+`ocen` zapisany jako opisy, nie liczby — tak jak podaje gra).
 
 ### Czego potrzebuję (możesz zbierać już teraz)
 
