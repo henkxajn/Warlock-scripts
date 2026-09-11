@@ -214,7 +214,9 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   znaczy „bez kryteriów", i przepuści błąd, który sqlite odrzuci.
 - `wl.blok.nasluchuj{...}` — wieloliniowe bloki (opis z `ocen`, `ob`, receptura).
   Pod spodem `wl.blok.zbieracz{...}`: czysta maszyna stanów, bez Mudleta —
-  to ją testuj, karmiąc `:linia(tekst)`.
+  to ją testuj, karmiąc `:linia(tekst)`. Wszystkie nasłuchy dzielą **jeden
+  stały trigger** łapiący każdą linię; nic nie jest tworzone ani ubijane
+  w trakcie bloku (poprzednia wersja gubiła przez to całe bloki).
   **Pusta linia NIE jest w Warlocku końcem bloku** — w `ocen` stoi w środku,
   a ile ich będzie, zależy od przedmiotu (zmierzone: broń 3, zbroja 2,
   pierścienie 2 i 3). Dlatego `koniec = false` + `bezczynnoscMs = 400`:

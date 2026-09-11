@@ -16,9 +16,10 @@
 --                            przez :linia(tekst). Zero Mudleta, wiec da sie
 --                            ja przetestowac poza gra - i tak jest testowana.
 --
---   wl.blok.nasluchuj{...}   to samo, podlaczone do Mudleta: rejestruje
---                            trigger na linii startowej, a na czas zbierania
---                            dokłada tymczasowy trigger lapiacy kazda linie.
+--   wl.blok.nasluchuj{...}   to samo, podlaczone do Mudleta. WSZYSTKIE
+--                            nasluchy dziela JEDEN staly trigger lapiacy
+--                            kazda linie; kazdy zbieracz sam decyduje, czy
+--                            ta linia go zaczyna, dotyczy, czy konczy.
 --
 -- ZAWSZE jest wyjscie awaryjne: 'limit' (domyslnie 60 linii). Gdyby wzorzec
 -- konca nie trafil, blok zamknie sie sam i zawola obsluge z powodem "limit",
@@ -205,19 +206,25 @@ end
 -- ===========================================================================
 -- Podlaczenie do Mudleta
 -- ===========================================================================
+-- JEDEN staly trigger na wszystkie linie, a nie trigger startowy plus
+-- doklejany na czas bloku trigger zbierajacy.
+--
+-- Poprzednia wersja tworzyla i ubijala trigger zbierajacy przy kazdym bloku,
+-- a do tego pilnowala numeru linii startowej, zeby nie policzyc jej dwa razy.
+-- Za duzo ruchomych czesci: w grze zdarzylo sie, ze blok "ocen" zlapal JEDNA
+-- linie i sie zamknal, mimo ze gra wypisala caly. Tutaj nie ma czego zgubic -
+-- zbieracz dostaje po prostu wszystkie linie po kolei i sam decyduje, kiedy
+-- zaczyna i konczy.
+--
+-- Koszt: jeden trigger dopasowujacy sie do kazdej linii gry, wolajacy kilka
+-- maszyn stanow. Kazda z nich to jedno dopasowanie wzorca - mniej niz robi
+-- dowolny trigger kolorujacy ze starego zestawu.
 
 local nasluchy = {}
+local idPodajnika = nil
 
--- Usuwa ID z rejestru sprzatania, gdy ubilismy trigger sami. Bez tego lista
--- wl.ids.triggers rosnie o jeden wpis na kazdy przechwycony blok.
-local function zapomnij(id)
-  local lista = wl.ids and wl.ids.triggers
-  if not lista then return end
-  for i = #lista, 1, -1 do
-    if lista[i] == id then table.remove(lista, i); break end
-  end
-end
-
+-- Usuwa ID z rejestru sprzatania, gdy ubilismy cos sami. Bez tego lista
+-- wl.ids.timers rosnie o jeden wpis na kazda linie bloku.
 local function zapomnijTimer(id)
   local lista = wl.ids and wl.ids.timers
   if not lista then return end
@@ -226,33 +233,40 @@ local function zapomnijTimer(id)
   end
 end
 
-local function nrLinii()
-  if type(getLineNumber) == "function" then
-    local ok, n = pcall(getLineNumber)
-    if ok then return n end
+local function podajLinie()
+  local linia = rawget(_G, "line") or ""
+  for _, n in ipairs(nasluchy) do
+    local ok, err = pcall(n.karm, linia)
+    if not ok then
+      wl.warn("blok " .. n.nazwa .. ": blad przy obsludze linii: " .. tostring(err))
+    end
   end
-  return nil
+end
+
+local function zapewnijPodajnik()
+  if idPodajnika then return end
+  -- "^" w PCRE bez MULTILINE dopasowuje sie na poczatku kazdej linii bufora,
+  -- czyli lapie wszystko - lacznie z pustymi, a te wyznaczaja sekcje w srodku
+  -- bloku "ocen".
+  idPodajnika = wl.remember("triggers", tempRegexTrigger("^", podajLinie))
 end
 
 -- wl.blok.nasluchuj{ ... }  - pola jak w zbieraczu, plus:
---   od      MUSI byc wzorcem Mudleta ({ "regex", ... }), bo staje sie triggerem
 --   probka  przykladowa linia startowa - do wykrywania kolizji (podawaj zawsze)
+--
+-- 'od' moze byc dowolnym wzorcem zbieracza (takze funkcja), bo nie staje sie
+-- juz triggerem Mudleta - sprawdza go maszyna stanow.
 function blok.nasluchuj(spec)
   assert(type(spec) == "table", "wl.blok.nasluchuj: oczekuje tablicy")
-  assert(type(spec.od) == "table" and type(spec.od[1]) == "string",
-         "wl.blok.nasluchuj: 'od' musi byc wzorcem Mudleta, np. { \"regex\", \"^Oceniasz\" }")
 
   local nazwa = spec.nazwa or "blok"
-  local idZbierania = nil
   local idTimera = nil
-  local z                                    -- wypelniane nizej
+  local z
 
   -- UWAGA, ta sama pulapka co przy killKey: killTimer przyjmuje ID jako
   -- STRING, nie liczbe ("Use the Timer ID returned by tempTimer() as name
   -- parameter. ID is a string and not a number." - CoreMudlet.lua 4.19.1).
-  -- Podany liczba po prostu nic nie ubija i NIE zglasza bledu. Skutek byl
-  -- taki, ze zaden timer nie ginal, a ten zalozony po linii startowej ucinal
-  -- blok 400 ms po jego poczatku - czyli w srodku, tuz przed statystykami.
+  -- Podany liczba nic nie ubija i NIE zglasza bledu.
   local function skasujTimer()
     if idTimera then
       pcall(killTimer, tostring(idTimera))
@@ -276,22 +290,10 @@ function blok.nasluchuj(spec)
     end))
   end
 
-  local function przestanZbierac()
-    skasujTimer()
-    if idZbierania then
-      pcall(killTrigger, tostring(idZbierania))
-      zapomnij(idZbierania)
-      idZbierania = nil
-    end
-  end
-
-  -- Kopia spec z podmieniona obsluga: najpierw ubijamy trigger zbierajacy,
-  -- dopiero potem wolamy kod uzytkownika (zeby jego blad nie zostawil
-  -- wiszacego triggera lapiacego kazda linie).
   local wewn = {}
   for k, v in pairs(spec) do wewn[k] = v end
   wewn.gotowe = function(linie, powod)
-    przestanZbierac()
+    skasujTimer()
     if spec.gotowe then
       local ok, err = pcall(spec.gotowe, linie, powod)
       if not ok then
@@ -302,44 +304,26 @@ function blok.nasluchuj(spec)
 
   z = blok.zbieracz(wewn)
 
-  local startSpec = {
-    path = "/nowe/blok/" .. nazwa,
-    name = nazwa,
-    active = true,
-    patterns = { spec.od },
-    sample = spec.probka,
-    code = function()
-      local linia = rawget(_G, "line") or ""
-      local nrStartu = nrLinii()
-      z:linia(linia)
-      if not z:aktywny() then return end
+  -- Kontrola kolizji jest teraz INFORMACYJNA: nie rejestrujemy juz wlasnego
+  -- triggera na wzorzec startowy, wiec nie da sie nic zdublowac. Nadal warto
+  -- wiedziec, ze na tej samej linii siedzi aktywny trigger starego zestawu.
+  if type(spec.od) == "table" and type(spec.od[1]) == "string" then
+    if not spec.probka then
+      wl.warn("blok " .. nazwa .. ": brak pola 'probka' - kontrola kolizji bedzie plytka")
+    end
+    wl.checkConflicts{ patterns = { spec.od }, sample = spec.probka,
+                       path = "/nowe/blok/" .. nazwa }
+  end
 
-      przestanZbierac()
-      -- "^" w PCRE bez MULTILINE dopasowuje sie na poczatku kazdej linii
-      -- bufora, czyli ten trigger lapie wszystko. Zyje tylko na czas bloku.
-      idZbierania = wl.remember("triggers", tempRegexTrigger("^", function()
-        -- Linii, na ktorej blok wystartowal, nie liczymy drugi raz -
-        -- nie polegamy na tym, w jakiej kolejnosci Mudlet obsluzy trigger
-        -- dolozony w trakcie przetwarzania tej samej linii.
-        local nr = nrLinii()
-        if nrStartu and nr and nr == nrStartu then return end
-        z:linia(rawget(_G, "line") or "")
-        if z:aktywny() then odswiezTimer() end
-      end))
-      odswiezTimer()
+  nasluchy[#nasluchy + 1] = {
+    nazwa = nazwa,
+    zbieracz = z,
+    karm = function(linia)
+      z:linia(linia)
+      if z:aktywny() then odswiezTimer() end
     end,
   }
-
-  if not spec.probka then
-    wl.warn("blok " .. nazwa .. ": brak pola 'probka' - kontrola kolizji bedzie plytka")
-  end
-  if not wl.checkConflicts(startSpec) then
-    wl.warn("blok " .. nazwa .. ": NIE rejestruje - patrz kolizje wyzej")
-    return nil
-  end
-
-  wl.trigger(startSpec)
-  nasluchy[#nasluchy + 1] = { nazwa = nazwa, zbieracz = z }
+  zapewnijPodajnik()
   return z
 end
 

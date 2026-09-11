@@ -344,38 +344,56 @@ local sluch = wl.blok.nasluchuj{
   end,
 }
 ok(sluch ~= nil, "nasluchuj zarejestrowal sie i zwrocil zbieracz")
-ok(#zywe == zywychPrzed + 1, "nasluchuj tworzy DOKLADNIE jeden trigger startowy")
+rowne(#zywe, zywychPrzed + 1, "caly nasluch to JEDEN staly trigger (podajnik linii)")
 local poRejestracji = #zywe
 
+-- Drugi nasluch nie tworzy drugiego triggera - dzieli ten sam podajnik.
+local drugiNasluch = wl.blok.nasluchuj{
+  nazwa = "drugi", od = { "begin", "INNY" }, probka = "INNY cos",
+  gotowe = function() end,
+}
+ok(drugiNasluch ~= nil, "drugi nasluch zarejestrowany")
+rowne(#zywe, poRejestracji, "drugi nasluch NIE doklada triggera - podajnik jest wspolny")
+
 podaj("nic ciekawego")
-ok(#zywe == poRejestracji, "zwykla linia nie tworzy triggera zbierajacego")
+rowne(#zywe, poRejestracji, "zwykla linia niczego nie tworzy ani nie ubija")
 
 podaj("Oceniasz miecz dlugi.")
-ok(#zywe == poRejestracji + 1, "po linii startowej dochodzi trigger zbierajacy")
 ok(sluch:aktywny(), "zbieracz jest w stanie 'zbiera'")
+rowne(#zywe, poRejestracji, "start bloku tez nie rusza triggerow")
 
 podaj("Jest bardzo ostry.")
 podaj("Wazy niewiele.")
 podaj("")
 
-ok(#przechwycone == 1, "obsluga bloku zawolana raz")
+rowne(#przechwycone, 1, "obsluga bloku zawolana raz")
 rowne(table.concat(przechwycone[1].linie, " | "),
       "Oceniasz miecz dlugi. | Jest bardzo ostry. | Wazy niewiele.",
-      "linia startowa trafia do bufora DOKLADNIE raz, mimo ze trigger zbierajacy dostal ja tez")
-rowne(#zywe, poRejestracji, "po domknieciu bloku trigger zbierajacy jest ubity - nic nie wisi")
+      "linia startowa trafia do bufora DOKLADNIE raz")
 
-print("\n-- wl.blok.nasluchuj: drugi blok po pierwszym --")
+print("\n-- wl.blok.nasluchuj: DRUGI blok lapie KOMPLET linii --")
+-- Regresja na bledzie z gry: drugi z kolei "ocen" zlapal JEDNA linie i sie
+-- zamknal. Winna byla poprzednia konstrukcja - trigger zbierajacy tworzony
+-- i ubijany przy kazdym bloku, plus straznik numeru linii startowej.
 podaj("Oceniasz tarcze.")
 podaj("Jest ciezka.")
+podaj("Ma debowe okucia.")
 podaj("")
-ok(#przechwycone == 2, "drugi blok tez sie lapie")
-rowne(table.concat(przechwycone[2].linie, " | "), "Oceniasz tarcze. | Jest ciezka.",
-      "drugi blok nie ciagnie za soba resztek pierwszego")
-rowne(#zywe, poRejestracji, "i znowu nic nie zostalo zywe")
+rowne(#przechwycone, 2, "drugi blok tez sie lapie")
+rowne(table.concat(przechwycone[2].linie, " | "),
+      "Oceniasz tarcze. | Jest ciezka. | Ma debowe okucia.",
+      "i ma WSZYSTKIE swoje linie, nie tylko startowa")
 
-print("\n-- wl.blok.nasluchuj: rejestr sprzatania nie puchnie --")
-rowne(#wl.ids.triggers, 1,
-      "po dwoch blokach w rejestrze wl.ids.triggers zostaje tylko trigger startowy")
+print("\n-- trzy kolejne bloki pod rzad --")
+for i = 1, 3 do
+  podaj("Oceniasz przedmiot numer " .. i .. ".")
+  podaj("opis " .. i)
+  podaj("")
+end
+rowne(#przechwycone, 5, "piec blokow pod rzad, zaden nie zgubiony")
+rowne(#przechwycone[5].linie, 2, "ostatni ma komplet linii")
+rowne(#zywe, poRejestracji, "przez caly czas zyje tylko podajnik")
+rowne(#wl.ids.triggers, 1, "i tylko on siedzi w rejestrze sprzatania")
 
 print("\n-- wl.blok.nasluchuj: domkniecie po ciszy (bezczynnoscMs) --")
 -- To jest regresja na bledzie, ktory w grze ucial blok "ocen" tuz przed
