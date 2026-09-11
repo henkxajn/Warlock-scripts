@@ -9,12 +9,12 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 
 | # | Krok | Status |
 |---|---|---|
-| **0** | **Porządki: duplikaty + drobne błędy** | ✔ **zrobione 11.09.2026** — do sprawdzenia w grze |
+| **0** | **Porządki: duplikaty + drobne błędy** | ✔ **zrobione i potwierdzone w grze 11.09.2026** |
 | 1 | Kalendarz — pilot przeprowadzki do plików | czeka na logi (opisy księżyca) |
 | **2a** | **Fundament: narzędzia + zapis + bloki** | ✔ **zrobione 11.09.2026**, testy zielone |
-| **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ zbudowana, testy zielone — czeka na sprawdzenie w grze |
-| 2c | Logger lootu (`Bierzesz X z ciała Y`) | czeka — to on doda „skąd to wypadło" |
-| 3 | Bestiariusz | czeka (fundament gotowy) |
+| **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ **działa w grze 11.09.2026** — rozbudowa czeka na logi |
+| **2c** | **Logger lootu (4 drogi lupu)** | ✔ **działa w grze 11.09.2026** |
+| 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
 
@@ -380,22 +380,48 @@ jedno `DELETE` zamiast kasowania wiersz po wierszu.
    **dwa razy**: na pamięci i na tej zaślepce. Sprawdzone, że po cofnięciu
    poprawki zaślepka wywala 8 asercji — czyli naprawdę łapie ten błąd.
 
-## 2b. Logger lootu i zbrojownia — czeka na logi
+## 2b + 2c. Zbrojownia i logger lootu — ✔ działa w grze (11.09.2026)
 
-Na fundamencie: logger lootu (co wypadło, gdzie, z czego) i zbrojownia (wynik
-`ocen` zapisany jako opisy, nie liczby — tak jak podaje gra).
+Zbudowane i potwierdzone na żywym połączeniu:
 
-### Czego potrzebuję (możesz zbierać już teraz)
+- **katalog przedmiotów** — zapisuje się sam przy każdym `ocen`; statystyki
+  broni, ochrona zbroi, wartość, stan, efekty magiczne, lokalizacja z GMCP
+- **`zb`** — przeglądanie, szukanie po słowie, po kategorii (`bronie`, `zbroje`,
+  `bizuteria`), `zb ? <słowo>` (szczegóły), `zb z <mob>` (co z kogo wypada)
+- **logger lootu** — rozpoznaje **wszystkie cztery** drogi, którymi użytkownik
+  wchodzi w posiadanie rzeczy: `cialo` (wyciągnięte ręcznie), `rozklad`
+  (ciało rozpadło się samo — **pełny spis**, co mób nosił), `rytual`
+  (po rytuale pogrzebowym, atrybucja z pokoju i czasu, oznaczona `(?)`),
+  `ziemia` (podniesione, źródła nie da się ustalić)
+- **podpowiedź przy zabiciu** — po `Zabiles <mob>` zestaw mówi, co warto
+  wyciągnąć z ciała, zanim się rozloży. Milczy, gdy nie ma o czym mówić.
 
-- **`ocen` dla broni** — kilka sztuk różnej jakości, cały output
-- **`ocen` dla zbroi** — j.w.
-- **zabicie + loot** — cała sekwencja, od komunikatu o śmierci moba po to,
-  co wypada i co podnosisz
-- **loot najemnika** — jak wygląda komunikat, gdy to *on* coś podnosi
-- **`ob <mob>`** — opis moba: zwykłego i bossa (to już zaliczka na krok 3)
+### Co dalej, gdy przyjdą logi
 
-Wklejaj **surowo**, całymi liniami, bez poprawiania — wzorce muszą pasować
-co do znaku. Jeśli linia ma kolory, to nie przeszkadza.
+Kolejność od największego zysku:
+
+1. **Kalibracja progów** (`wl.zbrojownia.progi`: suma 15, ochrona 9,
+   wartość 100 000). Teraz są strzelone. Z logami z **bossów** będzie widać,
+   gdzie naprawdę leży granica „dobrego" przedmiotu — czy podpowiedź nie gada
+   za dużo przy zwykłych mobach i czy nie milczy przy czymś wartościowym.
+2. **Zioła** (`ocen <zioło>`). Blok kończy się **inaczej w zależności od tego,
+   jak dobrze postać zna zioło** — bez nowych logów nie da się zgadnąć wzorca.
+   Potrzebne: to samo zioło przy różnym poziomie znajomości + zioło nieznane.
+3. **Szukanie po efekcie** (`zb efekt mana`) — wymaga wydzielenia efektów
+   magicznych do osobnej tabeli. Zaproponowane, jeszcze nie uzgodnione.
+4. **Bestiariusz (krok 3)** — `wl.ocen.mob` już parsuje wynik `ocen <mób>`;
+   brakuje widoku i przechwycenia `ob <mób>` (opis bez nagłówka).
+
+### Czego potrzebuję w logach
+
+- **bossy i półbossy** — `ocen` ich łupów; to kalibruje progi
+- **`ocen <zioło>`** — przy różnym poziomie znajomości zioła
+- **`ob <mób>`** — zaliczka na bestiariusz
+- **łup najemnika** — jak brzmi komunikat, gdy to *on* coś podnosi
+
+Wklejaj **surowo**. Uwaga na pułapkę opisaną w CLAUDE.md („GRA NIE PODAJE
+LICZB"): log z ekranu jest już przerobiony przez Twoje skrypty — do wzorców
+służy `wl ocen surowe` albo plik z `profiles/Warlock/log/`.
 
 ---
 
