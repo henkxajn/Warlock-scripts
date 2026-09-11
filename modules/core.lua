@@ -429,12 +429,16 @@ end
 function wl.checkConflicts(spec)
   local hits = wl.findConflicts(spec)
   local aktywnych = 0
+  wl.kolizjeWylaczone = wl.kolizjeWylaczone or {}
   for _, h in ipairs(hits) do
     if h.aktywny then
       aktywnych = aktywnych + 1
       wl.warn("KOLIZJA z legacy: " .. h.opis)
     else
-      wl.info("(kolizja tylko z WYLACZONYM elementem starego zestawu: " .. h.opis .. ")")
+      -- Kolizja z elementem WYLACZONYM w profilu nie moze niczego zdublowac,
+      -- wiec nie zawracamy nia glowy przy kazdym przeladowaniu. Zbieramy je
+      -- i pokazujemy jedna linia w podsumowaniu; caly spis: "wl konflikty".
+      table.insert(wl.kolizjeWylaczone, h.opis)
     end
   end
   return aktywnych == 0
@@ -515,6 +519,17 @@ function wl.registerControlAliases()
       wl.info("kolizje wewnatrz starego zestawu (" .. #c .. "):")
       for _, x in ipairs(c) do cecho("\n    <orange>" .. x .. "<reset>") end
     end
+
+    -- Drugi rodzaj: wzorce NOWYCH modulow kontra stary zestaw. Te, ktore
+    -- trafiaja w element wylaczony w profilu, sa nieszkodliwe - nie pokazujemy
+    -- ich przy kazdym przeladowaniu, tylko tutaj, na zadanie.
+    local w = wl.kolizjeWylaczone or {}
+    if #w > 0 then
+      wl.info("wzorce nowych modulow kontra WYLACZONE elementy starego zestawu ("
+              .. #w .. ") - nieszkodliwe, bo wylaczone sie nie odpala:")
+      for _, x in ipairs(w) do cecho("\n    <grey>" .. x .. "<reset>") end
+      cecho("\n")
+    end
   end))
 end
 
@@ -530,6 +545,10 @@ function wl.status()
   end
   if wl.problems and #wl.problems > 0 then
     cecho("\n    <orange>problemy przy ladowaniu: " .. #wl.problems .. " (zobacz wyzej)<reset>")
+  end
+  if wl.kolizjeWylaczone and #wl.kolizjeWylaczone > 0 then
+    cecho("\n    <grey>kolizje wzorcow tylko z WYLACZONYMI elementami starego zestawu: "
+          .. #wl.kolizjeWylaczone .. " (nieszkodliwe, spis: <cyan>wl konflikty<grey>)<reset>")
   end
   cecho("\n    komendy: <cyan>reload<reset> lub <cyan>wlreload<reset> (przeladuj), <cyan>wl<reset> (status), <cyan>wl konflikty<reset>\n")
 end
