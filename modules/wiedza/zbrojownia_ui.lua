@@ -20,8 +20,8 @@
 
 return function(wl)
 
-assert(wl.zbrojownia and wl.ocen and wl.blok and wl.widok,
-       "zbrojownia_ui wymaga wl.zbrojownia, wl.ocen, wl.blok i wl.widok")
+assert(wl.zbrojownia and wl.ocen and wl.blok and wl.widok and wl.lup,
+       "zbrojownia_ui wymaga wl.zbrojownia, wl.ocen, wl.blok, wl.widok i wl.lup")
 
 local zb = wl.zbrojownia
 local W = wl.widok
@@ -228,14 +228,22 @@ local function kartaPrzedmiotu(x)
 
   -- --- gdzie --------------------------------------------------------------
   W.przegroda()
-  local gdzie = zb.gdzieZnaleziono(x.klucz)
+  local gdzie = zb.gdzieZnaleziono(x.klucz, x.nazwa)
   if #gdzie == 0 then
     W.wiersz("gdzie", "nie wiadomo", "grey")
   else
     for i, z in ipairs(gdzie) do
-      local opis = (z.lokacja ~= "" and z.lokacja or "?")
-                   .. (z.obszar ~= "" and ("   " .. z.obszar) or "")
-                   .. (z.zrodlo ~= "" and ("   z: " .. z.zrodlo) or "")
+      -- Przy lupie najwazniejsze jest ZRODLO ("z czego wypadlo"), bo to
+      -- ono odpowiada na pytanie "gdzie znalezc taka bron". Lokacja jest
+      -- dodatkiem; przy wpisie z "ocen" zrodla nie ma wcale.
+      local opis
+      if z.zrodlo ~= "" then
+        opis = z.zrodlo .. (z.lokacja ~= "" and ("   " .. z.lokacja) or "")
+               .. ((tonumber(z.ile) or 0) > 1 and ("   x" .. z.ile) or "")
+      else
+        opis = (z.lokacja ~= "" and z.lokacja or "?")
+               .. (z.obszar ~= "" and ("   " .. z.obszar) or "")
+      end
       W.wiersz(i == 1 and "gdzie" or "", W.skroc(opis, 68))
     end
   end
@@ -358,6 +366,38 @@ wl.blok.nasluchuj{
 }
 
 -- ===========================================================================
+-- Nasluch lupu
+-- ===========================================================================
+-- To sa POJEDYNCZE LINIE, nie bloki - wystarczy zwykly trigger. Rozpoznanie,
+-- czy to lup z ciala, rozklad, podniesienie z ziemi czy przekladanie we
+-- wlasnym plecaku, robi wl.lup.
+
+local specLupu = {
+  path = "/nowe/lup",
+  name = "lup",
+  active = true,
+  patterns = { { "regex", "^[> ]*(?:Cialo |Bierzesz )" } },
+  sample = "Cialo garbatego malego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci matowego malego toporka.",
+  code = function()
+    local r = wl.lup.linia(rawget(_G, "line") or "")
+    if not r or r.rodzaj == "pojemnik" then return end
+
+    local ok2, ile = pcall(zb.zapiszLup, r)
+    if not ok2 then
+      wl.warn("lup: nie udalo sie zapisac (" .. tostring(ile) .. ")")
+      return
+    end
+    if ile > 0 and podglad.wlaczony then
+      wl.info(string.format("lup (%s%s): %d rzeczy", r.rodzaj,
+        r.zrodlo and (" z " .. W.skroc(r.zrodlo, 40)) or "", ile))
+    end
+  end,
+}
+if wl.checkConflicts(specLupu) then
+  wl.trigger(specLupu)
+end
+
+-- ===========================================================================
 -- Komendy
 -- ===========================================================================
 
@@ -408,6 +448,31 @@ local function komendaZb(arg)
   if wl.txt.norm(arg) == "wyczysc tak" then
     local ile, ileZ = zb.przedmioty:usun({}), zb.znaleziska:usun({})
     wl.info("zbrojownia wyczyszczona: " .. ile .. " przedmiotow, " .. ileZ .. " znalezisk")
+    return
+  end
+
+  -- "zb z goblina" - co wypada z danego moba.
+  local zMoba = arg:match("^[zZ]%s+(.+)$")
+  if zMoba then
+    local lista = zb.coWypadaZ(zMoba)
+    if #lista == 0 then
+      wl.info("nie widzialem, zeby cokolwiek wypadalo z " .. string.format("%q", zMoba))
+      return
+    end
+    W.naglowek("WYPADA Z  " .. W.Z.romb .. "  " .. W.skroc(zMoba, 40), #lista .. " rzeczy")
+    local poprzednieZrodlo = nil
+    for _, z in ipairs(lista) do
+      if z.zrodlo ~= poprzednieZrodlo then
+        if poprzednieZrodlo then W.przegroda() end
+        W.linia("<cyan>" .. W.skroc(z.zrodlo, 60) .. "<reset>", #W.skroc(z.zrodlo, 60))
+        poprzednieZrodlo = z.zrodlo
+      end
+      local ile = (tonumber(z.ile) or 0) > 1 and ("  x" .. z.ile) or ""
+      W.linia("  <white>" .. W.pole(z.nazwa, 50) .. "<reset><grey>"
+              .. W.pole(z.skad, 12) .. ile .. "<reset>",
+              2 + 50 + 12 + #ile)
+    end
+    W.stopka()
     return
   end
 

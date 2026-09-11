@@ -1,0 +1,57 @@
+# Material testowy: komunikaty o lupie, zlozone z powrotem w POJEDYNCZE LINIE.
+#
+# Log z gry zapisuje tekst juz ZAWINIETY na szerokosc ekranu, a strumien,
+# ktory dostaje trigger, ma kazda wiadomosc w jednej linii (widac to
+# w zrzucie 'wl ocen surowe'). Dlatego linie sa tu posklejane.
+#
+# Zrodlo: logi 2026-09-11 (11-21-46, 12-12-20, 13-43-44).
+# Sekcje ### mowia, ktory to rodzaj komunikatu.
+
+### ROZKLAD CIALA - stad biora sie bronie i zbroje
+Cialo cuchnacego dlugorekiego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+Cialo energicznego dlugorekiego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci skorzanych poprzecieranych spodni, skorzanej poszarpanej kurtki, drewnianego malego puklerza i cwiekowanej lekkiej palki.
+Cialo garbatego dlugorekiego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci kolczych lekkich spodenek, cienkiej koszulki kolczej, debowej lekkiej tarczy i matowego malego toporka.
+Cialo garbatego malego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci kolczych lekkich spodenek, cienkiej koszulki kolczej, debowej lekkiej tarczy i matowego malego toporka.
+Cialo kablakonogiego dlugorekiego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci skorzanych smierdzacych spodni, futrzanej ciezkiej kurty, drewnianej popekanej tarczy i zakrzywionej lekkiej szabli.
+Cialo kostropatego dlugorekiego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci skorzanych smierdzacych spodni, futrzanej ciezkiej kurty, drewnianej popekanej tarczy i zakrzywionej lekkiej szabli.
+Cialo metnookiego malego goblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci kolczych lekkich spodenek, cienkiej koszulki kolczej, debowej lekkiej tarczy i matowego malego toporka.
+Cialo nikczemnego chudego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+Cialo odpychajacego chudego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+Cialo odpychajacego krepego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci porecznego drewnianego puklerza, rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+Cialo plugawego krepego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci porecznego drewnianego puklerza, rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+Cialo plugawego krepego orka rozklada sie, pozostawiajac po sobie smetne resztki, w postaci rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.
+
+### LUP Z CIALA - monety i symbole
+Bierzesz cztery splugawione symbole z ciala cuchnacego lysego splugawionego orka.
+Bierzesz cztery splugawione symbole z ciala zawistnego chudego splugawionego orka.
+Bierzesz dziewiec zlotych monet, 29 srebrnych monet i 15 miedzianych monet z ciala wyrosnietego pobliznionego goblina.
+Bierzesz morska turkusowa ksiazke z ciala rogatego koszmarnego uruka.
+Bierzesz piec splugawionych symboli z ciala cuchnacego dlugorekiego splugawionego orka.
+Bierzesz piec splugawionych symboli z ciala cuchnacego krepego splugawionego orka.
+Bierzesz splugawiony symbol z ciala nikczemnego krostowatego splugawionego orka.
+Bierzesz splugawiony symbol z ciala plugawego krepego splugawionego orka.
+Bierzesz splugawiony symbol z ciala zawistnego dlugorekiego splugawionego orka.
+
+### Z WLASNEGO POJEMNIKA - to NIE jest lup, ignorujemy
+Bierzesz 73 miedziane monety, wiele zlotych monet, siedem platynowych monet i 22 srebrne monety z otwartego skorzanego mocnego plecaka.
+Bierzesz czarna kolczasta pare naramiennikow z otwartego skorzanego mocnego plecaka.
+Bierzesz czarny kolczasty napiersnik z otwartego skorzanego mocnego plecaka.
+Bierzesz drewniana zielona ksiege z otwartego skorzanego mocnego plecaka.
+Bierzesz morska turkusowa ksiazke, makabryczna zywa ksiege i drewniana zielona ksiege z otwartego skorzanego mocnego plecaka.
+Bierzesz szesc srebrnych monet, trzy miedziane monety, wiele zlotych monet i siedem platynowych monet z otwartego skorzanego mocnego plecaka.
+Bierzesz trzy miedziane monety, wiele zlotych monet i siedem platynowych monet z otwartego skorzanego mocnego plecaka.
+Bierzesz zdobiony starozytny mlot z otwartego skorzanego mocnego plecaka.
+
+### ZABICIE - daje nazwe moba w bierniku
+Zabiles cuchnacego dlugorekiego orka.
+Zabiles cuchnacego dlugorekiego splugawionego orka.
+Zabiles cuchnacego krepego orka.
+Zabiles cuchnacego krepego splugawionego orka.
+Zabiles cuchnacego krostowatego orka.
+Zabiles cuchnacego lysego orka.
+Zabiles cuchnacego lysego splugawionego orka.
+Zabiles energicznego dlugorekiego goblina.
+Zabiles energicznego malego goblina.
+Zabiles garbatego dlugorekiego goblina.
+Zabiles garbatego malego goblina.
+Zabiles garbatego paskudnego goblina.

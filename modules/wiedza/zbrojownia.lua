@@ -15,9 +15,14 @@
 -- Lokacje bierzemy z GMCP (gmcp.Room.Info: nazwa, obszar, id), ktore dostarcza
 -- paczka warlock_scripts. Nie parsujemy opisow lokacji.
 --
--- CZEGO TU JESZCZE NIE MA:
---   * zrodla z lootu - "Bierzesz X z ciala Y" zapisze dopiero logger lootu.
---     Na razie znalezisko to miejsce, w ktorym przedmiot ZOSTAL OCENIONY.
+-- Znalezisko ma dwa zrodla:
+--   * "ocen"  - miejsce, w ktorym przedmiot zostal oceniony,
+--   * lup     - to, z czego naprawde wypadl (wl.lup). Bronie i zbroje
+--               pojawiaja sie, gdy CIALO SIE ROZKLADA, a nie przy "Bierzesz" -
+--               to tamten komunikat mowi, gdzie czego szukac.
+--
+-- Nazwy w lupie sa w DOPELNIACZU, a w katalogu w MIANOWNIKU. Laczy je rdzen
+-- liczony przez wl.lup, potwierdzany porownaniem slowo po slowie.
 --
 -- Zbroje daja sie juz porzadkowac liczbowo: poziom ochrony ("chroni wyjatkowo
 -- zle / przyzwoicie / doskonale") uzywa tej samej 14-stopniowej drabiny
@@ -26,7 +31,8 @@
 
 return function(wl)
 
-assert(wl.ocen and wl.baza and wl.txt, "zbrojownia wymaga wl.ocen, wl.baza i wl.txt")
+assert(wl.ocen and wl.baza and wl.txt and wl.lup,
+       "zbrojownia wymaga wl.ocen, wl.baza, wl.txt i wl.lup")
 
 local zb = {}
 wl.zbrojownia = zb
@@ -62,11 +68,14 @@ local przedmioty = wl.baza.otworz{
 local znaleziska = wl.baza.otworz{
   nazwa = "wl_znaleziska", tabela = "znaleziska",
   pola = {
-    klucz = "", nazwa = "", zrodlo = "", skad = "",
+    -- klucz jest znany tylko dla wpisow z "ocen". Przy lupie gra podaje nazwe
+    -- w dopelniaczu ("rogatego ciezkiego helmu") i dopiero rdzen pozwala
+    -- polaczyc ja z katalogiem - patrz wl.lup.
+    klucz = "", nazwa = "", rdzen = "", zrodlo = "", skad = "", ile = 0,
     obszar = "", lokacja = "", idLokacji = "",
     kiedy = wl.baza.CZAS,
   },
-  indeks = { "klucz", "obszar" },
+  indeks = { "klucz", "rdzen", "zrodlo" },
 }
 
 zb.przedmioty = przedmioty
@@ -280,7 +289,8 @@ function zb.zapiszPrzedmiot(r)
     local juz = znaleziska:jeden{ klucz = r.klucz, idLokacji = gdzie.idLokacji, skad = "ocen" }
     if not juz then
       znaleziska:dodaj{
-        klucz = r.klucz, nazwa = r.nazwa or "", skad = "ocen",
+        klucz = r.klucz, nazwa = r.nazwa or "",
+        rdzen = wl.lup.rdzen(r.nazwa or ""), skad = "ocen", ile = 1,
         obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
         idLokacji = gdzie.idLokacji or "",
       }
@@ -327,8 +337,93 @@ function zb.szukaj(zapytanie, rodzaj)
   return out
 end
 
-function zb.gdzieZnaleziono(klucz)
-  return znaleziska:znajdz{ klucz = klucz }
+-- Gdzie ten przedmiot widziano.
+--
+-- Laczymy dwa swiaty: wpisy z "ocen" maja klucz (mianownik), a wpisy z lupu
+-- tylko nazwe w dopelniaczu. Szukamy wiec po RDZENIU i potwierdzamy
+-- porownaniem slowo po slowie, zeby rdzen, ktory komus sie przypadkiem zgadza,
+-- nie wciagnal obcego przedmiotu.
+function zb.gdzieZnaleziono(klucz, nazwa)
+  nazwa = nazwa or klucz
+  local rdzen = wl.lup.rdzen(nazwa)
+  local out = {}
+  for _, z in ipairs(znaleziska:znajdz{ rdzen = rdzen }) do
+    if z.klucz == klucz or wl.lup.toSamo(z.nazwa, nazwa) then
+      out[#out + 1] = z
+    end
+  end
+  -- Wpisy sprzed wprowadzenia rdzenia (albo o pustej nazwie) dobieramy
+  -- po kluczu, zeby nic nie zniknelo ze starej bazy.
+  for _, z in ipairs(znaleziska:znajdz{ klucz = klucz }) do
+    local juz = false
+    for _, m in ipairs(out) do if m._row_id == z._row_id then juz = true break end end
+    if not juz then out[#out + 1] = z end
+  end
+  return out
+end
+
+-- ===========================================================================
+-- Lup
+-- ===========================================================================
+-- Zapisuje to, co wypadlo. Jeden wiersz na trojke (przedmiot, zrodlo, lokacja)
+-- - kolejne takie same wypadniecia tylko podbijaja licznik, zeby lista miejsc
+-- nie rosla przy kazdym zabitym goblinie.
+
+function zb.zapiszLup(rekord)
+  if not rekord or not rekord.rzeczy then return 0 end
+  if rekord.rodzaj == "pojemnik" then return 0 end       -- przekladanie, nie lup
+
+  local gdzie = zb.gdzieJestem()
+  local ile = 0
+  for _, surowa in ipairs(rekord.rzeczy) do
+    local _, nazwa = wl.lup.ilosc(surowa)
+    if nazwa ~= "" and not wl.lup.czyMonety(nazwa) then
+      local rdzen = wl.lup.rdzen(nazwa)
+      local kryteria = {
+        rdzen = rdzen,
+        zrodlo = rekord.zrodlo or "",
+        idLokacji = gdzie.idLokacji or "",
+        skad = rekord.rodzaj,
+      }
+      local byl = znaleziska:jeden(kryteria)
+      if byl then
+        byl.ile = (tonumber(byl.ile) or 0) + 1
+        znaleziska.silnik:aktualizuj(byl)
+      else
+        znaleziska:dodaj{
+          klucz = "", nazwa = nazwa, rdzen = rdzen,
+          zrodlo = rekord.zrodlo or "", skad = rekord.rodzaj, ile = 1,
+          obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
+          idLokacji = gdzie.idLokacji or "",
+        }
+      end
+      ile = ile + 1
+    end
+  end
+  return ile
+end
+
+-- Co wypada z danego moba.
+--
+-- Dwa sposoby dopasowania, bo pytanie moze miec dwa ksztalty:
+--   "ork"                     - jedno slowo, czesc nazwy -> pasuje()
+--   "cuchnacy dlugoreki ork"  - cala nazwa w MIANOWNIKU, a w bazie siedzi
+--                               dopelniacz z komunikatu gry -> wl.lup.toSamo()
+-- pasuje() radzi sobie z odmiana jednego slowa, ale nie calej frazy naraz.
+function zb.coWypadaZ(zapytanie)
+  local out = {}
+  for _, z in ipairs(znaleziska:wszystko()) do
+    if z.zrodlo ~= "" and (pasuje(z.zrodlo, zapytanie) or wl.lup.toSamo(z.zrodlo, zapytanie)) then
+      out[#out + 1] = z
+    end
+  end
+  -- Najpierw po zrodle, zeby lup jednego moba trzymal sie razem; dopiero
+  -- w obrebie moba wedlug tego, co wypada najczesciej.
+  table.sort(out, function(a, b)
+    if a.zrodlo ~= b.zrodlo then return a.zrodlo < b.zrodlo end
+    return (tonumber(a.ile) or 0) > (tonumber(b.ile) or 0)
+  end)
+  return out
 end
 
 function zb.podsumowanie()

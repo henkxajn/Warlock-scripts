@@ -37,6 +37,7 @@ assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/baza.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/skale.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/lup.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/zbrojownia.lua"))()(wl)
 
 local zb = wl.zbrojownia
@@ -228,6 +229,86 @@ _G.gmcp = nil
 local wiersz2 = zb.zapiszPrzedmiot(r1)
 ok(wiersz2 ~= nil, "zapis dziala takze bez GMCP")
 rowne(#zb.gdzieZnaleziono(miecz.klucz), 2, "bez lokacji nie dopisuje znaleziska")
+
+-- ===========================================================================
+print("\n-- LUP: skad wypadaja bronie i zbroje --")
+-- ===========================================================================
+_G.gmcp = { Room = { Info = { nazwa = "Kopalnia, poziom 2", obszar = "Gory Mgliste", id = "h9" } } }
+
+local rozklad = wl.lup.linia(
+  "Cialo cuchnacego dlugorekiego orka rozklada sie, pozostawiajac po sobie smetne resztki, " ..
+  "w postaci rogatego ciezkiego helmu, obreczowej prostej pary butow, ciezkich czarnych spodni, " ..
+  "dlugiej ciezkiej kolczugi i czarnej ciezkiej szabli.")
+rowne(zb.zapiszLup(rozklad), 5, "piec przedmiotow z rozkladu zapisanych")
+
+print("\n   to samo cialo drugi raz - licznik, nie nowe wiersze")
+local przed = #zb.znaleziska:wszystko()
+zb.zapiszLup(rozklad)
+rowne(#zb.znaleziska:wszystko(), przed, "liczba wierszy bez zmian")
+local helm = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("rogaty ciezki helm") }
+rowne(tonumber(helm.ile), 2, "licznik wypadniec podbity")
+
+print("\n   monety NIE ida do katalogu przedmiotow")
+local monety = wl.lup.linia(
+  "Bierzesz dziewiec zlotych monet, 29 srebrnych monet i 15 miedzianych monet z ciala wyrosnietego pobliznionego goblina.")
+rowne(zb.zapiszLup(monety), 0, "same monety - nic nie zapisane")
+
+print("\n   przekladanie we wlasnym plecaku to nie lup")
+rowne(zb.zapiszLup(wl.lup.linia(
+  "Bierzesz czarny kolczasty napiersnik z otwartego skorzanego mocnego plecaka.")), 0,
+  "z pojemnika - pominiete")
+
+print("\n   symbole z ciala owszem")
+rowne(zb.zapiszLup(wl.lup.linia(
+  "Bierzesz cztery splugawione symbole z ciala cuchnacego lysego splugawionego orka.")), 1,
+  "symbole zapisane, bez liczebnika w nazwie")
+local symbol = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("splugawione symbole") }
+rowne(symbol.nazwa, "splugawione symbole", "liczebnik odciety od nazwy")
+
+-- ===========================================================================
+print("\n-- LACZENIE LUPU Z KATALOGIEM MIMO ODMIANY --")
+-- ===========================================================================
+-- W katalogu ("ocen") nazwa stoi w MIANOWNIKU, w lupie w DOPELNIACZU.
+-- To jest ten moment, dla ktorego powstal rdzen w wl.lup.
+zb.zapiszPrzedmiot{
+  klucz = wl.txt.norm("czarna ciezka szabla"), nazwa = "czarna ciezka szabla",
+  rodzaj = "bron", reka = "prawej", suma = 21,
+}
+local gdzieSzabla = zb.gdzieZnaleziono(wl.txt.norm("czarna ciezka szabla"), "czarna ciezka szabla")
+ok(#gdzieSzabla >= 1, "szabla z katalogu znalazla swoje wypadniecie")
+local zLupu = nil
+for _, z in ipairs(gdzieSzabla) do if z.zrodlo ~= "" then zLupu = z end end
+ok(zLupu ~= nil, "wsrod znalezisk jest wpis z lupu")
+if zLupu then
+  rowne(zLupu.zrodlo, "cuchnacego dlugorekiego orka",
+        "i wiadomo, z czego wypada - mimo ze gra podala 'czarnej ciezkiej szabli'")
+  rowne(zLupu.lokacja, "Kopalnia, poziom 2", "razem z lokacja")
+end
+
+print("\n   obcy przedmiot o podobnym rdzeniu sie nie doklei")
+local obce = zb.gdzieZnaleziono(wl.txt.norm("czarny ciezki miecz"), "czarny ciezki miecz")
+local maSzable = false
+for _, z in ipairs(obce) do
+  if (z.nazwa or ""):find("szabl", 1, true) then maSzable = true end
+end
+ok(not maSzable, "do miecza nie dolaczyla szabla")
+
+-- ===========================================================================
+print("\n-- CO WYPADA Z DANEGO MOBA --")
+-- ===========================================================================
+local zOrka = zb.coWypadaZ("cuchnacy dlugoreki ork")
+ok(#zOrka >= 5, "zapytanie w MIANOWNIKU znajduje wpisy zapisane w dopelniaczu (" .. #zOrka .. ")")
+-- Wpisy jednego moba maja sie trzymac razem, a w jego obrebie najczestsze
+-- wypadniecie na gorze.
+local zrodla = {}
+for _, z in ipairs(zOrka) do zrodla[#zrodla + 1] = z.zrodlo end
+local pogrupowane = true
+for i = 2, #zrodla do
+  if zrodla[i] < zrodla[i - 1] then pogrupowane = false end
+end
+ok(pogrupowane, "wpisy pogrupowane po zrodle, nie wymieszane")
+rowne(tonumber(zOrka[1].ile), 2, "w obrebie moba najczestsze wypadniecie na gorze")
+ok(#zb.coWypadaZ("smok") == 0, "z nieznanego moba nic nie wypada")
 
 -- ===========================================================================
 print("")

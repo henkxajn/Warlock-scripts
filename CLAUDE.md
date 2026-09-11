@@ -148,7 +148,7 @@ gramatyczne muszą łapać wzorce.
 | `reload` (lub `wlreload`) | przeładowuje zestaw z plików, bez duplikatów |
 | `wl` | status: co się załadowało, które gałęzie włączone |
 | `wl konflikty` | kolizje wewnątrz starego zestawu |
-| `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]`, `zb wyczysc` |
+| `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]`, `zb z [mob]`, `zb wyczysc` |
 | `wl ocen` | podgląd rozbioru `ocen` (zapis do bazy i tak działa) |
 | `wl ocen surowe` | wypisuje surowe złapane linie — do zgłaszania błędów |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
@@ -165,7 +165,8 @@ lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/zbrojownia.lua        # 72 asercje: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/lup.lua               # 74 asercje na komunikatach o łupie
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -225,6 +226,12 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `Database_wl_znaleziska.db`). Wypełnia się sama, gdy oceniasz; lokacje
   bierze z `gmcp.Room.Info` (nazwa / obszar / id) dostarczanego przez paczkę
   `warlock_scripts` — nie parsujemy opisów lokacji. W grze: komenda `zb`.
+- `wl.lup` — rozbiór komunikatów o łupie. **Broń i zbroje pojawiają się, gdy
+  CIAŁO SIĘ ROZKŁADA** (`Cialo X rozklada sie, … w postaci A, B i C.`), a nie
+  przy `Bierzesz` — to tamten komunikat odpowiada na „gdzie znaleźć". Pułapka:
+  zdanie rytuału pogrzebowego też zawiera „z ciala X", więc wzorzec musi być
+  zakotwiczony na `Bierzesz`. Nazwy przychodzą w **dopełniaczu**, a katalog ma
+  **mianownik** — łączy je `wl.lup.rdzen` + `wl.lup.toSamo`.
 - `wl.skale` — słowa Warlocka na liczby (wyważenie, skuteczność, parowanie,
   krytyki, szybkość, stan, okres użytkowania, siła efektów). Ta sama
   14-stopniowa drabina przysłówków obsługuje też ochronę zbroi.
