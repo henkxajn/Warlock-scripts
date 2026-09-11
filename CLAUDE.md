@@ -163,7 +163,8 @@ gramatyczne muszą łapać wzorce.
 ```bash
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 122 asercje na PRAWDZIWYM logu z gry
+lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
+lua5.1 tools/tests/surowe.lua            # 52 asercje na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
@@ -173,6 +174,27 @@ python tools/migrate.py                  # regeneracja modułów z XML-a
 Lua 5.1 i `luac5.1` nie są zainstalowane w systemie — w razie potrzeby
 pobierz LuaBinaries (`lua-5.1.5_Win64_bin.zip`) do katalogu tymczasowego.
 `migrate.py` bierze ścieżkę do `luac` ze zmiennej `LUAC`.
+
+## ⚠ GRA NIE PODAJE LICZB
+
+To jest najważniejsza rzecz o tym projekcie i kosztowała trzy rundy poprawek.
+
+Warlock opisuje przedmioty **prozą**: „Jest on przyzwoicie wywazony i malo
+skuteczny, dodatkowo wyjatkowo zle nadaje sie do parowania ciosow…".
+Tabelkę `Wywazenie: … [6/14]`, `Suma: 11`, `[9/10]`, `[0-4h]` oraz
+`EFEKTY SPLUGAWIENIA: [ +2 ] obrazenia` **dorabiają skrypty**: paczka
+`warlock_scripts` (`triggers/ekwipunek.lua`) i własny `efekty_new.lua`
+użytkownika. Robią to przez `deleteLine()` + `cecho()`, a **echo nie przechodzi
+przez triggery** — nasz zestaw tych linii nie widzi nigdy.
+
+**Wniosek praktyczny:** log wklejony z ekranu to NIE jest to, co dostają
+triggery. Jedyne wiarygodne źródło to zrzut z `wl ocen surowe`
+(`tools/tests/logi/ocen_surowe_z_gry.txt`). Zanim napiszesz wzorzec na
+podstawie wklejki — sprawdź, czy tej linii nie wyprodukował inny skrypt.
+
+Przeliczaniem słów na liczby zajmuje się `wl.skale`, gdzie te same drabiny są
+przepisane 1:1 z tamtych skryptów — żeby liczby zgadzały się z tym, co
+użytkownik widzi na ekranie.
 
 ## Warstwy wspólne — używaj ich, nie pisz od nowa
 
@@ -201,6 +223,11 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `Database_wl_znaleziska.db`). Wypełnia się sama, gdy oceniasz; lokacje
   bierze z `gmcp.Room.Info` (nazwa / obszar / id) dostarczanego przez paczkę
   `warlock_scripts` — nie parsujemy opisów lokacji. W grze: komenda `zb`.
+- `wl.skale` — słowa Warlocka na liczby (wyważenie, skuteczność, parowanie,
+  krytyki, szybkość, stan, okres użytkowania, siła efektów). Ta sama
+  14-stopniowa drabina przysłówków obsługuje też ochronę zbroi.
+- `wl.widok` — ramki, paski jakości, akapity. **Szerokość licz przez
+  `wl.widok.dlugosc()`, nigdy przez `#`** — ramki i paski to po 3 bajty UTF-8.
 - `wl.ocen.przedmiot(linie)` / `wl.ocen.mob(linie)` — rozbiór wyniku `ocen`.
   Czyste funkcje, zero triggerów i zero zapisu — testowane na `tools/tests/logi/`
   (fragmenty prawdziwego logu). Zapis robi `wl.zbrojownia`, a `wl ocen` tylko

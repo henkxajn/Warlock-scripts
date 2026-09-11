@@ -18,10 +18,10 @@
 -- CZEGO TU JESZCZE NIE MA:
 --   * zrodla z lootu - "Bierzesz X z ciala Y" zapisze dopiero logger lootu.
 --     Na razie znalezisko to miejsce, w ktorym przedmiot ZOSTAL OCENIONY.
---   * porzadku dla zbroi. Bron ma wlasna liczbe od gry (Suma), a zbroja
---     tylko slowo ("chroni przyzwoicie/doskonale") i nie znam pelnej skali
---     tych slow. Do czasu, az zbiore ich komplet z logow, zbroje sortuja sie
---     po wartosci, a slowo jest pokazywane jak przyszlo.
+--
+-- Zbroje daja sie juz porzadkowac liczbowo: poziom ochrony ("chroni wyjatkowo
+-- zle / przyzwoicie / doskonale") uzywa tej samej 14-stopniowej drabiny
+-- przyslowkow co parowanie i trafienia krytyczne - patrz wl.skale.
 -- ---------------------------------------------------------------------------
 
 return function(wl)
@@ -41,13 +41,15 @@ local przedmioty = wl.baza.otworz{
     klucz = "", nazwa = "", biernik = "", rodzaj = "", typ = "",
     poswiata = "", splugawiony = 0, unikalny = 0,
     waga = 0, objetosc = 0, wartosc = 0,
-    stanMax = 0, dopasowanie = "", okresZakres = "",
+    stanMax = 0, stanWartosc = 0, stanOpis = "", dopasowanie = "",
+    okresZakres = "", okresWartosc = 0,
     -- bron
     reka = "", suma = 0,
     wywazenie = 0, skutecznosc = 0, parowanie = 0, szybkosc = 0, krytyczne = 0,
     statyOpis = "",
     -- zbroja
-    typZbroi = "", zakladaNa = "", ochrona = "", parowanieZbroi = "",
+    typZbroi = "", zakladaNa = "", ochrona = "", ochronaWartosc = 0,
+    parowanieZbroi = "", parowanieZbroiWartosc = 0,
     -- bizuteria
     sloty = "",
     efekty = "", opis = "",
@@ -245,8 +247,13 @@ function zb.zapiszPrzedmiot(r)
     objetosc = r.objetosc or 0,
     wartosc = r.wartosc or 0,
     stanMax = r.stanMax or 0,
+    stanWartosc = r.stanWartosc or 0,
+    -- Gdy gra podala liczbe gotowa (bo tekst przeszedl przez paczke),
+    -- stanOpis jest pusty - wtedy wpisujemy slowny opis z "jest w X stanie".
+    stanOpis = r.stanOpis or (r.stan and ("jest w " .. r.stan .. " stanie")) or "",
     dopasowanie = r.dopasowanie or "",
     okresZakres = r.okresZakres or "",
+    okresWartosc = r.okresWartosc or 0,
     reka = r.reka or "",
     suma = r.suma or 0,
     wywazenie = stat(r, "Wywazenie"),
@@ -258,7 +265,9 @@ function zb.zapiszPrzedmiot(r)
     typZbroi = r.typZbroi or "",
     zakladaNa = r.zakladaNa or "",
     ochrona = r.ochrona or "",
+    ochronaWartosc = r.ochronaWartosc or 0,
     parowanieZbroi = r.parowanieZbroi or "",
+    parowanieZbroiWartosc = r.parowanieZbroiWartosc or 0,
     sloty = r.slotyBizuterii or "",
     efekty = efektyNaTekst(r.efekty, r.efektyRodzaj),
     opis = r.opis or "",
@@ -303,7 +312,15 @@ function zb.szukaj(zapytanie, rodzaj)
     local ra = KOLEJNOSC_RODZAJOW[a.rodzaj] or 9
     local rb = KOLEJNOSC_RODZAJOW[b.rodzaj] or 9
     if ra ~= rb then return ra < rb end
-    local sa, sb = tonumber(a.suma) or 0, tonumber(b.suma) or 0
+    -- Bronie porzadkuje Suma (liczba, ktora podaje sama gra), zbroje -
+    -- poziom ochrony przelozony na liczbe przez wl.skale. Przy remisie
+    -- decyduje wartosc w miedziakach.
+    local sa = tonumber(a.suma) or 0
+    local sb = tonumber(b.suma) or 0
+    if a.rodzaj == "zbroja" then
+      sa = tonumber(a.ochronaWartosc) or 0
+      sb = tonumber(b.ochronaWartosc) or 0
+    end
     if sa ~= sb then return sa > sb end
     return (tonumber(a.wartosc) or 0) > (tonumber(b.wartosc) or 0)
   end)

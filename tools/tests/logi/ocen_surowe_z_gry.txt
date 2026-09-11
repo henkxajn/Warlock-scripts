@@ -1,0 +1,38 @@
+# Material testowy: linie DOKLADNIE tak, jak dostaje je trigger.
+# Zrodlo: zrzut komendy 'wl ocen surowe' z logu 2026-09-11#11-21-46.
+#
+# To jest jedyny zapis PRAWDZIWEGO strumienia. Zwykly log z gry pokazuje
+# tekst juz przerobiony przez paczke warlock_scripts i skrypt efekty_new:
+# tabelke '[6/14]', 'Suma: 11' i 'EFEKTY SPLUGAWIENIA' dorabiaja one
+# przez deleteLine() + cecho(), a echo nie przechodzi przez triggery.
+#
+# Gra mowi PROZA - i to ja musi rozumiec rozbior.
+# (PUSTA) oznacza tu pusta linie, tak jak w zrzucie.
+### BLOK 1
+Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata.
+Stalowa glowica utwierdzona do prostej, owinietej drutem rekojesci jest kulista i splaszczona. Ramiona rozrosnietego jelca sa nieznacznie nachylone ku szerokiej zastawie, a w jego centrum widnieje taszka, ktora zapobiega przed dostawaniem sie wody do pochwy. Przez srodek stopniowo zwezajacej sie glowni przebiega zbrocze, nadajace lsniacej stali lepszej elastycznosci. Calosc nie jest w zaden sposob zdobiona, jedynie na jelcu widac drobne symbole, ktore przedstawiaja dwa konskie lby skierowane ku sobie.
+Wyglada na to, ze widac na nim slady walk.
+
+Oceniasz, ze stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata wazy 4200 gramow, zas jego objetosc wynosi 1000 mililitrow.
+Wydaje ci sie, ze jest wart 4 zlote i 40 srebrnych monet.
+Wyglada na to, ze moglby ci jeszcze chwile sluzyc.
+
+Zauwazasz, iz ten miecz jest przystosowany do chwytania w dowolnej rece.
+Jest otoczony nikla teczowa poswiata.
+Jest on przyzwoicie wywazony i malo skuteczny, dodatkowo wyjatkowo zle nadaje sie do parowania ciosow, a jej konstrukcja sprawia, ze kiepsko nadaje sie do zadawania trafien krytycznych i wydaje ci sie ze mozna nim w miare szybko wyprowadzac ataki.
+Emanuje ciemna energia, ktora podnosi nieznacznie obrazenia oraz nieznacznie wytrzymalosc broni na zlamania ponadto nie pozwala na sprzedaz przedmiotu.
+>
+### BLOK 2
+Starannie oceniasz krotki blekitny gladius otoczony nikla blekitna poswiata.
+Dluga jak ramie doroslego meza klinga zostala wykuta z poblyskujacego blekitnie metalu. Z jednej strony ostrze konczy sie sztychem zcietym w dlugi trojkat, dzieki temu mozna wykonywac nim pchniecia zdolne rozpruc nawet najtwardsza kolczuge. Z drugiej strony klinga konczy sie okragla tarczka jelca, a tuz za nim owinieta rzemieniem rekojescia. Chwyt konczy sie stylizowana w zacisnieta piesc przeciwwaga, ktora rownowazy ciezar ostrza.
+Wyglada na to, ze jest w znakomitym stanie.
+
+Oceniasz, ze krotki blekitny gladius otoczony nikla blekitna poswiata wazy 3600 gramow, zas jego objetosc wynosi 900 mililitrow.
+Wydaje ci sie, ze jest wart 1 zlota i 92 srebrne monety.
+Wyglada na to, ze moglby ci jeszcze krotko sluzyc.
+
+Zauwazasz, iz ten miecz jest przystosowany do chwytania w prawej rece.
+Jest otoczony nikla blekitna poswiata.
+Jest on bardzo dobrze wywazony i raczej skuteczny, dodatkowo zle nadaje sie do parowania ciosow, a jej konstrukcja sprawia, ze kiepsko nadaje sie do zadawania trafien krytycznych i wydaje ci sie ze mozna nim w miare szybko wyprowadzac ataki.
+Wyczuwasz, ze posiada aure, ktora podnosi sporo okres uzytkowania.
+>

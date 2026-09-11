@@ -30,7 +30,9 @@ return {
   "wspolne/bloki.lua",       -- wl.blok  - przechwytywanie wieloliniowych blokow
 
   -- Wiedza o grze (krok 2b planu).
+  "wiedza/skale.lua",         -- wl.skale      - slowa Warlocka na liczby (gra NIE podaje liczb)
   "wiedza/ocen.lua",          -- wl.ocen       - rozbior "ocen" (czyste funkcje, zero triggerow)
+  "wiedza/widok.lua",         -- wl.widok      - ramki, paski, tabele w ASCII
   "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
   "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
 

@@ -46,6 +46,7 @@ wl.loadId = 1
 assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/bloki.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/skale.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
 
 -- --- wczytanie materialu ----------------------------------------------------
@@ -144,8 +145,12 @@ if aketon then
   rowne(aketon.typZbroi, "przeszywka", "aketon: typ zbroi")
   rowne(aketon.zakladaNa, "tulow i ramiona", "aketon: na co sie zaklada")
   rowne(aketon.ochrona, "przyzwoicie", "aketon: poziom ochrony")
-  rowne(aketon.dopasowanie, "w sam raz jak na ciebie", "aketon: dopasowanie zamiast [n/10]")
-  ok(aketon.stanWartosc == nil, "aketon: zbroja nie ma stanu liczbowego")
+  rowne(aketon.dopasowanie, "w sam raz jak na ciebie", "aketon: dopasowanie obok stanu")
+  -- Gra nie podaje przy zbroi zadnej liczby, ale slowa "w znakomitym stanie"
+  -- sa w skali - wiec liczymy ja sami. Dopasowanie doklejone po " i " trzeba
+  -- przy tym odciac, inaczej fraza nie trafi w skale.
+  rowne(aketon.stanWartosc, 10, "aketon: stan wyliczony ze slow mimo doklejonego dopasowania")
+  rowne(aketon.ochronaWartosc, 6, "aketon: 'przyzwoicie' -> 6/14, wiec zbroje da sie sortowac")
   rowne(aketon.wartosc, 100000, "aketon: wartosc")
 end
 

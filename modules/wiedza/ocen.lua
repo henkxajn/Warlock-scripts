@@ -5,27 +5,41 @@
 -- (z wl.blok), oddaja rekord. Dzieki temu caly rozbior da sie sprawdzic na
 -- materiale wycietym z prawdziwego logu - patrz tools/tests/logi/.
 --
--- KSZTALT BLOKU "ocen <przedmiot>" - odczytany z logu z 11.09.2026:
+-- UWAGA NAJWAZNIEJSZA: GRA NIE PODAJE ZADNYCH LICZB.
 --
---     Starannie oceniasz <nazwa>.
---     <opis, kilka linii>
---     Wyglada na to, ze jest w <stan> stanie. [9/10]        <- bron
---        albo: ... w <stan> stanie i <dopasowanie>.         <- zbroja
---        albo: tej linii w ogole nie ma                     <- bizuteria
+-- Tak wyglada blok "ocen miecz" NAPRAWDE - to, co dostaje trigger:
+--
+--     Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla...
+--     Stalowa glowica utwierdzona do prostej... (caly opis jedna linia)
+--     Wyglada na to, ze widac na nim slady walk.
 --     <PUSTA LINIA>                <-- UWAGA: w SRODKU bloku, nie na koncu
---     Oceniasz, ze <nazwa> wazy <n> <jednostka>, zas <...> objetosc <...>
---     Wydaje ci sie, ze jest wart <cena>.
---     Wyglada na to, ze moglby ci jeszcze <okres> sluzyc. [<zakres>]
---     <czesc zalezna od rodzaju: statystyki broni / oslona zbroi / sloty>
---     [EFEKTY PRZEDMIOTU: albo EFEKTY SPLUGAWIENIA:]
---       [ +2 ] <co>
---     <PUSTA LINIA>                <-- dopiero TA konczy blok
+--     Oceniasz, ze <nazwa> wazy 4200 gramow, zas jego objetosc wynosi 1000...
+--     Wydaje ci sie, ze jest wart 4 zlote i 40 srebrnych monet.
+--     Wyglada na to, ze moglby ci jeszcze chwile sluzyc.
+--     <PUSTA LINIA>
+--     Zauwazasz, iz ten miecz jest przystosowany do chwytania w dowolnej rece.
+--     Jest otoczony nikla teczowa poswiata.
+--     Jest on przyzwoicie wywazony i malo skuteczny, dodatkowo wyjatkowo zle
+--       nadaje sie do parowania ciosow, a jej konstrukcja sprawia, ze kiepsko
+--       nadaje sie do zadawania trafien krytycznych i wydaje ci sie ze mozna
+--       nim w miare szybko wyprowadzac ataki.
+--     Emanuje ciemna energia, ktora podnosi nieznacznie obrazenia oraz
+--       nieznacznie wytrzymalosc broni na zlamania ponadto nie pozwala na
+--       sprzedaz przedmiotu.
+--     >
 --
--- Stad dwie rzeczy, ktore trzeba bylo zmienic w fundamencie:
---   * blok konczy DRUGA pusta linia, nie pierwsza  -> wl.blok, pole konczNa
---   * serwer zawija linie na ~100 znakach, wiec zdanie potrafi przyjsc
---     w dwoch kawalkach -> przed dopasowaniem sklejamy sekcje przez
---     wl.txt.zlacz i puszczamy wzorzec po calosci
+-- Tabelke "Wywazenie: ... [6/14]", "Suma: 11", "[9/10]", "[0-4h]" oraz
+-- "EFEKTY SPLUGAWIENIA: [ +2 ] obrazenia" dorabiaja SKRYPTY: paczka
+-- warlock_scripts (triggers/ekwipunek.lua) i wlasny skrypt uzytkownika
+-- efekty_new.lua. Robia to przez deleteLine() + cecho(), a echo NIE przechodzi
+-- przez triggery - wiec my tego nie widzimy nigdy.
+--
+-- Przeliczaniem slow na liczby zajmuje sie wl.skale (modules/wiedza/skale.lua),
+-- gdzie te same drabiny sa przepisane 1:1 z tamtych skryptow - zeby nasze
+-- liczby zgadzaly sie z tym, co uzytkownik widzi na ekranie.
+--
+-- Rozbior przyjmuje OBIE formy: proze z gry i tabelke (gdyby ktos ogladal
+-- zestaw bez tamtych skryptow albo wklejal tekst z ekranu).
 --
 -- Wzorce sa wzorcami Lua (nie PCRE) - dzialaja na tekscie juz zlapanym,
 -- wiec nie ma tu nic, co musialoby przejsc przez silnik triggerow.
@@ -118,11 +132,6 @@ end
 -- Pusta linia w srodku bloku nie jest smieciem - to granica sekcji.
 -- wl.blok zostawia ja w buforze wlasnie po to.
 
--- Linie zwracamy PRZYCIETE z brzegow, ale z zachowanymi odstepami w srodku -
--- statystyki broni przychodza w dwoch kolumnach wyrownanych spacjami i to
--- musi przetrwac. Przycinanie tutaj sprawia, ze rozbior dziala tak samo na
--- liniach z wl.blok (juz oczyszczonych) i na surowych z pliku - a efekty
--- przychodza z gry z wcieciem ("  [ +2 ] obrazenia").
 -- Zdejmuje prompt gry z poczatku linii.
 --
 -- Gdy serwer wysyla znak zachety bez konca linii, Mudlet skleja go z tym, co
@@ -135,6 +144,10 @@ function ocen.bezPromptu(linia)
   return (wl.txt.trim(linia):gsub("^[>%s]+", ""))
 end
 
+-- Linie zwracamy bez promptu i PRZYCIETE z brzegow, ale z zachowanymi
+-- odstepami w srodku - tabelka statystyk (gdy w ogole przyjdzie) ma dwie
+-- kolumny wyrownane spacjami. Przycinanie tutaj sprawia, ze rozbior dziala
+-- tak samo na liniach z wl.blok i na surowych z pliku.
 function ocen.sekcje(linie)
   local out, biezaca = {}, {}
   for _, l in ipairs(linie or {}) do
@@ -190,6 +203,84 @@ function ocen.statystykiBroni(linie)
   return { statystyki = staty, ile = ile, suma = suma }
 end
 
+-- Dzieli wyliczenie efektow na kawalki.
+--
+-- Pulapka: separatorem jest " oraz " albo " i ", ale " i " potrafi wystapic
+-- TAKZE W SRODKU nazwy efektu. Tniemy wiec tylko wtedy, gdy zaraz za
+-- separatorem stoi przyslowek ze skali sily ("nieznacznie", "sporo"...).
+-- Tak samo rozwiazuje to Twoj efekty_new.lua.
+local function podzielEfekty(tekst)
+  local out = {}
+  local function tnij(s)
+    for _, sep in ipairs({ " oraz ", " i " }) do
+      local pos = 1
+      while true do
+        local a, b = s:find(sep, pos, true)
+        if not a then break end
+        if wl.skale.zPoczatku(wl.skale.efekt, s:sub(b + 1)) then
+          tnij(s:sub(1, a - 1))
+          tnij(s:sub(b + 1))
+          return
+        end
+        pos = a + 1
+      end
+    end
+    s = wl.txt.trim(s)
+    if s ~= "" then out[#out + 1] = s end
+  end
+  tnij(tekst)
+  return out
+end
+
+-- Efekty w formie, w jakiej podaje je GRA:
+--   "Emanuje ciemna energia, ktora podnosi nieznacznie obrazenia oraz
+--    nieznacznie wytrzymalosc broni na zlamania ponadto nie pozwala na
+--    sprzedaz przedmiotu."
+--   "Wyczuwasz, ze posiada aure, ktora podnosi sporo okres uzytkowania."
+-- Tabelke "EFEKTY SPLUGAWIENIA: [ +2 ] obrazenia" robi z tego dopiero
+-- Twoj skrypt efekty_new.lua - my musimy czytac oryginal.
+local function efektyZProzy(tekst)
+  if not wl.skale then return nil end
+  local rodzaj, tresc
+
+  tresc = tekst:match("Emanuj[ea]%s+ciemna energia, ktora%s+([^.]+)%.")
+  if tresc then rodzaj = "SPLUGAWIENIA" end
+  if not tresc then
+    tresc = tekst:match("Wyczuwasz, ze posiada aure, ktora%s+([^.]+)%.")
+    if tresc then rodzaj = "PRZEDMIOTU" end
+  end
+  if not tresc then return nil end
+
+  local out = {}
+  local liczbowe, specjalne = tresc:match("^(.-)%s+ponadto%s+(.+)$")
+  liczbowe = liczbowe or tresc
+
+  local znak, reszta = "+", liczbowe:match("^podnosi%s+(.+)$")
+  if not reszta then
+    reszta = liczbowe:match("^obniza%s+(.+)$")
+    if reszta then znak = "-" end
+  end
+
+  if reszta then
+    for _, kawalek in ipairs(podzielEfekty(reszta)) do
+      local wartosc, _, nazwa = wl.skale.zPoczatku(wl.skale.efekt, kawalek)
+      if wartosc then
+        out[#out + 1] = { znak = znak .. wartosc, co = nazwa,
+                          sila = (znak == "-") and -wartosc or wartosc }
+      else
+        out[#out + 1] = { znak = "!!", co = kawalek }
+      end
+    end
+  elseif wl.txt.trim(liczbowe) ~= "" then
+    out[#out + 1] = { znak = "!!", co = wl.txt.trim(liczbowe) }
+  end
+
+  if specjalne then
+    out[#out + 1] = { znak = "!!", co = wl.txt.trim(specjalne) }
+  end
+  return out, rodzaj
+end
+
 local function efekty(linie)
   local out, rodzaj = {}, nil
   local wSekcji = false
@@ -232,9 +323,20 @@ function ocen.przedmiot(linie)
   -- Linii o stanie szukamy w CALYM bloku, nie tylko w pierwszej sekcji:
   -- przy niektorych przedmiotach (np. drewniany maly puklerz) gra wstawia
   -- pusta linie miedzy opis a stan, wiec stan laduje juz w drugiej sekcji.
+  -- Linia o stanie ma w grze rozne postaci, nie tylko "jest w <X> stanie":
+  --   "Wyglada na to, ze widac na nim slady walk."
+  --   "Wyglada na to, ze jest poszczerbiony."
+  --   "Wyglada na to, ze moze peknac w kazdej chwili."
+  -- Zdaniem "Wyglada na to, ze" zaczyna sie jednak TAKZE linia o pozostalym
+  -- okresie uzytkowania - ja trzeba odsiac, inaczej nadpisze stan.
+  local function czyStan(l)
+    if not l:match("^Wyglada na to, ze ") then return false end
+    return l:match("mogl%a*%s+ci%s") == nil and l:match("sluzyc") == nil
+  end
+
   local opisLinie, stanLinia = {}, nil
   for i = 2, #glowa do
-    if glowa[i]:match("^Wyglada na to, ze jest w ") then
+    if czyStan(glowa[i]) then
       stanLinia = glowa[i]
     else
       opisLinie[#opisLinie + 1] = glowa[i]
@@ -243,21 +345,41 @@ function ocen.przedmiot(linie)
   if not stanLinia then
     for i = 2, #sek do
       for _, l in ipairs(sek[i]) do
-        if not stanLinia and l:match("^Wyglada na to, ze jest w ") then stanLinia = l end
+        if not stanLinia and czyStan(l) then stanLinia = l end
       end
     end
   end
   r.opis = wl.txt.zlacz(opisLinie)
 
   if stanLinia then
-    -- "...jest w dobrym stanie. [9/10]"            (bron)
-    -- "...jest w znakomitym stanie i w sam raz jak na ciebie."   (zbroja)
+    -- Formy, ktore trzeba obsluzyc:
+    --   "Wyglada na to, ze widac na nim slady walk."          <- TAK MOWI GRA
+    --   "Wyglada na to, ze jest w dobrym stanie. [9/10]"      <- po obrobce skryptami
+    --   "Wyglada na to, ze jest w znakomitym stanie i obcisla jak na ciebie."
     r.stan = stanLinia:match("^Wyglada na to, ze jest w (.-) stanie")
+    r.dopasowanie = stanLinia:match(" stanie i (.-)%.%s*$")
+
     local n, max = stanLinia:match("%[(%d+)/(%d+)%]")
     if n then
       r.stanWartosc, r.stanMax = tonumber(n), tonumber(max)
+    else
+      -- Liczby nie ma, bo gra jej nie podaje - liczymy sami ze skali.
+      local fraza = stanLinia:match("^Wyglada na to, ze (.+)$")
+      if fraza then
+        fraza = wl.txt.trim(fraza:gsub("%.%s*$", ""))
+        local v = wl.skale and wl.skale.wartosc(wl.skale.zniszczenie, fraza)
+        if not v then
+          -- Przy zbroi doklejone jest dopasowanie ("... i obcisla jak na
+          -- ciebie"), ktorego w skali nie ma. Ucinamy je i probujemy jeszcze raz.
+          local bez = fraza:match("^(.-)%s+i%s+")
+          v = bez and wl.skale and wl.skale.wartosc(wl.skale.zniszczenie, bez)
+          if v then r.stanOpis = bez end
+        else
+          r.stanOpis = fraza
+        end
+        if v then r.stanWartosc, r.stanMax = v, 10 end
+      end
     end
-    r.dopasowanie = stanLinia:match(" stanie i (.-)%.%s*$")
   end
 
   -- --- reszta bloku: liczby, rodzaj, statystyki --------------------------
@@ -287,16 +409,65 @@ function ocen.przedmiot(linie)
 
   r.okres = tekst:match("mogl%a*%s+ci%s+jeszcze%s+(.-)%s+sluzyc")
   r.okresZakres = tekst:match("sluzyc%.%s*%[([^%]]+)%]")
+  if wl.skale then
+    -- Widelek czasu gra NIE podaje - dopisuje je paczka. Liczymy sami, ze
+    -- skali, po fragmencie zdania "moglby ci <...>". Robimy to takze wtedy,
+    -- gdy "[0-4h]" juz jest: stopien zuzycia (1-8) jest potrzebny do paska,
+    -- a z samego napisu go nie wyczytamy.
+    local fraza = tekst:match("mogl%a*%s+ci%s+([^.%[]+)")
+    local wpis = fraza and wl.skale.przetrwanie[wl.txt.trim(fraza):lower()]
+    if wpis then
+      r.okresWartosc = wpis[1]
+      r.okresZakres = r.okresZakres or wpis[2]
+    end
+  end
 
   r.poswiata = tekst:match("Jest otoczon[ay]%s+(.-)%s+poswiata%.")
   r.unikalny = tekst:find("wyglada na prawdziwie unikalny", 1, true) ~= nil
 
   local staty, ileStatow = statystyki(dane)
+
+  -- Forma, ktora NAPRAWDE przychodzi z gry - jedno zdanie zamiast tabelki:
+  --   "Jest on przyzwoicie wywazony i malo skuteczny, dodatkowo wyjatkowo zle
+  --    nadaje sie do parowania ciosow, a jej konstrukcja sprawia, ze kiepsko
+  --    nadaje sie do zadawania trafien krytycznych i wydaje ci sie ze mozna
+  --    nim w miare szybko wyprowadzac ataki."
+  -- Tabelke z "[6/14]" dorabia dopiero paczka warlock_scripts, a jej echo
+  -- nie przechodzi przez triggery - wiec to zdanie jest jedynym zrodlem.
+  if ileStatow == 0 and wl.skale then
+    local wyw, sku, par, kry, szy = tekst:match(
+      "Jest on[ae]?%s+(.-)%s+i%s+(.-),%s*dodatkowo%s+(.-)%s+nadaje sie do parowania ciosow," ..
+      "%s*a je%a+ konstrukcja sprawia, ze%s+(.-)%s+nadaje sie do zadawania trafien krytycznych" ..
+      "%s+i wydaje ci sie ze mozna%s+ni[ame]%s+(.-)%s+wyprowadzac ataki")
+    if wyw then
+      local function dodaj(nazwa, skala, slowo, maks)
+        local v = wl.skale.wartosc(skala, slowo)
+        if v then staty[nazwa] = { opis = slowo, wartosc = v, max = maks } end
+        return v
+      end
+      local w = dodaj("Wywazenie", wl.skale.wywazenie, wyw, 14)
+      local sk = dodaj("Skutecznosc", wl.skale.skutecznosc, sku, 14)
+      dodaj("Parowanie", wl.skale.parowanie, par, 14)
+      dodaj("Obrazenia krytyczne", wl.skale.kryty, kry, 14)
+      dodaj("Szybkosc", wl.skale.szybkosc, szy, 7)
+      ileStatow = 0
+      for _ in pairs(staty) do ileStatow = ileStatow + 1 end
+      -- Suma liczona tak samo jak w paczce: wywazenie + skutecznosc.
+      -- Dzieki temu nasza liczba zgadza sie z ta, ktora widzisz na ekranie.
+      if w and sk then r.suma = w + sk end
+    end
+  end
+
   r.statystyki = staty
-  r.suma = tonumber(tekst:match("Suma:%s*(%d+)"))
+  r.suma = r.suma or tonumber(tekst:match("Suma:%s*(%d+)"))
 
   r.efekty, r.efektyRodzaj = efekty(dane)
+  if #r.efekty == 0 then
+    local zProzy, rodzajProzy = efektyZProzy(tekst)
+    if zProzy then r.efekty, r.efektyRodzaj = zProzy, rodzajProzy end
+  end
   r.splugawiony = (r.efektyRodzaj == "SPLUGAWIENIA")
+                  or (r.nazwa or ""):find("splugawion", 1, true) ~= nil
 
   -- --- rodzaj przedmiotu -------------------------------------------------
   r.reka = tekst:match("przystosowany do chwytania w%s+(.-)%s+rece%.")
@@ -310,7 +481,20 @@ function ocen.przedmiot(linie)
   -- Tarcze i puklerze maja dodatkowo ocene parowania:
   -- "...przed obrazeniami fizycznymi, dodatkowo kiepsko nadaje sie do
   --  parowania ciosow."
-  r.parowanieZbroi = tekst:match("dodatkowo%s+(.-)%s+nadaje sie do parowania")
+  -- Uwaga: tego samego zwrotu "dodatkowo ... nadaje sie do parowania ciosow"
+  -- uzywa zdanie o statystykach BRONI. Bierzemy je tylko wtedy, gdy to
+  -- naprawde zbroja, inaczej miecz dostawalby ocene parowania tarczy.
+  if r.typZbroi then
+    r.parowanieZbroi = tekst:match("dodatkowo%s+(.-)%s+nadaje sie do parowania")
+  end
+
+  -- Slowa na liczby - ta sama drabina, ktorej gra uzywa dla parowania
+  -- i trafien krytycznych. Dzieki temu zbroje daja sie porownac liczbowo,
+  -- a nie tylko pokazac slowem.
+  if wl.skale then
+    r.ochronaWartosc = wl.skale.wartosc(wl.skale.ochrona, r.ochrona)
+    r.parowanieZbroiWartosc = wl.skale.wartosc(wl.skale.ochrona, r.parowanieZbroi)
+  end
   r.slotyBizuterii = tekst:match("mozna%s+g[oa]%s+zalozyc na%s+(.+)%.")
                   or tekst:match("mozna%s+j[ae]%s+zalozyc na%s+(.+)%.")
 

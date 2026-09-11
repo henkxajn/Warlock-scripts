@@ -35,6 +35,7 @@ assert(loadfile(BASE .. "/tools/tests/zaslepka_db.lua"))()()      -- instaluje g
 assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/baza.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/skale.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/zbrojownia.lua"))()(wl)
 
