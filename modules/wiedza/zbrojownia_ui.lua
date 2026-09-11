@@ -238,7 +238,11 @@ local function kartaPrzedmiotu(x)
       -- dodatkiem; przy wpisie z "ocen" zrodla nie ma wcale.
       local opis
       if z.zrodlo ~= "" then
-        opis = z.zrodlo .. (z.lokacja ~= "" and ("   " .. z.lokacja) or "")
+        -- Wpis dopiety po rytuale jest domyslem, nie faktem podanym przez gre -
+        -- i tak ma byc widoczny.
+        local niepewne = (tonumber(z.pewne) or 1) == 0 and "  (?)" or ""
+        opis = z.zrodlo .. niepewne
+               .. (z.lokacja ~= "" and ("   " .. z.lokacja) or "")
                .. ((tonumber(z.ile) or 0) > 1 and ("   x" .. z.ile) or "")
       else
         opis = (z.lokacja ~= "" and z.lokacja or "?")
@@ -468,10 +472,14 @@ local function komendaZb(arg)
         poprzednieZrodlo = z.zrodlo
       end
       local ile = (tonumber(z.ile) or 0) > 1 and ("  x" .. z.ile) or ""
+      local skad = z.skad .. ((tonumber(z.pewne) or 1) == 0 and " (?)" or "")
       W.linia("  <white>" .. W.pole(z.nazwa, 50) .. "<reset><grey>"
-              .. W.pole(z.skad, 12) .. ile .. "<reset>",
-              2 + 50 + 12 + #ile)
+              .. W.pole(skad, 14) .. ile .. "<reset>",
+              2 + 50 + 14 + #ile)
     end
+    W.przegroda()
+    W.linia("<grey>cialo = wyciagnales sam   rozklad = pelny spis z rozlozonego ciala"
+            .. "   rytual (?) = domysl<reset>", 74)
     W.stopka()
     return
   end

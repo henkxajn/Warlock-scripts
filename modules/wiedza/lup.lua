@@ -3,24 +3,45 @@
 --
 -- Czyste funkcje, zero triggerow i zero zapisu.
 --
--- SKAD BIORA SIE PRZEDMIOTY W WARLOCKU - trzy rozne komunikaty, ktore trzeba
--- rozroznic, bo znacza co innego:
+-- JAK W WARLOCKU TRAFIA SIE DO LUPU - wyjasnione przez gracza, bo z samych
+-- komunikatow wychodzil falszywy obraz. Sa trzy drogi i kazda mowi co innego:
 --
--- 1. ROZKLAD CIALA - stad biora sie BRONIE I ZBROJE. Najwazniejszy z calej
---    trojki, bo to on odpowiada na pytanie "gdzie znalezc szable".
---
---      Cialo cuchnacego dlugorekiego orka rozklada sie, pozostawiajac po sobie
---      smetne resztki, w postaci rogatego ciezkiego helmu, obreczowej prostej
---      pary butow, ciezkich czarnych spodni, dlugiej ciezkiej kolczugi
---      i czarnej ciezkiej szabli.
---
--- 2. LUP Z CIALA - monety, symbole, krysztaly.
+-- 1. WYCIAGNIECIE Z CIALA WLASNORECZNIE ("wez X z ciala").
 --
 --      Bierzesz cztery splugawione symbole z ciala cuchnacego lysego orka.
 --
--- 3. Z WLASNEGO POJEMNIKA - to NIE jest lup, tylko przekladanie rzeczy.
+--    To jest sygnal WARTOSCI: gracz wzial to swiadomie. W praktyce monety,
+--    symbole i krysztaly.
+--
+-- 2. CIALO ROZKLADA SIE SAMO, a rzeczy z niego trafiaja na ziemie.
+--
+--      Cialo cuchnacego dlugorekiego orka rozklada sie, pozostawiajac po sobie
+--      smetne resztki, w postaci rogatego ciezkiego helmu, ... i czarnej
+--      ciezkiej szabli.
+--
+--    UWAGA na interpretacje: jesli cos dotrwalo do rozkladu, to zwykle dlatego,
+--    ze nie bylo warte zabierania - ALBO dlatego, ze gracz nie wiedzial, ze
+--    warto. Dlatego to nie jest ranking wartosci, tylko PELNY SPIS tego, co
+--    mob przy sobie nosil. I wlasnie dlatego warto go zapisywac: zeby nastepnym
+--    razem wiedziec, co z tego moba w ogole da sie wyciagnac.
+--
+-- 3. RYTUAL POGRZEBOWY - postac gracza odprawia go co jakis czas. Cialo znika,
+--    a rzeczy trafiaja na ziemie.
+--
+--      Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami
+--      nacierasz cialo wyrosnietego pobliznionego goblina rownoczesnie
+--      proszac Graama ... az w koncu znika.
+--
+--    Rytual NIE WYPISUJE listy rzeczy. Jedynym sladem jest pozniejsze
+--    "Bierzesz <cos>." z ziemi - bez zrodla. Dlatego zapamietujemy, czyje
+--    cialo wlasnie zniknelo, i probujemy dopiac do niego to, co podniesiono
+--    (patrz wl.zbrojownia). Tak wlasnie wraca do bazy ekwipunek bossa.
+--
+-- Czwarty komunikat wyglada podobnie, ale lupem NIE JEST:
 --
 --      Bierzesz czarny kolczasty napiersnik z otwartego skorzanego plecaka.
+--
+--    To tylko przekladanie rzeczy we wlasnym plecaku.
 --
 -- PULAPKA: zdanie rytualu pogrzebowego tez zawiera "z ciala <mob>":
 --   "...proszac Graama by ten przyjal ducha wydostajacego sie z ciala
@@ -123,7 +144,15 @@ function lup.linia(tekst)
   local l = wl.txt.clean(tekst):gsub("^[>%s]+", "")
   if l == "" then return nil end
 
-  -- 1. Rozklad ciala - bronie i zbroje.
+  -- 0. Rytual pogrzebowy. Nie wypisuje rzeczy - podaje tylko, czyje cialo
+  --    znika. To jedyny slad, po ktorym da sie pozniej rozpoznac, czyj jest
+  --    ekwipunek podniesiony z ziemi.
+  local pochowany = l:match("Wonnymi olejkami nacierasz cialo%s+(.-)%s+rownoczesnie proszac")
+  if pochowany then
+    return { rodzaj = "rytual", zrodlo = pochowany, rzeczy = {} }
+  end
+
+  -- 1. Rozklad ciala - pelny spis tego, co mob nosil.
   local mob, lista = l:match(
     "^Cialo%s+(.-)%s+rozklada sie, pozostawiajac po sobie smetne resztki, w postaci%s+(.+)%.$")
   if mob then

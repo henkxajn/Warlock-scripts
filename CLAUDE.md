@@ -165,8 +165,8 @@ lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 72 asercje: log -> baza -> wyszukiwarka
-lua5.1 tools/tests/lup.lua               # 74 asercje na komunikatach o łupie
+lua5.1 tools/tests/zbrojownia.lua        # 84 asercje: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/lup.lua               # 77 asercji na komunikatach o łupie
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a

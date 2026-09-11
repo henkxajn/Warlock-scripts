@@ -125,13 +125,22 @@ if monety then
 end
 
 -- ===========================================================================
-print("\n-- PULAPKA: rytual pogrzebowy tez mowi 'z ciala' --")
+print("\n-- RYTUAL POGRZEBOWY --")
 -- ===========================================================================
+-- Rytual nie wypisuje rzeczy - podaje tylko, czyje cialo znika. To jedyny
+-- slad, po ktorym da sie pozniej rozpoznac, czyj byl ekwipunek podniesiony
+-- z ziemi (patrz wl.zbrojownia). Uwaga: to zdanie TEZ zawiera "z ciala <mob>",
+-- wiec bez wlasnego wzorca zostaloby wziete za wypadniecie lupu.
 local rytual = wl.lup.linia(
   "Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami nacierasz cialo " ..
   "wyrosnietego pobliznionego goblina rownoczesnie proszac Graama by ten w swej laskawosci " ..
   "przyjal ducha wydostajacego sie z ciala wyrosnietego pobliznionego goblina i pokazal krainy.")
-ok(rytual == nil, "zdanie rytualu NIE jest brane za lup (kotwica na 'Bierzesz')")
+ok(rytual ~= nil, "rytual rozpoznany")
+if rytual then
+  rowne(rytual.rodzaj, "rytual", "wlasny rodzaj, nie 'cialo'")
+  rowne(rytual.zrodlo, "wyrosnietego pobliznionego goblina", "czyje cialo znika")
+  rowne(#rytual.rzeczy, 0, "rytual NIE wypisuje rzeczy")
+end
 
 -- ===========================================================================
 print("\n-- wlasny pojemnik to nie lup --")

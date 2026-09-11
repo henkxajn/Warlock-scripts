@@ -15,11 +15,17 @@
 -- Lokacje bierzemy z GMCP (gmcp.Room.Info: nazwa, obszar, id), ktore dostarcza
 -- paczka warlock_scripts. Nie parsujemy opisow lokacji.
 --
--- Znalezisko ma dwa zrodla:
---   * "ocen"  - miejsce, w ktorym przedmiot zostal oceniony,
---   * lup     - to, z czego naprawde wypadl (wl.lup). Bronie i zbroje
---               pojawiaja sie, gdy CIALO SIE ROZKLADA, a nie przy "Bierzesz" -
---               to tamten komunikat mowi, gdzie czego szukac.
+-- Znalezisko ma kilka zrodel, i wazne jest, ktore (pole "skad"):
+--   "ocen"     miejsce, w ktorym przedmiot zostal oceniony - nie mowi nic
+--              o tym, skad pochodzi,
+--   "cialo"    gracz wyciagnal to z ciala wlasnorecznie. Sygnal WARTOSCI:
+--              wzial to swiadomie,
+--   "rozklad"  cialo rozlozylo sie samo i gra wypisala, co w nim bylo.
+--              PELNY SPIS wyposazenia moba - nie ranking wartosci,
+--   "rytual"   podniesione z ziemi po rytuale pogrzebowym. Gra nie mowi,
+--              czyje to bylo - dopinamy po zapamietanym rytuale, wiec taki
+--              wpis jest NIEPEWNY (pewne = 0),
+--   "ziemia"   podniesione z ziemi, bez mozliwosci ustalenia zrodla.
 --
 -- Nazwy w lupie sa w DOPELNIACZU, a w katalogu w MIANOWNIKU. Laczy je rdzen
 -- liczony przez wl.lup, potwierdzany porownaniem slowo po slowie.
@@ -72,6 +78,8 @@ local znaleziska = wl.baza.otworz{
     -- w dopelniaczu ("rogatego ciezkiego helmu") i dopiero rdzen pozwala
     -- polaczyc ja z katalogiem - patrz wl.lup.
     klucz = "", nazwa = "", rdzen = "", zrodlo = "", skad = "", ile = 0,
+    -- pewne = 0 znaczy "dopiete na podstawie rytualu, nie z listy od gry"
+    pewne = 1,
     obszar = "", lokacja = "", idLokacji = "",
     kiedy = wl.baza.CZAS,
   },
@@ -290,7 +298,7 @@ function zb.zapiszPrzedmiot(r)
     if not juz then
       znaleziska:dodaj{
         klucz = r.klucz, nazwa = r.nazwa or "",
-        rdzen = wl.lup.rdzen(r.nazwa or ""), skad = "ocen", ile = 1,
+        rdzen = wl.lup.rdzen(r.nazwa or ""), skad = "ocen", ile = 1, pewne = 1,
         obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
         idLokacji = gdzie.idLokacji or "",
       }
@@ -369,9 +377,50 @@ end
 -- - kolejne takie same wypadniecia tylko podbijaja licznik, zeby lista miejsc
 -- nie rosla przy kazdym zabitym goblinie.
 
+-- ===========================================================================
+-- Rzeczy podniesione z ziemi
+-- ===========================================================================
+-- Po RYTUALE cialo znika, a rzeczy leza na ziemi - i gra nie mowi, czyje one
+-- byly. Jedynym sladem jest "Bierzesz <cos>." bez zrodla. Zapamietujemy wiec,
+-- czyje cialo ostatnio zniknelo w TYM pokoju, i probujemy dopiac do niego to,
+-- co gracz podnosi.
+--
+-- Nie zgadujemy jednak na sile. W jednym pokoju leza zwykle rzeczy z wielu
+-- rozlozonych cial naraz. Przypisujemy tylko wtedy, gdy przedmiotu NIE ZNAMY
+-- jeszcze z zadnego rozkladu w tym pokoju - bo rozklad podaje liste wprost,
+-- wiec jesli cos stamtad pochodzi, juz to wiemy. Zostaje to, czego nie
+-- wytlumaczyl zaden rozklad - czyli najczesciej ekwipunek po rytuale.
+--
+-- Takie dopiecie jest oznaczone jako NIEPEWNE (pewne = 0) i tak tez pokazywane.
+
+local OKNO_RYTUALU = 180      -- sekund
+
+zb.ostatniRytual = nil        -- { zrodlo, idLokacji, czas }
+
+function zb.zapamietajRytual(zrodlo)
+  local gdzie = zb.gdzieJestem()
+  zb.ostatniRytual = {
+    zrodlo = zrodlo,
+    idLokacji = gdzie.idLokacji or "",
+    czas = terazSek(),
+  }
+end
+
+-- Czy ten przedmiot tlumaczy juz jakis rozklad ciala w tym pokoju?
+local function znanyZRozkladu(rdzen, idLokacji)
+  for _, z in ipairs(znaleziska:znajdz{ rdzen = rdzen, idLokacji = idLokacji }) do
+    if z.skad == "rozklad" or z.skad == "cialo" then return true end
+  end
+  return false
+end
+
 function zb.zapiszLup(rekord)
   if not rekord or not rekord.rzeczy then return 0 end
   if rekord.rodzaj == "pojemnik" then return 0 end       -- przekladanie, nie lup
+  if rekord.rodzaj == "rytual" then
+    zb.zapamietajRytual(rekord.zrodlo)
+    return 0
+  end
 
   local gdzie = zb.gdzieJestem()
   local ile = 0
@@ -379,11 +428,22 @@ function zb.zapiszLup(rekord)
     local _, nazwa = wl.lup.ilosc(surowa)
     if nazwa ~= "" and not wl.lup.czyMonety(nazwa) then
       local rdzen = wl.lup.rdzen(nazwa)
+      local zrodlo, skad, pewne = rekord.zrodlo or "", rekord.rodzaj, 1
+
+      if rekord.rodzaj == "ziemia" then
+        local r = zb.ostatniRytual
+        local swieze = r and (terazSek() - r.czas) <= OKNO_RYTUALU
+                         and r.idLokacji == (gdzie.idLokacji or "")
+        if swieze and not znanyZRozkladu(rdzen, gdzie.idLokacji or "") then
+          zrodlo, skad, pewne = r.zrodlo, "rytual", 0
+        end
+      end
+
       local kryteria = {
         rdzen = rdzen,
-        zrodlo = rekord.zrodlo or "",
+        zrodlo = zrodlo,
         idLokacji = gdzie.idLokacji or "",
-        skad = rekord.rodzaj,
+        skad = skad,
       }
       local byl = znaleziska:jeden(kryteria)
       if byl then
@@ -392,7 +452,7 @@ function zb.zapiszLup(rekord)
       else
         znaleziska:dodaj{
           klucz = "", nazwa = nazwa, rdzen = rdzen,
-          zrodlo = rekord.zrodlo or "", skad = rekord.rodzaj, ile = 1,
+          zrodlo = zrodlo, skad = skad, ile = 1, pewne = pewne,
           obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
           idLokacji = gdzie.idLokacji or "",
         }

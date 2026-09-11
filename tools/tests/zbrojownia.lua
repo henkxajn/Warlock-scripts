@@ -294,6 +294,58 @@ end
 ok(not maSzable, "do miecza nie dolaczyla szabla")
 
 -- ===========================================================================
+print("\n-- RYTUAL: ekwipunek z ziemi dopiety do moba --")
+-- ===========================================================================
+-- Odtworzony przypadek z logu 13-43-44: gracz odprawia rytual nad polbossem,
+-- cialo znika BEZ wypisania rzeczy, a chwile pozniej podnosi z ziemi piec
+-- sztuk ekwipunku. Bez dopiecia po rytuale te rzeczy nie mialyby zrodla.
+_G.gmcp = { Room = { Info = { nazwa = "Jaskinia goblinow", obszar = "Gory", id = "boss1" } } }
+
+-- Najpierw zwykly goblin sie rozklada - jego rzeczy SA wypisane przez gre.
+zb.zapiszLup(wl.lup.linia(
+  "Cialo garbatego malego goblina rozklada sie, pozostawiajac po sobie smetne resztki, " ..
+  "w postaci matowego malego toporka i debowej lekkiej tarczy."))
+
+-- Potem rytual nad polbossem.
+local rytual = wl.lup.linia(
+  "Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami nacierasz cialo " ..
+  "wyrosnietego pobliznionego goblina rownoczesnie proszac Graama by ten w swej laskawosci " ..
+  "przyjal ducha wydostajacego sie z ciala wyrosnietego pobliznionego goblina i pokazal krainy.")
+ok(rytual ~= nil and rytual.rodzaj == "rytual", "rytual rozpoznany")
+rowne(rytual and rytual.zrodlo, "wyrosnietego pobliznionego goblina", "czyje cialo znika")
+rowne(zb.zapiszLup(rytual), 0, "sam rytual nic nie zapisuje - nie ma listy rzeczy")
+
+-- Teraz podnoszenie z ziemi.
+zb.zapiszLup(wl.lup.linia("Bierzesz zdobiony starozytny mlot."))
+zb.zapiszLup(wl.lup.linia("Bierzesz nowy misterny puklerz."))
+
+local mlot = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("zdobiony starozytny mlot") }
+ok(mlot ~= nil, "mlot zapisany")
+if mlot then
+  rowne(mlot.zrodlo, "wyrosnietego pobliznionego goblina",
+        "dopiety do polbossa, mimo ze gra tego nie powiedziala")
+  rowne(mlot.skad, "rytual", "oznaczony jako pochodzacy z rytualu")
+  rowne(tonumber(mlot.pewne), 0, "i jako NIEPEWNY - to domysl, nie fakt od gry")
+end
+
+print("\n   ale to, co tlumaczy juz rozklad, NIE jest dopinane do rytualu")
+zb.zapiszLup(wl.lup.linia("Bierzesz matowy maly toporek."))
+local toporek = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("matowy maly toporek"),
+                                     idLokacji = "boss1", skad = "rytual" }
+ok(toporek == nil, "toporka nie przypisano polbossowi - wiadomo, ze byl w goblinie")
+
+print("\n   rytual w INNYM pokoju nie dopina niczego")
+_G.gmcp.Room.Info = { nazwa = "Inna jaskinia", obszar = "Gory", id = "inna" }
+zb.zapiszLup(wl.lup.linia("Bierzesz skorzana luzna tunike."))
+local tunika = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("skorzana luzna tunika") }
+ok(tunika ~= nil, "tunika zapisana")
+if tunika then
+  rowne(tunika.skad, "ziemia", "bez zrodla - rytual byl gdzie indziej")
+  rowne(tunika.zrodlo, "", "zrodla nie zgadujemy")
+end
+_G.gmcp.Room.Info = { nazwa = "Kopalnia, poziom 2", obszar = "Gory Mgliste", id = "h9" }
+
+-- ===========================================================================
 print("\n-- CO WYPADA Z DANEGO MOBA --")
 -- ===========================================================================
 local zOrka = zb.coWypadaZ("cuchnacy dlugoreki ork")
