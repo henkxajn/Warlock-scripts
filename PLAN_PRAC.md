@@ -12,7 +12,8 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **0** | **Porządki: duplikaty + drobne błędy** | ✔ **zrobione 11.09.2026** — do sprawdzenia w grze |
 | 1 | Kalendarz — pilot przeprowadzki do plików | czeka na logi (opisy księżyca) |
 | **2a** | **Fundament: narzędzia + zapis + bloki** | ✔ **zrobione 11.09.2026**, testy zielone |
-| 2b | Logger lootu + zbrojownia | ▶ rozbiór `ocen` gotowy i przetestowany na logu; czeka na sprawdzenie w grze |
+| **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ zbudowana, testy zielone — czeka na sprawdzenie w grze |
+| 2c | Logger lootu (`Bierzesz X z ciała Y`) | czeka — to on doda „skąd to wypadło" |
 | 3 | Bestiariusz | czeka (fundament gotowy) |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |

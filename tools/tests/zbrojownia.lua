@@ -1,0 +1,186 @@
+-- Test bazy przedmiotow: cala droga od linii z gry do wyniku wyszukiwania.
+--
+-- Material wejsciowy to fragment prawdziwego logu (tools/tests/logi/), a zapis
+-- idzie przez zaslepke odwzorowujaca kontrakt db: Mudleta - czyli te sama
+-- sciezke, ktora w grze chodzi po sqlite.
+
+local BASE = "e:/programy/Warlock-scripts"
+local failures = {}
+local function ok(cond, msg)
+  if not cond then failures[#failures + 1] = msg else print("  ok: " .. msg) end
+end
+local function rowne(a, b, msg)
+  ok(a == b, msg .. "  (dostalem: " .. string.format("%q", tostring(a)) .. ")")
+end
+
+function cecho() end
+function expandAlias() end
+local nid = 0
+local function newId() nid = nid + 1 return nid end
+for _, n in ipairs({ "tempAlias", "tempRegexTrigger", "tempTrigger", "tempBeginOfLineTrigger",
+                     "tempExactMatchTrigger", "tempComplexRegexTrigger", "tempTimer",
+                     "registerAnonymousEventHandler" }) do _G[n] = newId end
+for _, n in ipairs({ "killTrigger", "killAlias", "killKey", "killTimer",
+                     "killAnonymousEventHandler" }) do _G[n] = function() return true end end
+
+local wl = {}
+_G.wl = wl
+wl.base = BASE
+wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
+wl.stats = {}
+wl.problems = {}
+wl.loadId = 1
+
+assert(loadfile(BASE .. "/tools/tests/zaslepka_db.lua"))()()      -- instaluje globalne db
+assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wspolne/baza.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/zbrojownia.lua"))()(wl)
+
+local zb = wl.zbrojownia
+rowne(wl.baza.silnik(), "sqlite", "baza chodzi po kontrakcie db:, nie po pamieci")
+
+-- --- material ---------------------------------------------------------------
+
+local function wczytaj(plik)
+  local f = assert(io.open(BASE .. "/tools/tests/logi/" .. plik, "r"))
+  local t = {}
+  for l in f:lines() do
+    l = l:gsub("\r$", "")
+    if l:sub(1, 1) ~= "#" then t[#t + 1] = l end
+  end
+  f:close()
+  return t
+end
+local function bloki(linie, prefiks)
+  local out, b = {}, nil
+  for _, l in ipairs(linie) do
+    if l:sub(1, #prefiks) == prefiks then
+      if b then out[#out + 1] = b end
+      b = { l }
+    elseif b then b[#b + 1] = l end
+  end
+  if b then out[#out + 1] = b end
+  return out
+end
+
+-- ===========================================================================
+print("\n-- rzeczownik z nazwy (do szukania) --")
+-- ===========================================================================
+rowne(zb.typZNazwy("stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata"),
+      "miecz", "odcina ogon o poswiacie i bierze rzeczownik")
+rowne(zb.typZNazwy("zakrzywiona lekka szabla"), "szabla", "nazwa bez poswiaty")
+rowne(zb.typZNazwy("snieznobiala luskowa para butow otoczona delikatna szara poswiata"),
+      "para butow", "'para butow' zostaje w calosci - samo 'butow' nic nie mowi")
+
+print("\n-- dopasowanie odmienionego zapytania --")
+ok(zb.pasuje("zakrzywiona lekka szabla", "szabla"), "mianownik")
+ok(zb.pasuje("zakrzywiona lekka szabla", "szabli"), "dopelniacz: 'szabli' znajduje 'szabla'")
+ok(zb.pasuje("zakrzywiona lekka szabla", "szable"), "biernik liczby mnogiej")
+ok(zb.pasuje("stalowy dlugi miecz", "MIECZ"), "wielkosc liter bez znaczenia")
+ok(not zb.pasuje("stalowy dlugi miecz", "tarcza"), "co innego nie pasuje")
+ok(not zb.pasuje("stalowy dlugi miecz", "top"), "krotkie zapytanie nie lapie na sile")
+
+-- ===========================================================================
+print("\n-- zapis calego materialu --")
+-- ===========================================================================
+-- Udajemy, ze gracz stoi w konkretnej lokacji - tak jak podaje to GMCP paczki.
+_G.gmcp = { Room = { Info = { nazwa = "Duza grota", obszar = "Kopalnia goblinow", id = "hash-1" } } }
+
+local nowych = 0
+for _, b in ipairs(bloki(wczytaj("ocen_przedmioty.txt"), "Starannie oceniasz")) do
+  local r = wl.ocen.przedmiot(b)
+  if r then
+    local _, nowy = zb.zapiszPrzedmiot(r)
+    if nowy then nowych = nowych + 1 end
+  end
+end
+rowne(nowych, 6, "szesc nowych przedmiotow")
+rowne(zb.podsumowanie().razem, 6, "w bazie sa wszystkie szesc")
+rowne(zb.podsumowanie().wg["bron"], 2, "dwie bronie")
+rowne(zb.podsumowanie().wg["zbroja"], 2, "dwie zbroje")
+rowne(zb.podsumowanie().wg["bizuteria"], 2, "dwie sztuki bizuterii")
+
+print("\n-- powtorna ocena nadpisuje, nie dubluje --")
+local b1 = bloki(wczytaj("ocen_przedmioty.txt"), "Starannie oceniasz")[1]
+local r1 = wl.ocen.przedmiot(b1)
+local wiersz, nowy = zb.zapiszPrzedmiot(r1)
+ok(not nowy, "drugi raz ten sam przedmiot to juz nie nowosc")
+rowne(zb.podsumowanie().razem, 6, "liczba przedmiotow bez zmian")
+rowne(tonumber(wiersz.ocen), 2, "licznik ocen podbity")
+
+-- ===========================================================================
+print("\n-- szukanie --")
+-- ===========================================================================
+local miecze = zb.szukaj("miecz")
+rowne(#miecze, 1, "'miecz' znajduje jeden przedmiot")
+rowne(miecze[1].typ, "miecz", "i to wlasciwy")
+
+local odmienione = zb.szukaj("miecza")
+rowne(#odmienione, 1, "'miecza' (dopelniacz) tez znajduje")
+
+local bronie = zb.szukaj("", "bron")
+rowne(#bronie, 2, "filtr po rodzaju: dwie bronie")
+rowne(bronie[1].nazwa, "krotki blekitny gladius otoczony nikla blekitna poswiata",
+      "najlepsza bron na gorze (gladius ma Sume 18, miecz 11)")
+rowne(tonumber(bronie[1].suma), 18, "suma najlepszej")
+
+local zbroje = zb.szukaj("", "zbroja")
+rowne(#zbroje, 2, "dwie zbroje")
+rowne(zbroje[1].nazwa, "snieznobiala luskowa para butow otoczona delikatna szara poswiata",
+      "przy zbrojach sortuje wartosc - buty za 4 platyny na gorze")
+
+print("\n-- statystyki trafily do osobnych kolumn --")
+local gladius = zb.szukaj("gladius")[1]
+rowne(tonumber(gladius.wywazenie), 11, "wywazenie")
+rowne(tonumber(gladius.skutecznosc), 7, "skutecznosc")
+rowne(tonumber(gladius.parowanie), 3, "parowanie")
+rowne(tonumber(gladius.szybkosc), 4, "szybkosc")
+rowne(tonumber(gladius.krytyczne), 5, "obrazenia krytyczne")
+rowne(tonumber(gladius.wartosc), 48000, "wartosc w miedziakach")
+
+local buty = zb.szukaj("buty")[1]
+ok(buty ~= nil, "'buty' znajduje 'para butow' mimo innej formy")
+if buty then
+  rowne(tonumber(buty.unikalny), 1, "unikat zapisany")
+  rowne(buty.zakladaNa, "nogi", "slot zbroi")
+end
+
+local miecz = zb.szukaj("miecz")[1]
+rowne(tonumber(miecz.splugawiony), 1, "splugawienie zapisane")
+ok((miecz.efekty or ""):find("nie pozwala na sprzedaz", 1, true) ~= nil,
+   "efekty zapisane jako tekst (widac, ze nie do sprzedania)")
+
+-- ===========================================================================
+print("\n-- gdzie znaleziono --")
+-- ===========================================================================
+local gdzie = zb.gdzieZnaleziono(miecz.klucz)
+rowne(#gdzie, 1, "jedno znalezisko")
+rowne(gdzie[1].lokacja, "Duza grota", "nazwa lokacji z GMCP")
+rowne(gdzie[1].obszar, "Kopalnia goblinow", "obszar z GMCP")
+
+print("\n-- ta sama lokacja nie dubluje znaleziska --")
+zb.zapiszPrzedmiot(r1)
+rowne(#zb.gdzieZnaleziono(miecz.klucz), 1, "nadal jedno")
+
+print("\n-- inna lokacja dokłada drugie --")
+_G.gmcp.Room.Info = { nazwa = "Waska sztolnia", obszar = "Kopalnia goblinow", id = "hash-2" }
+zb.zapiszPrzedmiot(r1)
+local gdzie2 = zb.gdzieZnaleziono(miecz.klucz)
+rowne(#gdzie2, 2, "dwa miejsca")
+
+print("\n-- brak GMCP nie wywala zapisu --")
+_G.gmcp = nil
+local wiersz2 = zb.zapiszPrzedmiot(r1)
+ok(wiersz2 ~= nil, "zapis dziala takze bez GMCP")
+rowne(#zb.gdzieZnaleziono(miecz.klucz), 2, "bez lokacji nie dopisuje znaleziska")
+
+-- ===========================================================================
+print("")
+if #failures > 0 then
+  print("!!! NIEZALICZONE (" .. #failures .. "):")
+  for _, f in ipairs(failures) do print("   - " .. f) end
+  os.exit(1)
+end
+print("WSZYSTKIE TESTY ZBROJOWNI ZALICZONE")

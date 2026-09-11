@@ -136,6 +136,8 @@ gramatyczne muszą łapać wzorce.
 | `reload` (lub `wlreload`) | przeładowuje zestaw z plików, bez duplikatów |
 | `wl` | status: co się załadowało, które gałęzie włączone |
 | `wl konflikty` | kolizje wewnątrz starego zestawu |
+| `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]` |
+| `wl ocen` | podgląd rozbioru `ocen` (zapis do bazy i tak działa) |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -149,6 +151,7 @@ gramatyczne muszą łapać wzorce.
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 107 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 100 asercji na PRAWDZIWYM logu z gry
+lua5.1 tools/tests/zbrojownia.lua        # 44 asercje: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -181,9 +184,14 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   a ile ich będzie, zależy od przedmiotu (zmierzone: broń 3, zbroja 2,
   pierścienie 2 i 3). Dlatego `koniec = false` + `bezczynnoscMs = 400`:
   blok zamyka cisza albo start następnego (`restart = true`).
+- `wl.zbrojownia` — baza przedmiotów (`Database_wl_przedmioty.db`,
+  `Database_wl_znaleziska.db`). Wypełnia się sama, gdy oceniasz; lokacje
+  bierze z `gmcp.Room.Info` (nazwa / obszar / id) dostarczanego przez paczkę
+  `warlock_scripts` — nie parsujemy opisów lokacji. W grze: komenda `zb`.
 - `wl.ocen.przedmiot(linie)` / `wl.ocen.mob(linie)` — rozbiór wyniku `ocen`.
-  Czyste funkcje, testowane na `tools/tests/logi/` (fragmenty prawdziwego logu).
-  W grze: `wl ocen` włącza podgląd rozbioru, nic nie zapisuje.
+  Czyste funkcje, zero triggerów i zero zapisu — testowane na `tools/tests/logi/`
+  (fragmenty prawdziwego logu). Zapis robi `wl.zbrojownia`, a `wl ocen` tylko
+  przełącza, czy widzisz szczegóły rozbioru.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

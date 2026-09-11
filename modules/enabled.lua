@@ -30,8 +30,9 @@ return {
   "wspolne/bloki.lua",       -- wl.blok  - przechwytywanie wieloliniowych blokow
 
   -- Wiedza o grze (krok 2b planu).
-  "wiedza/ocen.lua",         -- wl.ocen  - rozbior wyniku komendy "ocen" (czyste funkcje)
-  "wiedza/ocen_podglad.lua", -- podglad rozbioru w grze: komenda "wl ocen". NIC nie zapisuje.
+  "wiedza/ocen.lua",          -- wl.ocen       - rozbior "ocen" (czyste funkcje, zero triggerow)
+  "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
+  "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
 
   -- "przyklad.lua",
 
