@@ -321,6 +321,43 @@ if splug then
 end
 
 -- ===========================================================================
+print("\n-- chwyt broni: gra odmienia za TYPEM, nie za nazwa --")
+-- ===========================================================================
+-- Regresja z logu 11.09.2026. Wzorzec mial wpisane na sztywno "przystosowany",
+-- a gra odmienia to zdanie za rzeczownikiem typu broni: "ta wlocznia",
+-- "ta szabla", "ta bron lancuchowa" - i tylko "ten mlot" byl meski. Trzy
+-- bronie na cztery gubily przez to pole 'reka', po cichu, zostawiajac puste.
+-- Linie przepisane doslownie z logu (fiz. 1619, 9576, 14820, 14865).
+
+-- Puste linie sa tu istotne: rozbior szuka danych dopiero OD DRUGIEJ SEKCJI,
+-- a sekcje rozdziela wlasnie pusta linia. Blok bez niej nie odwzorowywalby
+-- tego, co przychodzi z gry.
+local function chwyt(zdanie)
+  local r = wl.ocen.przedmiot({
+    "Starannie oceniasz krotka bojowa wlocznie.",
+    "Wyglada na to, ze jest w znakomitym stanie. [10/10]",
+    "",
+    "Oceniasz, ze krotka bojowa wlocznia wazy 3300 gramow, zas jej objetosc wynosi 840 mililitrow.",
+    "",
+    zdanie,
+  })
+  return r and r.reka
+end
+
+rowne(chwyt("Zauwazasz, iz ta wlocznia jest przystosowana do chwytania w dowolnej rece."),
+      "dowolnej", "wlocznia (zenska): chwyt zlapany")
+rowne(chwyt("Zauwazasz, iz ta szabla jest przystosowana do chwytania w dowolnej rece."),
+      "dowolnej", "szabla (zenska): chwyt zlapany")
+rowne(chwyt("Zauwazasz, iz ta bron lancuchowa jest przystosowana do chwytania w dowolnej rece."),
+      "dowolnej", "bron lancuchowa (gra podaje TYP, nie nazwe): chwyt zlapany")
+rowne(chwyt("Zauwazasz, iz ten mlot jest przystosowany do chwytania w dowolnej rece."),
+      "dowolnej", "mlot (meski): chwyt nadal dziala")
+
+-- Opis butow tez zawiera slowo "przystosowane" - i nie moze udawac chwytu.
+rowne(chwyt("Pomimo ich dosc sporej masy, buty sa wygodne i przystosowane do roznych warunkow pogodowych."),
+      nil, "'przystosowane do roznych warunkow' to nie chwyt")
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")

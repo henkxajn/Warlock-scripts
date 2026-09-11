@@ -323,8 +323,18 @@ wl.blok.nasluchuj{
     if not ok2 then
       wl.warn("zbrojownia: nie udalo sie zapisac (" .. tostring(wiersz) .. ")")
     elseif nowy then
+      -- Liczba, po ktorej poznajesz, czy to smiec. Bron ma Sume, zbroja jej
+      -- nie ma NIGDY - i przez to 10 z 14 linii w logu z 11.09.2026 konczylo
+      -- sie golym slowem "zbroja". Ochrona siedzi w bazie od poczatku, brakowalo
+      -- jej tylko tutaj, czyli w jedynym miejscu, ktore widzisz od razu po "ocen".
+      local liczba = ""
+      if r.suma then
+        liczba = "  suma " .. r.suma
+      elseif (tonumber(r.ochronaWartosc) or 0) > 0 then
+        liczba = "  ochrona " .. r.ochronaWartosc .. "/14"
+      end
       cecho("\n<DeepSkyBlue>(zb)<reset> <spring_green>nowy<reset> " .. r.nazwa
-            .. "  <grey>" .. r.rodzaj .. (r.suma and ("  suma " .. r.suma) or "") .. "<reset>\n")
+            .. "  <grey>" .. r.rodzaj .. liczba .. "<reset>\n")
     end
 
     if podglad.wlaczony then pokazRozbior(r) end
@@ -401,6 +411,35 @@ if wl.checkConflicts(specLupu) then
   wl.trigger(specLupu)
 end
 
+-- Rytual pogrzebowy - czwarta droga, ktora do 11.09.2026 byla martwa.
+--
+-- wl.lup.linia umie rozpoznac rytual od poczatku (przypadek 0), ale wzorzec
+-- powyzej lapie tylko linie zaczynajace sie od "Cialo " albo "Bierzesz ",
+-- a rytual zaczyna sie od "Z namaszczeniem". Przez to w logu z 11.09.2026
+-- ani jeden z 12 rytualow nie trafil do zestawu - a wraz z nimi przepadlo
+-- zrodlo dla wszystkiego, co po pogrzebie podnosi sie z ziemi (w tym dla
+-- obu przedmiotow w tamtej sesji, ktore przekraczaly progi).
+--
+-- Osobny spec, a nie dopisany wzorzec, z dwoch powodow: probka moze byc tylko
+-- jedna, wiec dopisanie wzorca do specLupu ukryloby kolizje z /pogrzebki;
+-- i dlatego, ze caly rytual przychodzi JEDNA dluga linia logiczna
+-- (zmierzone: 4 linie fizyczne na ekranie).
+local specRytual = {
+  path = "/nowe/lup-rytual",
+  name = "lup-rytual",
+  active = true,
+  -- Czytamy i zapisujemy do wlasnej bazy; do gry nie idzie nic. Na tej linii
+  -- siedzi aktywny /pogrzebki, ktory tylko liczy pogrzeby - wspoldzielenie
+  -- jest bezpieczne w obie strony.
+  obserwator = true,
+  patterns = { { "regex", "^[> ]*Z namaszczeniem zaczynasz pradawny rytual pogrzebowy\\." } },
+  sample = "Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami nacierasz cialo okrutnego dojrzalego hobgoblina rownoczesnie proszac Graama by ten w swej laskawosci przyjal ducha wydostajacego sie z ciala okrutnego dojrzalego hobgoblina i pokazal krainy wiecznej szczesliwosci.",
+  code = specLupu.code,
+}
+if wl.checkConflicts(specRytual) then
+  wl.trigger(specRytual)
+end
+
 -- ===========================================================================
 -- Podpowiedz po zabiciu
 -- ===========================================================================
@@ -422,26 +461,45 @@ local specZabicia = {
   -- z nimi jest bezpieczne wlasnie dlatego, ze my nic nie robimy - i to
   -- deklaruje ponizsza flaga. Patrz wl.checkConflicts.
   obserwator = true,
-  patterns = { { "regex", "^[> ]*Zabiles (.+)\\.$" } },
+  -- Dwa wzorce, bo zabic jest dwa rodzaje. W logu z 11.09.2026 na 73 zabicia
+  -- 15 (20%) zrobil najemnik - i wszystkie przechodzily obok, bo lapalismy samo
+  -- "Zabiles". Cialo lezy tak samo, niezaleznie od tego, kto zadal ostatni cios.
+  -- Nazwa moba przychodzi w obu przypadkach w tej samej formie, wiec matches[2]
+  -- znaczy to samo dla obu wzorcow.
+  patterns = {
+    { "regex", "^[> ]*Zabiles (.+)\\.$" },
+    { "regex", "^[> ]*[A-Z]\\S* zabil (.+)\\.$" },
+  },
   sample = "Zabiles wyrosnietego pobliznionego goblina.",
   code = function()
     local mob = matches and matches[2]
     if not mob then return end
 
     local ok2, wynik = pcall(zb.wartoZabrac, mob)
-    if not ok2 or not wynik or #wynik.warte == 0 then return end
+    if not ok2 or not wynik then return end
 
-    cecho("\n<DeepSkyBlue>(zb)<reset> <yellow>warto wziac z ciala<reset><grey>  ("
-          .. W.skroc(mob, 40) .. ")<reset>")
-    for _, x in ipairs(wynik.warte) do
-      cecho(string.format("\n      <spring_green>%s<reset>  <grey>%s  %s<reset>",
-        W.pole(x.wpis.nazwa, 50), W.pole(x.powod, 14), cena(x.wpis.wartosc)))
+    if #wynik.warte > 0 then
+      cecho("\n<DeepSkyBlue>(zb)<reset> <yellow>warto wziac z ciala<reset><grey>  ("
+            .. W.skroc(mob, 40) .. ")<reset>")
+      for _, x in ipairs(wynik.warte) do
+        cecho(string.format("\n      <spring_green>%s<reset>  <grey>%s  %s<reset>",
+          W.pole(x.wpis.nazwa, 50), W.pole(x.powod, 14), cena(x.wpis.wartosc)))
+      end
+      if wynik.nieocenione > 0 then
+        cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem)<reset>",
+                            wynik.nieocenione))
+      end
+      cecho("\n")
+
+    -- Milczenie ma dwa rozne znaczenia i do 11.09.2026 wygladaly identycznie:
+    -- "sprawdzilem, nie ma czego brac" i "nie mam pojecia, bo nigdy tego nie
+    -- ocenialem". Ta druga odpowiedz stala w kodzie pod warunkiem, ktory
+    -- konczyl funkcje linie wyzej - nie miala prawa sie pokazac ani razu.
+    elseif wynik.nieocenione >= zb.progi.nieocenione then
+      cecho(string.format(
+        "\n<DeepSkyBlue>(zb)<reset> <grey>nic wartego uwagi; %d rzeczy jeszcze nie ocenialem  (%s)<reset>\n",
+        wynik.nieocenione, W.skroc(mob, 40)))
     end
-    if wynik.nieocenione > 0 then
-      cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem)<reset>",
-                          wynik.nieocenione))
-    end
-    cecho("\n")
   end,
 }
 if wl.checkConflicts(specZabicia) then

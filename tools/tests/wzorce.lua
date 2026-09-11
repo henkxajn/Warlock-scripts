@@ -1,0 +1,203 @@
+-- Test WZORCOW, nie funkcji pod nimi.
+--
+-- DLACZEGO TEN PLIK POWSTAL
+-- -------------------------
+-- Log z gry z 11.09.2026 pokazal usterke, ktorej caly dotychczasowy zestaw
+-- testow nie mial szansy zlapac. Galaz rytualu pogrzebowego w wl.lup byla
+-- napisana, otestowana (tools/tests/lup.lua) i opisana w commicie - a w grze
+-- nie odpalila ANI RAZU przy dwunastu rytualach. Powod: trigger mial wzorzec
+-- "^[> ]*(?:Cialo |Bierzesz )", a rytual zaczyna sie od "Z namaszczeniem".
+-- Testy wolaly wl.lup.linia() wprost, z pominieciem wzorca, wiec przechodzily.
+--
+-- Ten plik zamyka te dziure: sprawdza, ze PRAWDZIWE linie z gry sa objete
+-- przez wzorce, ktore naprawde zostaly zarejestrowane. Wzorce dopasowuje
+-- tools/tests/zaslepka_rex.lua - tlumacz waskiego podzbioru PCRE, ktory na
+-- wszystkim spoza podzbioru wywala blad zamiast zgadywac.
+--
+-- Wszystkie linie ponizej sa przepisane DOSLOWNIE z logu
+-- profiles/Warlock/log/2026-09-11#20-20-56.txt, po zlozeniu linii logicznych
+-- (tools/rozwin_log.py). Numer w komentarzu to pierwsza linia fizyczna.
+
+local BASE = "e:/programy/Warlock-scripts"
+local failures = {}
+local function ok(cond, msg)
+  if not cond then failures[#failures + 1] = msg else print("  ok: " .. msg) end
+end
+
+-- --- srodowisko -------------------------------------------------------------
+
+function cecho() end
+function expandAlias() end
+function send() end
+function deleteLine() end
+function selectString() end
+function setFgColor() end
+function resetFormat() end
+local nid = 0
+local function newId() nid = nid + 1 return nid end
+for _, n in ipairs({ "tempAlias", "tempRegexTrigger", "tempTrigger", "tempBeginOfLineTrigger",
+                     "tempExactMatchTrigger", "tempComplexRegexTrigger", "tempTimer",
+                     "registerAnonymousEventHandler" }) do _G[n] = newId end
+for _, n in ipairs({ "killTrigger", "killAlias", "killKey", "killTimer",
+                     "killAnonymousEventHandler" }) do _G[n] = function() return true end end
+
+assert(loadfile(BASE .. "/tools/tests/zaslepka_rex.lua"))()()   -- instaluje rex_pcre
+assert(loadfile(BASE .. "/tools/tests/zaslepka_db.lua"))()()    -- instaluje db
+
+local wl = {}
+_G.wl = wl
+wl.base = BASE
+wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
+wl.stats = {}
+wl.problems = {}
+wl.loadId = 1
+
+assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
+
+-- Sanity zaslepki: bez tego caly plik moglby "przechodzic" dlatego, ze
+-- dopasowanie nie dziala wcale. Krok, ktory przechodzi dlatego, ze cos nie
+-- dziala, jest gorszy niz brak kroku.
+ok(wl.pasuje("regex", "^[> ]*Zabiles (.+)\\.$", "Zabiles goblina.") == true,
+   "zaslepka rex dopasowuje wzorzec, ktory ma trafic")
+ok(wl.pasuje("regex", "^[> ]*Zabiles (.+)\\.$", "Gorzom zabil goblina.") == false,
+   "zaslepka rex odrzuca wzorzec, ktory trafic nie ma")
+
+-- --- przechwycenie rejestracji ---------------------------------------------
+
+local zarejestrowane = {}     -- { path, name, patterns }
+
+local prawdziwyTrigger = wl.trigger
+wl.trigger = function(spec)
+  zarejestrowane[#zarejestrowane + 1] =
+    { path = spec.path, name = spec.name, patterns = spec.patterns or {} }
+  return prawdziwyTrigger(spec)
+end
+
+for _, m in ipairs({ "wspolne/narzedzia", "wspolne/baza", "wspolne/bloki",
+                     "wiedza/skale", "wiedza/widok", "wiedza/ocen", "wiedza/lup",
+                     "wiedza/zbrojownia" }) do
+  assert(loadfile(BASE .. "/modules/" .. m .. ".lua"))()(wl)
+end
+
+-- Nasluchy blokow nie tworza wlasnego triggera (dziela jeden staly podajnik),
+-- ale ich wzorzec startowy jest tak samo wzorcem i tak samo moze sie rozminac
+-- z gra. Lapiemy go tak samo.
+local prawdziwyNasluch = wl.blok.nasluchuj
+wl.blok.nasluchuj = function(spec)
+  zarejestrowane[#zarejestrowane + 1] =
+    { path = "/nowe/blok/" .. tostring(spec.nazwa), name = spec.nazwa,
+      patterns = { spec.od } }
+  return prawdziwyNasluch(spec)
+end
+
+assert(loadfile(BASE .. "/modules/wiedza/zbrojownia_ui.lua"))()(wl)
+
+ok(#zarejestrowane > 0, "cokolwiek sie zarejestrowalo")
+
+-- --- pomocnicze -------------------------------------------------------------
+
+local function lapie(wpis, linia)
+  for _, p in ipairs(wpis.patterns) do
+    if p and wl.pasuje(p[1], p[2], linia) == true then return true end
+  end
+  return false
+end
+
+local function ktoLapie(linia)
+  local out = {}
+  for _, w in ipairs(zarejestrowane) do
+    if lapie(w, linia) then out[#out + 1] = w.name end
+  end
+  return out
+end
+
+-- Czy linia jest objeta przez element o danej nazwie?
+local function objeta(nazwa, linia, opis)
+  local znalezione = ktoLapie(linia)
+  local trafil = false
+  for _, n in ipairs(znalezione) do if n == nazwa then trafil = true end end
+  ok(trafil, string.format("%s  [lapia: %s]", opis,
+     #znalezione > 0 and table.concat(znalezione, ", ") or "NIKT"))
+end
+
+local function nieObjeta(nazwa, linia, opis)
+  local trafil = false
+  for _, n in ipairs(ktoLapie(linia)) do if n == nazwa then trafil = true end end
+  ok(not trafil, opis)
+end
+
+-- ===========================================================================
+print("\n-- lup: wszystkie cztery drogi maja wzorzec --")
+-- ===========================================================================
+
+-- fiz. 551, prompt doklejony przez serwer; cala ceremonia to JEDNA linia
+-- logiczna (na ekranie rozbita na cztery).
+objeta("lup-rytual",
+  "> Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami nacierasz cialo okrutnego dojrzalego hobgoblina rownoczesnie proszac Graama by ten w swej laskawosci przyjal ducha wydostajacego sie z ciala okrutnego dojrzalego hobgoblina i pokazal krainy wiecznej szczesliwosci. W miare postepowania rytualu cialo robi sie coraz bardziej eteryczne az w koncu znika.",
+  "rytual pogrzebowy ma wzorzec (regresja: 12 rytualow bez reakcji, 11.09.2026)")
+
+-- fiz. 4293
+objeta("lup",
+  "Cialo przebieglego muskularnego hobgoblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci drewnianej okutej tarczy, stalowego lekkiego helmu, stalowej ciezkiej kolczugi, wysokiej wojskowej pary butow, skorzanej wzmacnianej pary spodni, skorzanej prostej koszuli i krotkiej bojowej wloczni.",
+  "rozklad ciala ma wzorzec")
+
+-- fiz. 1557
+objeta("lup", "Bierzesz stalowy lekki helm z ciala przebieglego doswiadczonego hobgoblina.",
+  "lup z ciala ma wzorzec")
+
+-- fiz. 15333 - z doklejonym promptem
+objeta("lup", "> Bierzesz 77 srebrnych monet i dwanascie miedzianych monet z ciala wladczego dlugorekiego karla.",
+  "lup z doklejonym promptem ma wzorzec")
+
+-- ===========================================================================
+print("\n-- podpowiedz po zabiciu: oba rodzaje zabic --")
+-- ===========================================================================
+
+-- fiz. 1515
+objeta("zabicie", "Zabiles przebieglego doswiadczonego hobgoblina.",
+  "wlasne zabicie")
+objeta("zabicie", "> Zabiles przebieglego doswiadczonego hobgoblina.",
+  "wlasne zabicie z doklejonym promptem")
+
+-- fiz. 2283 - 15 z 73 zabic w sesji zrobil najemnik
+objeta("zabicie", "Gorzom zabil dlugowlosego wychudzonego hobgoblina.",
+  "zabicie najemnika (regresja: 20% zabic przechodzilo obok, 11.09.2026)")
+
+-- Zdanie rytualu tez zawiera slowo "cialo", ale zabiciem nie jest.
+nieObjeta("zabicie",
+  "> Z namaszczeniem zaczynasz pradawny rytual pogrzebowy. Wonnymi olejkami nacierasz cialo okrutnego dojrzalego hobgoblina rownoczesnie proszac Graama.",
+  "rytual nie udaje zabicia")
+
+-- ===========================================================================
+print("\n-- blok 'ocen' startuje na prawdziwej linii --")
+-- ===========================================================================
+
+-- fiz. 1552
+objeta("ocen-przedmiot", "Starannie oceniasz stalowy lekki helm.",
+  "blok ocen startuje")
+objeta("ocen-przedmiot", "> Starannie oceniasz stalowy lekki helm.",
+  "blok ocen startuje mimo doklejonego prompta")
+
+-- ===========================================================================
+print("\n-- kazdy wzorzec kotwiczony z lewej znosi prompt --")
+-- ===========================================================================
+-- W logu z 11.09.2026 prompt "> " byl doklejony do 359 linii, w tym do
+-- czterech linii "Bierzesz". Wzorzec bez tej tolerancji lapie raz, a raz nie.
+
+for _, w in ipairs(zarejestrowane) do
+  for _, p in ipairs(w.patterns) do
+    if p and p[1] == "regex" and p[2]:sub(1, 1) == "^" then
+      ok(p[2]:sub(1, #"^[> ]*") == "^[> ]*",
+         string.format("%s: wzorzec kotwiczony z lewej znosi prompt  (%s)", w.name, p[2]))
+    end
+  end
+end
+
+-- ===========================================================================
+if #failures == 0 then
+  print("\nWSZYSTKIE TESTY WZORCOW ZALICZONE")
+else
+  print("\nBLEDY (" .. #failures .. "):")
+  for _, f in ipairs(failures) do print("  ZLE: " .. f) end
+  os.exit(1)
+end

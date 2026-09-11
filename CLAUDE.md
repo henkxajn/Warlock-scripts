@@ -191,15 +191,26 @@ wartość ≥ 100 000 (`wl.zbrojownia.progi`); UNIKAT przechodzi zawsze.
 
 ```bash
 lua5.1 tools/tests/unit.lua              # 32 asercje na rdzeniu
-lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
+lua5.1 tools/tests/wspolne.lua           # 127 asercji na warstwach wspólnych
+lua5.1 tools/tests/ocen.lua              # 128 asercji na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 94 asercje: log -> baza -> wyszukiwarka
-lua5.1 tools/tests/lup.lua               # 77 asercji na komunikatach o łupie
+lua5.1 tools/tests/lup.lua               # 82 asercje na komunikatach o łupie
+lua5.1 tools/tests/wzorce.lua            # 20 asercji na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
+python tools/rozwin_log.py <log.txt>     # składa zawinięte linie logu z powrotem
 ```
+
+**`wzorce.lua` sprawdza co innego niż reszta.** Wszystkie pozostałe testy wołają
+funkcje wprost, z pominięciem wzorca triggera — i dlatego przepuściły usterkę,
+przez którą gałąź rytuału pogrzebowego nie odpaliła w grze ani razu przy
+dwunastu rytuałach. `wzorce.lua` bierze **zarejestrowane** wzorce i sprawdza je
+na prawdziwych liniach z logu. Dopasowuje je `tools/tests/zaslepka_rex.lua` —
+tłumacz wąskiego podzbioru PCRE, który na wszystkim spoza podzbioru **wywala
+błąd zamiast zgadywać**. Dokładając wzorzec z nową konstrukcją, rozszerz
+zaślepkę świadomie; nie obchodź jej.
 
 Lua 5.1 i `luac5.1` nie są zainstalowane w systemie — w razie potrzeby
 pobierz LuaBinaries (`lua-5.1.5_Win64_bin.zip`) do katalogu tymczasowego.
@@ -221,6 +232,27 @@ przez triggery** — nasz zestaw tych linii nie widzi nigdy.
 triggery. Jedyne wiarygodne źródło to zrzut z `wl ocen surowe`
 (`tools/tests/logi/ocen_surowe_z_gry.txt`). Zanim napiszesz wzorzec na
 podstawie wklejki — sprawdź, czy tej linii nie wyprodukował inny skrypt.
+
+## ⚠ DRUGA PUŁAPKA: LOG JEST POŁAMANY NA 100 ZNAKACH
+
+Niezależna od poprzedniej i równie kosztowna. Pliki `profiles/Warlock/log/*.txt`
+mają linie zawinięte na 100 znakach — **robi to Mudlet przy wyświetlaniu, nie
+serwer**. Trigger dostaje linię **niezawiniętą**.
+
+Dowód jest w repo: `tools/tests/logi/ocen_surowe_z_gry.txt` to zrzut zmiennej
+`line` prosto z triggera (`modules/wspolne/bloki.lua` czyta `rawget(_G, "line")`)
+— są tam linie po **506, 435 i 247** znaków. Ta sama treść w logu `.txt` jest
+pocięta na kawałki po ≤100.
+
+Dotyczy to każdego długiego komunikatu: `Cialo X rozklada sie, … w postaci A, B
+i C.` (226–346 znaków), `Zauwazasz przy nim A, B i C.`, całej ceremonii rytuału
+pogrzebowego (jedno zdanie, cztery linie na ekranie), opisów przedmiotów.
+
+**Nigdy nie przepisuj wzorca wprost z logu `.txt`** — przepiszesz urwane zdanie.
+Najpierw `python tools/rozwin_log.py <log.txt> <wynik.txt>`; w wyniku każda
+linia ma prefiks `<nr_fizyczny>|` albo `<nr>+<ile_doklejonych>|`. Rekonstrukcja
+jest heurystyczna: ok. 1% sklejek jest fałszywych (dwie osobne wiadomości
+bojowe w jednej linii) i poznaje się je po początku innej wiadomości w środku.
 
 Przeliczaniem słów na liczby zajmuje się `wl.skale`, gdzie te same drabiny są
 przepisane 1:1 z tamtych skryptów — żeby liczby zgadzały się z tym, co
@@ -280,7 +312,7 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
 return function(wl)
   local spec = {
     path = "nowe/zielarstwo/zbieranie", name = "zbieranie", active = true,
-    patterns = { { "regex", "^Zrywasz (.+)\\.$" } },
+    patterns = { { "regex", "^[> ]*Zrywasz (.+)\\.$" } },
     sample = "Zrywasz wlosiasty lisc.",
     code = function()
       wl.info("zebrano: " .. tostring(matches[2]))

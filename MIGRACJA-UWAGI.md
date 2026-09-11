@@ -224,6 +224,111 @@ typu „lancach"), nie tylko czar. Nie wiem, czy to zamierzone.
 
 ---
 
+## B′. Usterki zobaczone w logu z gry (11.09.2026) — potwierdzone objawem
+
+Poniższe pozycje różnią się od B1–B9 tym, że nie są wnioskiem z czytania kodu,
+tylko mają **widoczny skutek w logu z rozgrywki**
+(`profiles/Warlock/log/2026-09-11#20-20-56.txt`, 16 123 linie, ok. 2 godziny gry).
+Numery linii poniżej to linie **fizyczne** tego pliku.
+
+### B10. Przelicznik srebra w `jubiler.lua` jest dziesięciokrotnie za duży
+
+**Gdzie.** `modules/legacy/user/scripts/jubiler.lua:72` — `COPPER_PER_SILVER = 250`.
+Stąd trafił też do naszego `modules/wiedza/ocen.lua:61`.
+
+**Dlaczego to błąd.** Gra mówi, że 1 srebrna = **25** miedziaków. Dwa niezależne
+rachunki z logu:
+
+- cennik „Pieczony udziec za jedyne 99 miedziakow", zapłata „3 srebrne
+  i 24 miedziane monety" → 3 × 25 + 24 = 99;
+- cennik „Rogalik 55 miedziakow", zakup dziesięciu za „22 srebrne monety"
+  → 10 × 55 = 550 = 22 × 25.
+
+Dodatkowo w całym logu **żadna reszta miedziana nie sięga 25** (maksimum 24,
+przy 17 różnych kwotach) — gdyby podstawą było 250, reszty dochodziłyby do 249.
+
+**Czego NIE ruszyłem i dlaczego.** Dziś system jest wewnętrznie spójny: wyceny
+i próg `wl.zbrojownia.progi.wartosc` liczą się **tą samą stałą**. Zmiana samego
+przelicznika na 25 uczyniłaby próg dziesięciokrotnie ostrzejszym. Poprawka musi
+być **podwójna i wykonana jednym ruchem**: `ocen.lua:61` → 25 **oraz**
+`zbrojownia.lua` `progi.wartosc` → 10 000. A ponieważ stała pochodzi z Twojego
+skryptu, ta sama pomyłka siedzi w `/naplatyne`, `/nazloto`, `/nasrebro`
+i `/namiedz` — czyli w kalkulatorze, którego używasz przy sprzedaży.
+
+**Propozycja.** Poprawić w obu miejscach naraz. Czekam na Twoją decyzję.
+
+### B11. Trigger `Znalazles` strzela `ocen ziolo` w opisy lokacji
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua`, trigger `Znalazles`,
+wzorzec `^Znajdujesz (.+)\.$`.
+
+**Objaw w logu.** Wzorzec łapie także zdanie `Znajdujesz **się** w ciasnym
+korytarzu…`, więc po każdym takim opisie lokacji trigger wysyła `ocen` z bezsensownym
+argumentem, a gra odpowiada `Co chcesz ocenic?`. Korelacja 5 na 5 (linie fizyczne
+2253, 4322, 9547, 9639, 9652).
+
+**Dlaczego to boli.** Ten trigger **wysyła komendę**, więc marnuje takt i dokłada
+kolejny doklejony prompt `> ` do następnej linii — a to psuje kotwiczenie wzorców
+wszystkim pozostałym skryptom.
+
+**Propozycja.** Zawęzić do `^[> ]*Znajdujesz (?!sie\b)(.+)\.$`.
+
+### B12. `swietlista lanca` — wzorzec i kod sprawdzają dwie różne formy
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua`, trigger `swietlista lanca`
+(uzupełnienie B9).
+
+**Objaw w logu.** We wzorcach stoi „Wyciagasz reke nad zranion**ym miejscem**",
+a kod sprawdza „wyciagasz reke nad zranion**e miejsce**" — dwie formy, które
+nigdy nie stoją w jednej linii. Skutek widać: wszystkie 9 uleczeń gracza dostało
+prefiks `+`, a wszystkie **31 uleczeń Gorzoma — żadnego**.
+
+Druga niezgodność: rozpoznanie „to dotyczy najemnika" szuka słowa `najemnik`,
+a gra pisze imię („Gorzoma"). Słowo `najemnik` pada w całym logu 3 razy i zawsze
+w linii o postępach — samo poprawienie wzorca nie wystarczy.
+
+Osobno: prefiks `~` nie pojawia się w logu **ani razu**, bo gałęzie uniku lancy
+stoją w łańcuchu `elseif` **za** gałęzią startu, a Warlock wysyła start i wynik
+lancy w jednej linii.
+
+**Propozycja.** Poprawić przy przeprowadzce gałęzi `user` do plików — to trzy
+zmiany w jednym triggerze i lepiej zrobić je razem.
+
+### B13. Trigger `wesparcie` jest aktywny, wysyła komendę, a jego wzorce są martwe
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:66-76`, `command = "we"`,
+wzorce substring `Nemeyeth atakuje` i `Ghaashnaak atakuje`.
+
+**Objaw.** `grep -c 'Nemeyeth\|Ghaashnaak'` na logu: **0**. Trigger wysyła komendę
+do gry, więc nie jest obserwatorem, a odnosi się do postaci, których w tej sesji
+nie ma. Kandydat do wyłączenia razem z B11.
+
+### B14. `kosztownosci` dokleja `/zsk` i pali ciała, zanim się rozłożą
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua`, trigger `kosztownosci`
+(ten, który został po B3).
+
+**Objaw.** Sekwencja po zabiciu kończy się rytuałem pogrzebowym. Gdy rytuał się
+uda, ciało znika — a komunikat `Cialo X rozklada sie, … w postaci …`, z którego
+zbrojownia bierze **pełny spis wyposażenia moba**, nie pada nigdy. W logu:
+73 zabicia, tylko **11 rozkładów**.
+
+Do tego 61 z 73 prób rytuału odbiło się o `Jestes zbyt wyczerpany by tak szybko
+przeprowadzic kolejny rytual pogrzebowy.` (84% komend w próżnię) — wraz z 115×
+`Wez co?` i 113× `Wloz co do czego?` to główne źródło szumu i doklejanych
+promptów w całej sesji.
+
+**Propozycja.** Nie ruszam, bo to Twoja decyzja rozgrywkowa (pogrzeby dają
+postępy). Ale gdy będziesz chciał złapać ekwipunek bossa — przed walką odłącz
+`/zsk` z tej sekwencji, inaczej ciało spłonie przed rozkładem.
+
+### B15. Nazwy dwóch keybindów są zamienione względem komend
+
+**Objaw.** `Ctrl+,` nazywa się „przejdź przed Indrę", a wysyła „przejdź za
+najemnika". Kosmetyka, ale myli przy każdej edycji w Mudlecie.
+
+---
+
 ## C. Usterki w paczce zewnętrznej (`warlock_scripts`) — do zgłoszenia upstreamowi
 
 Tego bym u siebie nie ruszał, bo aktualizacja paczki i tak nadpisze zmiany.

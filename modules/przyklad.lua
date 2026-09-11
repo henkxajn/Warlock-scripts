@@ -36,7 +36,11 @@ local triggerSpec = {
   name     = "powitanie",
   active   = true,
   patterns = {
-    { "regex", "^Witaj w krainie (.+)\\.$" },
+    -- "^[> ]*" na poczatku KAZDEGO wzorca kotwiczonego z lewej. Serwer przykleja
+    -- znak zachety do tresci, gdy komendy ida szybko po sobie - w logu
+    -- z 11.09.2026 dotyczylo to 359 linii. Wzorzec bez tej tolerancji lapie
+    -- raz, a raz nie, i wyglada to na losowa usterke.
+    { "regex", "^[> ]*Witaj w krainie (.+)\\.$" },
   },
   -- highlight = { fg = "#00ff00", bg = "#000000" },
   -- matchAll  = true,

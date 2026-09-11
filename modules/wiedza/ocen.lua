@@ -472,7 +472,12 @@ function ocen.przedmiot(linie)
                   or (r.nazwa or ""):find("splugawion", 1, true) ~= nil
 
   -- --- rodzaj przedmiotu -------------------------------------------------
-  r.reka = tekst:match("przystosowany do chwytania w%s+(.-)%s+rece%.")
+  -- Gra odmienia to zdanie za RZECZOWNIKIEM TYPU, nie za nazwa przedmiotu:
+  -- "ta wlocznia jest przystosowana", "ten mlot jest przystosowany". W logu
+  -- z 11.09.2026 trzy bronie na cztery byly zenskie, wiec wersja tylko meska
+  -- gubila chwyt w wiekszosci przypadkow - i to po cichu, bo pole po prostu
+  -- zostawalo puste.
+  r.reka = tekst:match("przystosowan[ay] do chwytania w%s+(.-)%s+rece%.")
   r.typZbroi, r.zakladaNa = tekst:match("Jest to%s+(.-)%s+i zaklada sie na%s+(.-)%.")
 
   -- Poziom ochrony bywa WIELOSLOWNY ("chroni wyjatkowo zle przed...",

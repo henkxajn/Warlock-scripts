@@ -14,6 +14,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2a** | **Fundament: narzędzia + zapis + bloki** | ✔ **zrobione 11.09.2026**, testy zielone |
 | **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ **działa w grze 11.09.2026** — rozbudowa czeka na logi |
 | **2c** | **Logger lootu (4 drogi lupu)** | ✔ **działa w grze 11.09.2026** |
+| **2d** | **Przerobienie logu z rozgrywki + 7 poprawek** | ✔ **12.09.2026**, testy zielone — patrz sekcja 2d |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -396,32 +397,128 @@ Zbudowane i potwierdzone na żywym połączeniu:
 - **podpowiedź przy zabiciu** — po `Zabiles <mob>` zestaw mówi, co warto
   wyciągnąć z ciała, zanim się rozloży. Milczy, gdy nie ma o czym mówić.
 
-### Co dalej, gdy przyjdą logi
+## 2d. Co pokazał log z 11.09.2026 (wieczór) — ✔ przerobiony 12.09.2026
 
-Kolejność od największego zysku:
+Pierwszy log z prawdziwej, długiej rozgrywki: 16 123 linie fizyczne
+(10 442 logiczne), ok. 2 godziny, **73 zabicia** (58 Twoich, 15 Gorzoma),
+15 ocenionych przedmiotów, 480 zmian lokacji.
 
-1. **Kalibracja progów** (`wl.zbrojownia.progi`: suma 15, ochrona 9,
-   wartość 100 000). Teraz są strzelone. Z logami z **bossów** będzie widać,
-   gdzie naprawdę leży granica „dobrego" przedmiotu — czy podpowiedź nie gada
-   za dużo przy zwykłych mobach i czy nie milczy przy czymś wartościowym.
-2. **Zioła** (`ocen <zioło>`). Blok kończy się **inaczej w zależności od tego,
-   jak dobrze postać zna zioło** — bez nowych logów nie da się zgadnąć wzorca.
-   Potrzebne: to samo zioło przy różnym poziomie znajomości + zioło nieznane.
-3. **Szukanie po efekcie** (`zb efekt mana`) — wymaga wydzielenia efektów
-   magicznych do osobnej tabeli. Zaproponowane, jeszcze nie uzgodnione.
-4. **Bestiariusz (krok 3)** — `wl.ocen.mob` już parsuje wynik `ocen <mób>`;
-   brakuje widoku i przechwycenia `ob <mób>` (opis bez nagłówka).
+### Rzecz najważniejsza: log z Mudleta jest połamany na 100 znakach
 
-### Czego potrzebuję w logach
+To robi **Mudlet przy wyświetlaniu**, nie serwer — trigger dostaje linię
+**całą**. Dowód: `tools/tests/logi/ocen_surowe_z_gry.txt` (zrzut zmiennej
+`line` prosto z triggera) ma linie po 506 znaków. Szczegóły i procedura są
+w `CLAUDE.md` („DRUGA PUŁAPKA"); narzędzie: `tools/rozwin_log.py`.
 
-- **bossy i półbossy** — `ocen` ich łupów; to kalibruje progi
-- **`ocen <zioło>`** — przy różnym poziomie znajomości zioła
-- **`ob <mób>`** — zaliczka na bestiariusz
-- **łup najemnika** — jak brzmi komunikat, gdy to *on* coś podnosi
+Bez tego ustalenia każdy wzorzec pisany z tego logu byłby urwany w połowie.
 
-Wklejaj **surowo**. Uwaga na pułapkę opisaną w CLAUDE.md („GRA NIE PODAJE
-LICZB"): log z ekranu jest już przerobiony przez Twoje skrypty — do wzorców
-służy `wl ocen surowe` albo plik z `profiles/Warlock/log/`.
+### Co zadziałało
+
+- **Rozbiór `ocen` — 15 bloków na 15.** Ani razu blok nie zamknął się za
+  wcześnie, również ten lecący w środku gęstej walki.
+- **Liczby zgadzają się z ekranem 4/4** (włócznia 8, szabla 17, korbacz 2,
+  młot 12) — mimo że my czytamy prozę serwera, a tabelkę rysuje paczka.
+- **Łup z rozkładu ciała — 11 komunikatów na 11**, każdy 226–346 znaków.
+- **Krok 0 potwierdzony na żywym materiale:** na żadnym z 73 zabić sekwencja
+  komend nie poszła dwa razy.
+
+### Co było zepsute — ✔ poprawione 12.09.2026
+
+| # | Co | Objaw w logu | Stan |
+|---|---|---|---|
+| 1 | Gałąź **rytuału pogrzebowego** była martwa — trigger łapał tylko linie od `Cialo `/`Bierzesz `, a rytuał zaczyna się od `Z namaszczeniem` | 12 rytuałów, 0 reakcji; 5 przedmiotów w bazie bez źródła — w tym **obie rzeczy przekraczające progi** | ✔ osobny trigger `/nowe/lup-rytual` |
+| 2 | Podpowiedź po zabiciu nie widziała **zabić najemnika** | 15 z 73 zabić (20%) przechodziło obok | ✔ drugi wzorzec |
+| 3 | Licznik „nosi też N rzeczy, których nie oceniałem" stał **za** `return` — nie miał prawa się pokazać | 3 zabicia, przy których miał co powiedzieć | ✔ warunek przeniesiony, próg `progi.nieocenione` |
+| 4 | Chwyt broni łapany tylko **po męsku** (`przystosowany`) | 3 bronie na 4 są żeńskie — pole `reka` zostawało puste po cichu | ✔ `przystosowan[ay]` |
+| 5 | Echo `(zb) nowy` nie pokazywało **ochrony** zbroi | 10 z 14 linii kończyło się gołym „zbroja" | ✔ `ochrona N/14` |
+| 6 | `czyMonety` uznawało za walutę wszystko ze słowem „monet" | „stara mithrylowa moneta" (przedmiot ze skrzyni) wypadała z katalogu | ✔ tylko cztery nominały |
+| 7 | Wzór do kopiowania (`modules/przyklad.lua`, szkielet w `CLAUDE.md`) uczył wzorca **bez tolerancji na prompt** | prompt `> ` doklejony do 359 linii | ✔ `^[> ]*` |
+
+**Dlaczego testy tego nie złapały:** wszystkie wołały funkcje wprost,
+z pominięciem wzorca triggera. Stąd nowy `tools/tests/wzorce.lua` — bierze
+**zarejestrowane** wzorce i sprawdza je na prawdziwych liniach z logu.
+Sprawdzone, że po cofnięciu poprawek 1 i 2 pada dokładnie na nich.
+
+### Kalibracja progów — ✔ sprawdzona, bez zmian
+
+Każdy z trzech progów leży w **pustej przerwie** między śmieciem a rzeczą wartą
+uwagi, więc nie ma czego ruszać:
+
+- **suma 15** — sumy broni w sesji: 2, 8, 12, **17**. Próg stoi w luce 13–17.
+- **ochrona 9** — odczyty: sześć razy 1, po razie 4 i 5, trzy razy 8.
+  Zejście do 8 wpuściłoby koszulę i tunikę, **które nosi każdy hobgoblin** —
+  czyli podpowiedź przy każdym zabiciu. To definicja spamu.
+- **wartość 100 000** — najdroższy śmieć 51 000, jedyna rzecz warta wzmianki
+  420 000. (Uwaga: ta liczba jest w jednostce z błędnym przelicznikiem srebra —
+  patrz `MIGRACJA-UWAGI.md` B10. Poprawka musi ruszyć obie naraz.)
+
+**Cisza przy 58 zabiciach była więc poprawna** — ale i tak byśmy nie odezwali
+się przy czymś wartościowym, z powodu punktów 1 i 2 wyżej oraz klucza bazy
+(patrz niżej).
+
+### Co dalej — do Twojej decyzji
+
+Kolejność od największego zysku. Nic z tego nie zaczynam bez Twojego „tak".
+
+1. **„Zauwazasz przy nim A, B i C."** — 9 wystąpień, **pełny i aktualny spis
+   zawartości ciała**, podany od razu po zabiciu, a nie po ~8 minutach.
+   Stoi zawsze bezpośrednio po `Jest to cialo X.` Sprawdzone: biernik daje
+   ten sam rdzeń co dopełniacz i mianownik (7/7), więc warstwa odmiany jest
+   już gotowa. **Najtańszy duży zysk.** Nic nie wysyła do gry.
+2. **Klucz gatunkowy w bazie łupu.** Warlock indywidualizuje moby
+   przymiotnikami: 58 zabić to **43 różne nazwy, ale tylko 5 gatunków**.
+   Szukamy po pełnej nazwie, więc baza rozpoznała moba **5 razy na 58**;
+   po ostatnim słowie rozpoznałaby **51 na 58**. Wyposażenie jest ewidentnie
+   gatunkowe — wszystkie 5 rozkładów karłów dało identyczną listę.
+   Trafienie gatunkowe nie może przebijać dokładnego (splugawione warianty
+   i bossowie noszą co innego).
+3. **Brama rytuału pogrzebowego** — 61 z 73 komend poszło w próżnię (84%).
+   Wysyła komendę, więc **wymaga wcześniejszego odjęcia `/zsk`** ze starego
+   triggera `kosztownosci`, inaczej pogrzeb poleci dwa razy.
+   Patrz `MIGRACJA-UWAGI.md` B14.
+4. **Flaga „to mówi najemnik, nie Ty"** — serwer relacjonuje działania Gorzoma
+   **w drugiej osobie**, słowo w słowo jak Twoje. Bez tego `narozkaz inwentarz`
+   zapisze jego pawęż jako Twoje wyposażenie. 101 wystąpień `Rozkazujesz …`,
+   odpowiedź zawsze w następnej linii.
+5. **Alarm „najemnik stracił broń"** — szabla Gorzoma pękła w linii 7125,
+   `narozkaz dobadz miecza` poszło dopiero w 7150. Dwadzieścia pięć linii
+   walki z bossem gołymi pięściami.
+6. **Darmowa pogoda dla Kalendarza** — 27 komunikatów o niebie plus jeden
+   zachód słońca, za zero komend. Dziś Kalendarz dowiaduje się czegoś o niebie
+   tylko po ręcznym `/kal sync`, który padł w całej sesji **raz**.
+
+### Czego w logu NIE MA — i co zrobić w grze, żeby powstało
+
+- **Zawody: zero śladu.** Sprawdzone: `zrywasz`, `zielarst`, `susz`, `alchemi`,
+  `kociolek`, `mikstur`, `receptur`, `gornic`, `kopiesz`, `kilof`, `ruda`,
+  `wytop`, `sztab` — wszystko zero. („Stara Kopalnia" to tylko nazwa lokacji.)
+  → Wyjdź na łąkę i przez kwadrans rób samo zielarstwo: kilkanaście
+  `zbieraj ziola` aż do wyczerpania (chcę też komunikat „nie ma tu czego
+  zbierać"), potem `ocen ziolo` na **trzech–czterech różnych** ziołach,
+  na koniec `wl ocen surowe`. Osobno to samo w kopalni.
+- **Boss był, ale łańcuch się urwał** — ciało spalił automatyczny `/zsk`,
+  a szabla spadła osobnym komunikatem `Dumny wladczy hobgoblin opuszcza swoja
+  szable.`, którego nie łapiemy.
+  → Przed następnym bossem **nie odpalaj sekwencji z `/zsk`**, zabij go,
+  **nie chowaj ciała**, zrób `ob cialo` i poczekaj na rozkład.
+- **`ob <mób>` na żywym przeciwniku: zero.** Są tylko opisy ciał i 3 oceny
+  najemnika. → `ob <mob>` i `ocen <mob>` na 3–4 różnych gatunkach.
+- **Księżyc: jedna faza.** „W tej chwili ksiezyc jest gdzies schowany za
+  horyzontem, wiec jest niewidoczny." — dwa razy, identycznie.
+  → `ob niebo` o różnych porach nocy, przez kilka sesji, plus `czas` i `data`
+  z tych samych momentów. Osobno: `czas` **wewnątrz budynku** o poranku,
+  w południe i w nocy — gra ma tam drugą, zgrubną formę odpowiedzi
+  („na zewnatrz jest teraz wieczor"), której Kalendarz nie zna.
+- **Łup najemnika: zero.** Sprawdzone 18 konstrukcji, plus każde słowo stojące
+  po „Gorzom/Gorzoma/Gorzomowi" (53 unikalne) — ani jednego czasownika brania.
+  → Pozwól Gorzomowi zabić moba samemu, potem po kolei:
+  `narozkaz wez wszystko z ciala` → `narozkaz inwentarz` → `narozkaz daj <rzecz> indrze`.
+- **Twoja kondycja bojowa: zero materiału.** Przez dwie godziny nie zszedłeś
+  poniżej „lekko ranny" i nie zmęczyłeś się ani razu. → Log z sesji, w której
+  naprawdę obrywasz, z `stan` i `kondycja` kilka razy przy różnym poziomie ran.
+
+Wklejaj **surowo**. Dwie pułapki naraz, obie opisane w `CLAUDE.md`: log
+z ekranu jest już przerobiony przez Twoje skrypty **i** połamany na 100 znakach.
 
 ---
 

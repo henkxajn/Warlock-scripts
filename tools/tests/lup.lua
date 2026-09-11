@@ -186,6 +186,18 @@ rowne(nazwa, "splugawiony symbol", "nazwa bez zmian")
 ok(wl.lup.czyMonety("29 srebrnych monet"), "monety rozpoznane")
 ok(not wl.lup.czyMonety("czarna ciezka szabla"), "szabla to nie monety")
 
+-- Wszystkie cztery nominaly, dokladnie tak jak pisze je gra.
+ok(wl.lup.czyMonety("41 platynowych monet"), "platyna to monety")
+ok(wl.lup.czyMonety("wiele zlotych monet"), "zloto bez liczby to monety")
+ok(wl.lup.czyMonety("osiem miedzianych monet"), "miedz z liczebnikiem slownym to monety")
+ok(wl.lup.czyMonety("3 srebrne monety"), "mianownik liczby mnogiej tez")
+
+-- Regresja z logu 11.09.2026 (fiz. 14804): ze skrzyni Mastaha wypadla
+-- "stara mithrylowa moneta" - przedmiot kolekcjonerski, nie waluta. Filtr
+-- na samo slowo "monet" wyrzucal ja z katalogu razem z pieniedzmi.
+ok(not wl.lup.czyMonety("stara mithrylowa moneta"),
+   "mithrylowa moneta to przedmiot, nie waluta")
+
 -- ===========================================================================
 print("")
 if #failures > 0 then

@@ -215,8 +215,20 @@ end
 
 -- Czy to monety? Monet nie wpisujemy do katalogu przedmiotow - to nie jest
 -- wyposazenie, tylko pieniadze.
+--
+-- Samo slowo "monet" nie wystarcza: w logu z 11.09.2026 ze skrzyni wypadla
+-- "stara mithrylowa moneta" - przedmiot kolekcjonerski, nie waluta - i wypadala
+-- z katalogu razem z pieniedzmi. Dlatego wymagamy jednego z CZTERECH prawdziwych
+-- nominalow. Nominaly sa te same, ktore rozpoznaje wl.ocen przy wycenie.
+local NOMINALY = { "miedzian", "srebrn", "zlot", "platynow" }
+
 function lup.czyMonety(nazwa)
-  return wl.txt.norm(nazwa):find("monet", 1, true) ~= nil
+  local n = wl.txt.norm(nazwa)
+  if not n:find("monet", 1, true) then return false end
+  for _, rdzen in ipairs(NOMINALY) do
+    if n:find(rdzen, 1, true) then return true end
+  end
+  return false
 end
 
 end

@@ -470,12 +470,23 @@ end
 -- Po zabiciu sprawdzamy w bazie, co ten mob nosil, i mowimy, co z tego warto
 -- wyciagnac z ciala - ZANIM sie rozlozy.
 --
--- Progi sa z gruba oszacowane i beda wymagaly korekty, jak baza urosnie.
 -- Trzymam je w jednym miejscu, zeby dalo sie je zmienic jedna linijka.
+--
+-- Sprawdzone na logu z 11.09.2026 (73 zabicia, 15 ocenionych przedmiotow):
+-- kazdy z trzech progow lezy w PUSTEJ PRZERWIE miedzy smieciem a rzecza warta
+-- uwagi, wiec zostaja bez zmian.
+--   suma     - sumy broni w tamtej sesji: 2, 8, 12 i 17. Prog stoi w luce 13-17.
+--   ochrona  - odczyty: szesc razy 1, po razie 4 i 5, trzy razy 8. Zejscie do 8
+--              wpuscilo by koszule i tunike, KTORE NOSI KAZDY hobgoblin - czyli
+--              podpowiedz przy kazdym zabiciu.
+--   wartosc  - najdrozszy smiec 51 000, jedyna rzecz warta wzmianki 420 000.
+--              Uwaga: ta liczba jest w jednostce z blednym przelicznikiem
+--              srebra (MIGRACJA-UWAGI.md B10) - poprawka musi ruszyc obie naraz.
 zb.progi = {
   suma = 15,          -- bron: wywazenie + skutecznosc, skala do 28
   ochrona = 9,        -- zbroja: poziom ochrony, skala do 14
   wartosc = 100000,   -- 4 zlote monety
+  nieocenione = 1,    -- od ilu nieznanych rzeczy warto powiedziec "nie wiem"
 }
 
 -- Czy ten wpis z katalogu zasluguje na uwage?
