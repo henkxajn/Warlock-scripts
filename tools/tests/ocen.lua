@@ -190,6 +190,65 @@ ok(miecz and miecz.waga == 4200 and miecz.objetosc == 1000,
    "zdanie rozbite na dwie linie zostalo zlozone i rozebrane")
 
 -- ===========================================================================
+print("\n-- prompt serwera, tarcza i stan w drugiej sekcji --")
+-- ===========================================================================
+-- Trzy rzeczy z drugiej sesji, ktore psuly rozbior. Dziele bloki po wzorcu
+-- ZNOSZACYM prompt - tak samo, jak robi to teraz trigger startowy.
+local linieP = wczytaj("ocen_prompt_i_tarcza.txt")
+local blP, biezacy = {}, nil
+for _, l in ipairs(linieP) do
+  if wl.ocen.bezPromptu(l):sub(1, 18) == "Starannie oceniasz" then
+    if biezacy then blP[#blP + 1] = biezacy end
+    biezacy = { l }
+  elseif biezacy then biezacy[#biezacy + 1] = l end
+end
+if biezacy then blP[#blP + 1] = biezacy end
+rowne(#blP, 2, "oba bloki zlapane, mimo ze drugi zaczyna sie od promptu")
+
+rowne(wl.ocen.bezPromptu("> Starannie oceniasz miecz."), "Starannie oceniasz miecz.",
+      "bezPromptu zdejmuje znak zachety")
+rowne(wl.ocen.bezPromptu("Starannie oceniasz miecz."), "Starannie oceniasz miecz.",
+      "linia bez promptu zostaje bez zmian")
+
+local puklerz = wl.ocen.przedmiot(blP[1])
+ok(puklerz ~= nil, "puklerz rozebrany")
+if puklerz then
+  rowne(puklerz.nazwa, "drewniany maly puklerz", "puklerz: nazwa")
+  rowne(puklerz.rodzaj, "zbroja", "puklerz: to ZBROJA, nie bron")
+  rowne(puklerz.typZbroi, "tarcza", "puklerz: typ")
+  rowne(puklerz.zakladaNa, "dowolne przedramie", "puklerz: slot")
+  rowne(puklerz.ochrona, "wyjatkowo zle", "puklerz: WIELOSLOWNY poziom ochrony")
+  rowne(puklerz.parowanieZbroi, "kiepsko", "puklerz: ocena parowania (tylko tarcze ja maja)")
+  rowne(puklerz.stanWartosc, 10, "puklerz: stan znaleziony, choc stoi w DRUGIEJ sekcji")
+  rowne(puklerz.wartosc, 2255, "puklerz: 9 srebrnych i 5 miedzianych = 2255 md")
+end
+
+local koszulka = wl.ocen.przedmiot(blP[2])
+ok(koszulka ~= nil, "koszulka rozebrana mimo promptu na pierwszej linii")
+if koszulka then
+  rowne(koszulka.nazwa, "cienka koszulka kolcza", "koszulka: nazwa bez promptu")
+  rowne(koszulka.ochrona, "wyjatkowo zle", "koszulka: wieloslowna ochrona")
+  ok(koszulka.parowanieZbroi == nil, "koszulka: zwykla zbroja nie ma parowania")
+  rowne(koszulka.dopasowanie, "obcisla jak na ciebie", "koszulka: dopasowanie")
+end
+
+print("\n-- sama tabelka statystyk, bez reszty bloku --")
+local staty = wl.ocen.statystykiBroni({
+  "> Wywazenie: przyzwoicie wywazony [6/14]      Skutecznosc: malo skuteczny [5/14]",
+  "Parowanie: wyjatkowo zle [1/14]             Szybkosc: w miare szybko [4/7]",
+  "Obrazenia krytyczne: kiepsko [5/14]",
+  "Suma: 11",
+})
+ok(staty ~= nil, "tabelka rozebrana w oderwaniu od przedmiotu")
+if staty then
+  rowne(staty.suma, 11, "suma z samej tabelki")
+  rowne(staty.ile, 5, "piec statystyk")
+  rowne(staty.statystyki["Wywazenie"].wartosc, 6, "i to mimo promptu na pierwszej linii")
+end
+ok(wl.ocen.statystykiBroni({ "cos zupelnie innego" }) == nil,
+   "tekst bez statystyk daje nil, nie pusty rekord")
+
+-- ===========================================================================
 print("\n-- moby z logu --")
 -- ===========================================================================
 local linieM = wczytaj("ocen_moby.txt")

@@ -123,10 +123,22 @@ end
 -- musi przetrwac. Przycinanie tutaj sprawia, ze rozbior dziala tak samo na
 -- liniach z wl.blok (juz oczyszczonych) i na surowych z pliku - a efekty
 -- przychodza z gry z wcieciem ("  [ +2 ] obrazenia").
+-- Zdejmuje prompt gry z poczatku linii.
+--
+-- Gdy serwer wysyla znak zachety bez konca linii, Mudlet skleja go z tym, co
+-- przyjdzie zaraz potem - i dostajemy "> Starannie oceniasz miecz." zamiast
+-- "Starannie oceniasz miecz.". Zdarza sie to nieregularnie (przy szybko
+-- wysylanych komendach), wiec wzorzec zakotwiczony na poczatku linii raz
+-- dziala, a raz nie. Przez to bloki "ocen" czasem w ogole sie nie lapaly
+-- i sklejaly z poprzednim.
+function ocen.bezPromptu(linia)
+  return (wl.txt.trim(linia):gsub("^[>%s]+", ""))
+end
+
 function ocen.sekcje(linie)
   local out, biezaca = {}, {}
   for _, l in ipairs(linie or {}) do
-    local t = wl.txt.trim(l)
+    local t = ocen.bezPromptu(l)
     if t == "" then
       if #biezaca > 0 then out[#out + 1] = biezaca; biezaca = {} end
     else
@@ -157,6 +169,25 @@ local function statystyki(linie)
     end
   end
   return out, ile
+end
+
+-- Rozbior SAMEJ tabelki statystyk broni, bez reszty bloku.
+--
+-- Wydzielone, bo gra potrafi przyslac te tabelke z opoznieniem wzgledem
+-- reszty "ocen" - i wtedy nie miesci sie juz w tym samym bloku. Dzieki temu
+-- da sie ja zlapac osobno i dopiac do przedmiotu, ktory wlasnie oceniono.
+--
+-- Zwraca nil, jesli w liniach nie ma ani jednej statystyki i nie ma Sumy.
+function ocen.statystykiBroni(linie)
+  local czyste = {}
+  for _, l in ipairs(linie or {}) do
+    local t = ocen.bezPromptu(l)
+    if t ~= "" then czyste[#czyste + 1] = t end
+  end
+  local staty, ile = statystyki(czyste)
+  local suma = tonumber(wl.txt.zlacz(czyste):match("Suma:%s*(%d+)"))
+  if ile == 0 and not suma then return nil end
+  return { statystyki = staty, ile = ile, suma = suma }
 end
 
 local function efekty(linie)
@@ -197,13 +228,23 @@ function ocen.przedmiot(linie)
   -- nazwami, zaleznie od tego, ktora linia go zglosila.
   local r = { nazwaBiernik = biernik }
 
-  -- --- sekcja 1: opis + stan --------------------------------------------
+  -- --- opis + stan -------------------------------------------------------
+  -- Linii o stanie szukamy w CALYM bloku, nie tylko w pierwszej sekcji:
+  -- przy niektorych przedmiotach (np. drewniany maly puklerz) gra wstawia
+  -- pusta linie miedzy opis a stan, wiec stan laduje juz w drugiej sekcji.
   local opisLinie, stanLinia = {}, nil
   for i = 2, #glowa do
     if glowa[i]:match("^Wyglada na to, ze jest w ") then
       stanLinia = glowa[i]
     else
       opisLinie[#opisLinie + 1] = glowa[i]
+    end
+  end
+  if not stanLinia then
+    for i = 2, #sek do
+      for _, l in ipairs(sek[i]) do
+        if not stanLinia and l:match("^Wyglada na to, ze jest w ") then stanLinia = l end
+      end
     end
   end
   r.opis = wl.txt.zlacz(opisLinie)
@@ -260,7 +301,16 @@ function ocen.przedmiot(linie)
   -- --- rodzaj przedmiotu -------------------------------------------------
   r.reka = tekst:match("przystosowany do chwytania w%s+(.-)%s+rece%.")
   r.typZbroi, r.zakladaNa = tekst:match("Jest to%s+(.-)%s+i zaklada sie na%s+(.-)%.")
-  r.ochrona = tekst:match("chroni%s+(%a+)%s+przed obrazeniami fizycznymi")
+
+  -- Poziom ochrony bywa WIELOSLOWNY ("chroni wyjatkowo zle przed...",
+  -- "chroni przyzwoicie przed..."). Wzorzec z %a+ lapal tylko jednoslowne
+  -- i przy calej reszcie cicho zwracal nil.
+  r.ochrona = tekst:match("chroni%s+(.-)%s+przed obrazeniami fizycznymi")
+
+  -- Tarcze i puklerze maja dodatkowo ocene parowania:
+  -- "...przed obrazeniami fizycznymi, dodatkowo kiepsko nadaje sie do
+  --  parowania ciosow."
+  r.parowanieZbroi = tekst:match("dodatkowo%s+(.-)%s+nadaje sie do parowania")
   r.slotyBizuterii = tekst:match("mozna%s+g[oa]%s+zalozyc na%s+(.+)%.")
                   or tekst:match("mozna%s+j[ae]%s+zalozyc na%s+(.+)%.")
 

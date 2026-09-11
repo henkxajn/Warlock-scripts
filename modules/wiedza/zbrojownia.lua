@@ -47,7 +47,7 @@ local przedmioty = wl.baza.otworz{
     wywazenie = 0, skutecznosc = 0, parowanie = 0, szybkosc = 0, krytyczne = 0,
     statyOpis = "",
     -- zbroja
-    typZbroi = "", zakladaNa = "", ochrona = "",
+    typZbroi = "", zakladaNa = "", ochrona = "", parowanieZbroi = "",
     -- bizuteria
     sloty = "",
     efekty = "", opis = "",
@@ -108,9 +108,17 @@ local function pasuje(tekst, zapytanie)
   local q = wl.txt.norm(zapytanie)
   if q == "" then return true end
   if tekst:find(q, 1, true) then return true end
+
+  -- Rdzen, czyli zapytanie skrocone o koncowke ("szabli" -> "szabl",
+  -- "buty" -> "but"). Kluczowe zabezpieczenie to NIE dlugosc rdzenia, tylko
+  -- to, ze musi on zaczynac SLOWO. Bez tego "miecz" skracalo sie do "mie"
+  -- i znajdowalo "skorzane sMIErdzace spodnie"; z samym limitem dlugosci
+  -- z kolei "buty" przestawalo znajdowac "para BUTow".
   for ile = 1, 2 do
-    if #q - ile >= 3 then
-      if tekst:find(q:sub(1, #q - ile), 1, true) then return true end
+    local rdzen = q:sub(1, #q - ile)
+    if #rdzen >= 3 then
+      if tekst:sub(1, #rdzen) == rdzen then return true end
+      if tekst:find("%s" .. rdzen:gsub("(%W)", "%%%1"), 1) then return true end
     end
   end
   return false
@@ -145,10 +153,81 @@ local function statyNaTekst(r)
   return table.concat(czesci, " | ")
 end
 
+-- ===========================================================================
+-- Statystyki broni przychodzace OSOBNO
+-- ===========================================================================
+-- Gra potrafi przyslac tabelke statystyk z opoznieniem wzgledem reszty
+-- "ocen" - wtedy nie miesci sie w tym samym bloku i przedmiot zapisalby sie
+-- z zerami. Lapiemy ja wiec osobnym nasluchem i zszywamy tutaj, w obie
+-- strony: statystyki moga przyjsc przed zapisem przedmiotu albo po nim.
+
+local OKNO_ZSZYWANIA = 15      -- sekund
+
+local function terazSek()
+  if type(getEpoch) == "function" then
+    local ok, t = pcall(getEpoch)
+    if ok and tonumber(t) then return tonumber(t) end
+  end
+  return os.time()
+end
+
+zb.ostatni = nil          -- { klucz, czas } - ostatnio zapisany przedmiot
+zb.oczekujaceStaty = nil  -- { dane, czas }  - statystyki bez przedmiotu
+
+local function wpiszStatystyki(klucz, dane)
+  local w = przedmioty:jeden{ klucz = klucz }
+  if not w then return false end
+  przedmioty:zapisz{
+    klucz = klucz,
+    suma = dane.suma or 0,
+    wywazenie = dane.statystyki["Wywazenie"] and dane.statystyki["Wywazenie"].wartosc or 0,
+    skutecznosc = dane.statystyki["Skutecznosc"] and dane.statystyki["Skutecznosc"].wartosc or 0,
+    parowanie = dane.statystyki["Parowanie"] and dane.statystyki["Parowanie"].wartosc or 0,
+    szybkosc = dane.statystyki["Szybkosc"] and dane.statystyki["Szybkosc"].wartosc or 0,
+    krytyczne = dane.statystyki["Obrazenia krytyczne"] and dane.statystyki["Obrazenia krytyczne"].wartosc or 0,
+    statyOpis = (function()
+      local czesci = {}
+      for _, n in ipairs({ "Wywazenie", "Skutecznosc", "Parowanie", "Szybkosc", "Obrazenia krytyczne" }) do
+        local s = dane.statystyki[n]
+        if s then czesci[#czesci + 1] = n .. " " .. s.opis end
+      end
+      return table.concat(czesci, " | ")
+    end)(),
+    rodzaj = "bron",
+  }
+  return true
+end
+
+-- Wolane, gdy zlapiemy sama tabelke statystyk. Jesli przed chwila zapisalismy
+-- przedmiot bez statystyk - dopinamy je do niego. Jesli nie - odkladamy,
+-- bo przedmiot moze dopiero nadejsc.
+function zb.uzupelnijStatystyki(dane)
+  if not dane then return false end
+  local o = zb.ostatni
+  if o and (terazSek() - o.czas) <= OKNO_ZSZYWANIA then
+    local w = przedmioty:jeden{ klucz = o.klucz }
+    if w and (tonumber(w.suma) or 0) == 0 then
+      zb.oczekujaceStaty = nil
+      return wpiszStatystyki(o.klucz, dane) and "dopiete" or false
+    end
+  end
+  zb.oczekujaceStaty = { dane = dane, czas = terazSek() }
+  return "odlozone"
+end
+
 -- Zapisuje rekord z wl.ocen.przedmiot. Zwraca wiersz i informacje, czy to
 -- pierwsze spotkanie tego przedmiotu.
 function zb.zapiszPrzedmiot(r)
   if not r or not r.klucz then return nil end
+
+  -- Statystyki, ktore przyszly PRZED przedmiotem.
+  if not r.suma and zb.oczekujaceStaty
+     and (terazSek() - zb.oczekujaceStaty.czas) <= OKNO_ZSZYWANIA then
+    local d = zb.oczekujaceStaty.dane
+    r.suma = d.suma
+    r.statystyki = d.statystyki
+    zb.oczekujaceStaty = nil
+  end
 
   local byl = przedmioty:jeden{ klucz = r.klucz }
   local gdzie = zb.gdzieJestem()
@@ -179,6 +258,7 @@ function zb.zapiszPrzedmiot(r)
     typZbroi = r.typZbroi or "",
     zakladaNa = r.zakladaNa or "",
     ochrona = r.ochrona or "",
+    parowanieZbroi = r.parowanieZbroi or "",
     sloty = r.slotyBizuterii or "",
     efekty = efektyNaTekst(r.efekty, r.efektyRodzaj),
     opis = r.opis or "",
@@ -198,6 +278,7 @@ function zb.zapiszPrzedmiot(r)
     end
   end
 
+  zb.ostatni = { klucz = r.klucz, czas = terazSek() }
   return przedmioty:jeden{ klucz = r.klucz }, (byl == nil)
 end
 

@@ -1,0 +1,33 @@
+# Material testowy wyciety 1:1 z logu gry (11.09.2026, druga sesja).
+# Linie zaczynajace sie od # to komentarz TEGO pliku, nie tresc gry.
+#
+# Trzy rzeczy, ktorych nie bylo w pierwszym logu i ktore psuly rozbior:
+#   1. PROMPT "> " przyklejony przez serwer do linii startowej. Zdarza sie
+#      nieregularnie, przy szybko wysylanych komendach.
+#   2. PUSTA LINIA miedzy opisem a linia o stanie (puklerz) - stan laduje
+#      wtedy w drugiej sekcji, a nie w pierwszej.
+#   3. WIELOSLOWNY poziom ochrony ("chroni wyjatkowo zle") oraz ocena
+#      parowania, ktora maja tarcze i puklerze.
+Starannie oceniasz drewniany maly puklerz.
+Mala okragla tarczka wykonana z debowego drewna. Mocowana na przedramieniu za pomoca grubych
+skorzanych rzemieni. Pozbawiona jest metalowych okuc co czyni ja dosc podatna na uszkodzenia.
+
+Wyglada na to, ze jest w znakomitym stanie. [10/10]
+
+Oceniasz, ze drewniany maly puklerz wazy 380 gramow, zas jego objetosc wynosi 270 mililitrow.
+Wydaje ci sie, ze ta zbroja jest warta 9 srebrnych i 5 miedzianych monet.
+Wyglada na to, ze moglby ci jeszcze przecietnie dlugo sluzyc. [18-24h]
+Jest to tarcza i zaklada sie na dowolne przedramie.
+Wydaje ci sie ze chroni wyjatkowo zle przed obrazeniami fizycznymi, dodatkowo kiepsko nadaje sie do
+parowania ciosow.
+> Starannie oceniasz cienka koszulke kolcza.
+Koszulke ta tworza tysiace stalowych koleczek splecionych w gesta siatke. Stanowi ona ochrone
+korpusu glownie przed bronia zadajaca rany ciete. Wyglada na dosc zadbana, choc malutkie pierscienie
+zapewne nie zdolaja ochronic przed silnymi ciosami.
+Wyglada na to, ze jest w znakomitym stanie i obcisla jak na ciebie.
+
+Oceniasz, ze cienka koszulka kolcza wazy 3300 gramow, zas jej objetosc wynosi 1900 mililitrow.
+Wydaje ci sie, ze ta zbroja jest warta 20 srebrnych i 10 miedzianych monet.
+Wyglada na to, ze moglaby ci jeszcze przecietnie dlugo sluzyc. [18-24h]
+Jest to lekka zbroja i zaklada sie na tulow.
+Wydaje ci sie ze chroni wyjatkowo zle przed obrazeniami fizycznymi.

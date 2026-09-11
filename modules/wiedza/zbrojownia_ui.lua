@@ -13,7 +13,9 @@
 --      zb zbroje           wszystkie zbroje
 --      zb bizuteria        pierscionki, obraczki, amulety
 --      zb ? <fraza>        pelne szczegoly pierwszego trafienia + gdzie
+--      zb wyczysc          kasuje cala baze (z potwierdzeniem)
 --      wl ocen             wlacza/wylacza pelny podglad rozbioru
+--      wl ocen surowe      wypisuje surowe zlapane linie (do zglaszania bledow)
 -- ---------------------------------------------------------------------------
 
 return function(wl)
@@ -120,6 +122,7 @@ local function wypiszSzczegoly(w)
   pole("zbroja", (w.typZbroi ~= "" and w.typZbroi or nil)
        and (w.typZbroi .. " -> " .. w.zakladaNa) or nil)
   pole("chroni", w.ochrona)
+  pole("parowanie", w.parowanieZbroi)
   pole("sloty", w.sloty)
   if (tonumber(w.suma) or 0) > 0 then
     pole("suma", w.suma)
@@ -163,6 +166,7 @@ local function pokazRozbiorPrzedmiotu(r)
   pole("reka", r.reka)
   pole("zbroja", r.typZbroi and (r.typZbroi .. " -> " .. (r.zakladaNa or "?")) or nil)
   pole("chroni", r.ochrona)
+  pole("parowanie", r.parowanieZbroi)
   pole("sloty", r.slotyBizuterii)
   if r.unikalny then pole("unikat", "tak") end
   if r.suma then
@@ -181,7 +185,10 @@ end
 
 wl.blok.nasluchuj{
   nazwa = "ocen-przedmiot",
-  od = { "begin", "Starannie oceniasz " },
+  -- Regex, nie "begin": serwer potrafi skleic znak zachety z trescia
+  -- ("> Starannie oceniasz miecz.") i wtedy kotwica na poczatku linii
+  -- w ogole nie trafia - blok nie startuje i skleja sie z poprzednim.
+  od = { "regex", "^[> ]*Starannie oceniasz " },
   probka = "Starannie oceniasz stalowy dlugi splugawiony miecz otoczony nikla teczowa poswiata.",
   koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
@@ -194,16 +201,6 @@ wl.blok.nasluchuj{
       end
       cecho("\n")
       return
-    end
-
-    -- Samodiagnoza urwanego bloku. Bron ZAWSZE ma tabelke statystyk i Sume -
-    -- jesli rozpoznalismy ja po rece, a Sumy nie ma, to znaczy, ze blok
-    -- skonczyl sie przed statystykami (tak dzialo sie, gdy timer ciszy nie
-    -- dawal sie ubic). Lepiej powiedziec to glosno, niz po cichu zapisac
-    -- polowe przedmiotu.
-    if r.reka and not r.suma then
-      wl.warn("ocen: blok wyglada na URWANY - jest reka, nie ma statystyk ani Sumy."
-              .. " Zglos mi to i wlacz <cyan>wl ocen surowe<reset>, zeby zobaczyc zlapane linie.")
     end
 
     if podglad.surowe then
@@ -232,7 +229,7 @@ wl.blok.nasluchuj{
 
 wl.blok.nasluchuj{
   nazwa = "ocen-mob",
-  od = { "begin", "Przygladasz sie z bliska " },
+  od = { "regex", "^[> ]*Przygladasz sie z bliska " },
   probka = "Przygladasz sie z bliska garbatemu dlugorekiemu goblinowi.",
   koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
@@ -253,6 +250,36 @@ wl.blok.nasluchuj{
       pole("postepy", string.format("%s (%d/%d)", r.postepy or "?", r.postepyWartosc or 0, r.postepyMax or 0))
     end
     cecho(string.format("\n    <grey>(%d linii, zamkniete przez: %s)<reset>\n", #linie, powod))
+  end,
+}
+
+-- ===========================================================================
+-- Nasluch SAMEJ tabelki statystyk broni
+-- ===========================================================================
+-- Gra potrafi przyslac te tabelke osobno od reszty "ocen" - wtedy nie miesci
+-- sie w tamtym bloku i bron zapisalaby sie z zerami. Lapiemy ja wiec drugi
+-- raz, niezaleznie, i zszywamy z przedmiotem po stronie wl.zbrojownia
+-- (dziala w obie strony: statystyki moga przyjsc przed przedmiotem lub po).
+--
+-- Gdy tabelka mimo wszystko zmiescila sie w glownym bloku, ten nasluch tez
+-- ja zlapie i zapisze te same liczby jeszcze raz. To nie szkodzi - zapis
+-- jest po kluczu, wiec idempotentny.
+
+wl.blok.nasluchuj{
+  nazwa = "ocen-staty",
+  od = { "regex", "^[> ]*Wywazenie:" },
+  probka = "Wywazenie: przyzwoicie wywazony [6/14]      Skutecznosc: malo skuteczny [5/14]",
+  koniec = false, restart = true, bezczynnoscMs = CISZA_MS, limit = 12,
+  gotowe = function(linie, powod)
+    local dane = wl.ocen.statystykiBroni(linie)
+    if not dane then return end
+    local wynik = zb.uzupelnijStatystyki(dane)
+    if podglad.wlaczony then
+      wl.info(string.format("statystyki broni (%d pozycji, suma %s): %s",
+        dane.ile, tostring(dane.suma or "?"),
+        wynik == "dopiete" and "dopiete do ostatnio ocenionego przedmiotu"
+          or (wynik == "odlozone" and "odlozone - czekam na przedmiot" or "pominiete")))
+    end
   end,
 }
 
@@ -286,7 +313,25 @@ local function komendaZb(arg)
     -- koloru i wytnie razem z trescia. Stad nawiasy kwadratowe.
     cecho("\n    <grey>zb [slowo]     szukaj po nazwie (znosi polska odmiane)<reset>")
     cecho("\n    <grey>zb bronie      zb zbroje      zb bizuteria<reset>")
-    cecho("\n    <grey>zb ? [slowo]   pelne szczegoly + gdzie znaleziono<reset>\n")
+    cecho("\n    <grey>zb ? [slowo]   pelne szczegoly + gdzie znaleziono<reset>")
+    cecho("\n    <grey>zb wyczysc     kasuje cala baze (pyta o potwierdzenie)<reset>\n")
+    return
+  end
+
+  -- Czyszczenie bazy. Przydaje sie, gdy wpisy powstaly na zepsutym rozbiorze
+  -- (np. blok sklejony z poprzednim) - ponowna ocena naprawia pojedynczy wpis,
+  -- ale nie usunie takiego, ktory trafil tam pod bledna nazwa.
+  if wl.txt.norm(arg) == "wyczysc" then
+    local p = zb.podsumowanie()
+    wl.info("zbrojownia: to skasuje <red>" .. p.razem .. "<reset> przedmiotow "
+            .. "i wszystkie znaleziska.")
+    cecho("\n    potwierdz komenda: <cyan>zb wyczysc tak<reset>\n")
+    return
+  end
+  if wl.txt.norm(arg) == "wyczysc tak" then
+    local ile = zb.przedmioty:usun({})
+    local ileZ = zb.znaleziska:usun({})
+    wl.info("zbrojownia wyczyszczona: " .. ile .. " przedmiotow, " .. ileZ .. " znalezisk")
     return
   end
 

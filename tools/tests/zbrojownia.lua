@@ -81,6 +81,13 @@ ok(zb.pasuje("zakrzywiona lekka szabla", "szable"), "biernik liczby mnogiej")
 ok(zb.pasuje("stalowy dlugi miecz", "MIECZ"), "wielkosc liter bez znaczenia")
 ok(not zb.pasuje("stalowy dlugi miecz", "tarcza"), "co innego nie pasuje")
 ok(not zb.pasuje("stalowy dlugi miecz", "top"), "krotkie zapytanie nie lapie na sile")
+-- Regresja z gry: "zb miecz" pokazywalo "skorzane smierdzace spodnie", bo rdzen
+-- "mie" trafial w srodek slowa "sMIErdzace". Rdzen musi zaczynac SLOWO.
+ok(not zb.pasuje("skorzane smierdzace spodnie", "miecz"),
+   "rdzen nie moze trafiac w SRODEK slowa (smierdzace vs miecz)")
+ok(zb.pasuje("snieznobiala luskowa para butow", "buty"),
+   "ale krotki rdzen na POCZATKU slowa dziala (buty -> but -> butow)")
+ok(zb.pasuje("zakrzywiona lekka szabla", "szabel"), "inna odmiana tez")
 
 -- ===========================================================================
 print("\n-- zapis calego materialu --")
@@ -151,6 +158,51 @@ local miecz = zb.szukaj("miecz")[1]
 rowne(tonumber(miecz.splugawiony), 1, "splugawienie zapisane")
 ok((miecz.efekty or ""):find("nie pozwala na sprzedaz", 1, true) ~= nil,
    "efekty zapisane jako tekst (widac, ze nie do sprzedania)")
+
+-- ===========================================================================
+print("\n-- statystyki przychodzace OSOBNO od reszty bloku --")
+-- ===========================================================================
+-- Gra potrafi przyslac tabelke statystyk z opoznieniem - wtedy nie miesci sie
+-- w bloku "ocen" i bron zapisywala sie z zerami. Zszywanie musi dzialac
+-- w OBIE strony, bo kolejnosc nie jest pewna.
+
+local STATY = {
+  suma = 7, ile = 5,
+  statystyki = {
+    ["Wywazenie"] = { opis = "dobrze wywazony", wartosc = 9, max = 14 },
+    ["Skutecznosc"] = { opis = "skuteczny", wartosc = 8, max = 14 },
+    ["Parowanie"] = { opis = "zle", wartosc = 3, max = 14 },
+    ["Szybkosc"] = { opis = "szybko", wartosc = 5, max = 7 },
+    ["Obrazenia krytyczne"] = { opis = "niezle", wartosc = 6, max = 14 },
+  },
+}
+
+print("   a) przedmiot najpierw, statystyki potem")
+local bezStatow = {
+  klucz = "probna bron", nazwa = "probna bron", rodzaj = "bron", reka = "dowolnej",
+}
+zb.zapiszPrzedmiot(bezStatow)
+rowne(tonumber(zb.szukaj("probna bron")[1].suma), 0, "zapisana bez statystyk")
+rowne(zb.uzupelnijStatystyki(STATY), "dopiete", "statystyki dopiete do ostatniego przedmiotu")
+local pobrana = zb.szukaj("probna bron")[1]
+rowne(tonumber(pobrana.suma), 7, "suma uzupelniona")
+rowne(tonumber(pobrana.wywazenie), 9, "wywazenie uzupelnione")
+rowne(tonumber(pobrana.krytyczne), 6, "obrazenia krytyczne uzupelnione")
+ok((pobrana.statyOpis or ""):find("dobrze wywazony", 1, true) ~= nil, "opisy slowne tez")
+
+print("   b) statystyki najpierw, przedmiot potem")
+zb.ostatni = nil
+rowne(zb.uzupelnijStatystyki(STATY), "odlozone", "bez przedmiotu statystyki czekaja")
+zb.zapiszPrzedmiot{ klucz = "druga bron", nazwa = "druga bron", rodzaj = "bron", reka = "prawej" }
+rowne(tonumber(zb.szukaj("druga bron")[1].suma), 7, "odlozone statystyki weszly do nowego przedmiotu")
+ok(zb.oczekujaceStaty == nil, "po zszyciu nic nie zostaje w poczekalni")
+
+print("   c) statystyki nie nadpisuja przedmiotu, ktory juz je ma")
+local gladiusPrzed = tonumber(zb.szukaj("gladius")[1].suma)
+zb.zapiszPrzedmiot(wl.ocen.przedmiot(bloki(wczytaj("ocen_przedmioty.txt"), "Starannie oceniasz")[2]))
+zb.uzupelnijStatystyki(STATY)
+rowne(tonumber(zb.szukaj("gladius")[1].suma), gladiusPrzed,
+      "gladius zachowal wlasna sume 18, nie dostal cudzej")
 
 -- ===========================================================================
 print("\n-- gdzie znaleziono --")

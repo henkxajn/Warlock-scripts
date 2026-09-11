@@ -123,6 +123,9 @@ gramatyczne muszą łapać wzorce.
   w `mudlet-lua/lua/CoreMudlet.lua` i `DB.lua` wersji 4.19.1):
   `killTrigger`, `killKey` i **`killTimer` przyjmują ID jako STRING, nie
   liczbę** — podane liczbą nie kasują niczego i **nie zgłaszają błędu**.
+  **Serwer Warlocka przykleja prompt `> ` do początku linii**, gdy komendy
+  idą szybko po sobie — wzorce zakotwiczone na początku linii muszą to
+  znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.
   `db:fetch` sprawdza `if query then`, a pusta tablica w Lua jest prawdziwa,
   więc pusta lista warunków daje `WHERE ()`; `db:fetch_sql` na błędzie
   składni zwraca po cichu `nil`. W `cecho` `<cokolwiek>` to znacznik koloru.
@@ -145,7 +148,7 @@ gramatyczne muszą łapać wzorce.
 | `reload` (lub `wlreload`) | przeładowuje zestaw z plików, bez duplikatów |
 | `wl` | status: co się załadowało, które gałęzie włączone |
 | `wl konflikty` | kolizje wewnątrz starego zestawu |
-| `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]` |
+| `zb` | baza przedmiotów: `zb`, `zb [słowo]`, `zb bronie/zbroje/bizuteria`, `zb ? [słowo]`, `zb wyczysc` |
 | `wl ocen` | podgląd rozbioru `ocen` (zapis do bazy i tak działa) |
 | `wl ocen surowe` | wypisuje surowe złapane linie — do zgłaszania błędów |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
@@ -160,8 +163,8 @@ gramatyczne muszą łapać wzorce.
 ```bash
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 100 asercji na PRAWDZIWYM logu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 44 asercje: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/ocen.lua              # 122 asercje na PRAWDZIWYM logu z gry
+lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a

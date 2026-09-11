@@ -347,7 +347,8 @@ tak samo jak zrobiłby Mudlet.
 ```
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
 lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
-lua5.1 tools/tests/zbrojownia.lua        # 44 asercje: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/ocen.lua              # 122 asercje na PRAWDZIWYM logu z gry
+lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3
 luac5.1 -p init.lua modules/**/*.lua     # sama składnia
 ```
