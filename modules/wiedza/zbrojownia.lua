@@ -463,6 +463,75 @@ function zb.zapiszLup(rekord)
   return ile
 end
 
+-- ===========================================================================
+-- Co warto wziac z tego moba
+-- ===========================================================================
+-- Odpowiedz na "nie wiedzialem, ze jest tam cos wartosciowego, i nie wzialem".
+-- Po zabiciu sprawdzamy w bazie, co ten mob nosil, i mowimy, co z tego warto
+-- wyciagnac z ciala - ZANIM sie rozlozy.
+--
+-- Progi sa z gruba oszacowane i beda wymagaly korekty, jak baza urosnie.
+-- Trzymam je w jednym miejscu, zeby dalo sie je zmienic jedna linijka.
+zb.progi = {
+  suma = 15,          -- bron: wywazenie + skutecznosc, skala do 28
+  ochrona = 9,        -- zbroja: poziom ochrony, skala do 14
+  wartosc = 100000,   -- 4 zlote monety
+}
+
+-- Czy ten wpis z katalogu zasluguje na uwage?
+function zb.warteUwagi(w)
+  if not w then return false end
+  if tonumber(w.unikalny) == 1 then return true, "UNIKAT" end
+  if (tonumber(w.suma) or 0) >= zb.progi.suma then return true, "suma " .. w.suma end
+  if (tonumber(w.ochronaWartosc) or 0) >= zb.progi.ochrona then
+    return true, "ochrona " .. w.ochronaWartosc .. "/14"
+  end
+  if (tonumber(w.wartosc) or 0) >= zb.progi.wartosc then return true, "wartosc" end
+  return false
+end
+
+-- Zwraca { warte = {...}, znane = n, nieocenione = n }.
+--
+-- "warte" to wpisy z katalogu, ktore przeszly prog. "nieocenione" to rzeczy,
+-- ktore widzielismy u tego moba, ale nie mamy ich jeszcze w katalogu - o nich
+-- nie da sie nic powiedziec, wiec tylko je liczymy.
+function zb.wartoZabrac(mob)
+  local widziane, warte = {}, {}
+  local znane, nieocenione = 0, 0
+
+  -- Katalog czytamy RAZ, nie raz na przedmiot: to odczyt calej tabeli z bazy.
+  local katalog = przedmioty:wszystko()
+
+  for _, z in ipairs(zb.coWypadaZ(mob)) do
+    if not widziane[z.rdzen] then
+      widziane[z.rdzen] = true
+      znane = znane + 1
+
+      -- Znajdz ten przedmiot w katalogu. Lup podaje dopelniacz, katalog
+      -- mianownik - laczy je rdzen, potwierdza porownanie slowo po slowie.
+      local wpis = nil
+      for _, p in ipairs(katalog) do
+        if wl.lup.rdzen(p.nazwa) == z.rdzen and wl.lup.toSamo(p.nazwa, z.nazwa) then
+          wpis = p
+          break
+        end
+      end
+
+      if wpis then
+        local tak, powod = zb.warteUwagi(wpis)
+        if tak then warte[#warte + 1] = { wpis = wpis, powod = powod, skad = z.skad } end
+      else
+        nieocenione = nieocenione + 1
+      end
+    end
+  end
+
+  table.sort(warte, function(a, b)
+    return (tonumber(a.wpis.wartosc) or 0) > (tonumber(b.wpis.wartosc) or 0)
+  end)
+  return { warte = warte, znane = znane, nieocenione = nieocenione }
+end
+
 -- Co wypada z danego moba.
 --
 -- Dwa sposoby dopasowania, bo pytanie moze miec dwa ksztalty:

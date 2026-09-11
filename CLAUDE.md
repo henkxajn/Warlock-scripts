@@ -101,6 +101,20 @@ gramatyczne muszą łapać wzorce.
 - **Każdy nowy wzorzec/alias/keybind sprawdzaj przez `wl.checkConflicts{...}`**
   — i podawaj `sample`, bo samo porównanie wzorców nie wykryje nakładania się
   (np. nowy `^/z (.+)$` vs stary `^/z (.*)`).
+- **Kolizja blokuje tylko wtedy, gdy oba elementy COŚ ROBIĄ.** Dublowanie
+  szkodzi tam, gdzie dwa triggery wysyłają komendę do gry albo zmieniają ten sam
+  stan — wtedy gra dostaje polecenie dwa razy. Trigger, który tylko **czyta**
+  linię i coś wypisuje (jak podpowiedź zbrojowni przy `Zabiles`), może spokojnie
+  dzielić linię ze starym zestawem. W takim wypadku: wywołaj `wl.checkConflicts`
+  **dla raportu**, ale rejestruj mimo wyniku — i napisz w kodzie komentarzem,
+  dlaczego to bezpieczne.
+- **Indeks kolizji bywa nieaktualny.** `modules/legacy/conflicts.lua` pochodzi
+  z `legacy/stary-setup.xml` — eksportu sprzed migracji. Gdy w profilu coś
+  zostanie wyłączone (jak w kroku 0 planu), indeks nadal uważa to za aktywne
+  i blokuje nowe triggery bez powodu. Objaw: rejestracja odbita kolizją
+  z czymś, co dawno nie działa. Lek: `python tools/odswiez_kolizje.py`
+  (podgląd) i `... zapisz`. Liczy **skuteczną** aktywność: element × wszystkie
+  foldery nad nim, bo Mudlet nie wchodzi do wnętrza wyłączonego folderu.
 - **`modules/legacy/manifest.lua` ma domyślnie wszystko wyłączone.** Nie zmieniaj
   tego bez wyraźnej decyzji użytkownika — jego profil Mudleta nadal ma te
   elementy zainstalowane i włączenie ich zdublowałoby wszystko
@@ -155,6 +169,11 @@ gramatyczne muszą łapać wzorce.
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
+Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
+moba wypada coś wartościowego, i wypisuje jedną podpowiedź (`(zb) warto wziąć
+z ciała ...`). Gdy nie ma o czym mówić — milczy. Progi: suma ≥ 15, ochrona ≥ 9,
+wartość ≥ 100 000 (`wl.zbrojownia.progi`); UNIKAT przechodzi zawsze.
+
 **Uwaga:** `/reload` **z ukośnikiem** to alias paczki `warlock_scripts`
 (`load_scripts(true)`) — co innego niż nasz `reload`.
 
@@ -162,10 +181,10 @@ gramatyczne muszą łapać wzorce.
 
 ```bash
 lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
-lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
+lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 123 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 84 asercje: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/zbrojownia.lua        # 94 asercje: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/lup.lua               # 77 asercji na komunikatach o łupie
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia

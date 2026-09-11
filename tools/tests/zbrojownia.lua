@@ -363,6 +363,46 @@ rowne(tonumber(zOrka[1].ile), 2, "w obrebie moba najczestsze wypadniecie na gorz
 ok(#zb.coWypadaZ("smok") == 0, "z nieznanego moba nic nie wypada")
 
 -- ===========================================================================
+print("\n-- CO WARTO WZIAC Z CIALA (podpowiedz po zabiciu) --")
+-- ===========================================================================
+-- Odpowiedz na "nie wiedzialem, ze jest tam cos wartosciowego".
+-- Mob nosi piec rzeczy; w katalogu jest tylko szabla (suma 21).
+
+local wynik = zb.wartoZabrac("cuchnacego dlugorekiego orka")
+rowne(wynik.znane, 5, "wiemy o pieciu rzeczach, ktore ten mob nosi")
+rowne(#wynik.warte, 1, "jedna przechodzi prog")
+if wynik.warte[1] then
+  rowne(wynik.warte[1].wpis.nazwa, "czarna ciezka szabla", "i to wlasciwa")
+  rowne(wynik.warte[1].powod, "suma 21", "z podanym powodem")
+end
+rowne(wynik.nieocenione, 4, "o czterech nic nie wiemy - nie byly oceniane")
+
+print("\n   prog dziala: szabla ponizej niego znika z podpowiedzi")
+local staryProg = zb.progi.suma
+zb.progi.suma = 25
+rowne(#zb.wartoZabrac("cuchnacego dlugorekiego orka").warte, 0, "nic nie przechodzi progu 25")
+zb.progi.suma = staryProg
+
+print("\n   unikat przechodzi zawsze, niezaleznie od progow")
+zb.progi.suma, zb.progi.ochrona, zb.progi.wartosc = 99, 99, 99999999
+zb.zapiszPrzedmiot{
+  klucz = wl.txt.norm("swiecacy drobiazg"), nazwa = "swiecacy drobiazg",
+  rodzaj = "inne", unikalny = true, wartosc = 1,
+}
+zb.zapiszLup(wl.lup.linia(
+  "Cialo testowego stwora rozklada sie, pozostawiajac po sobie smetne resztki, " ..
+  "w postaci swiecacego drobiazgu."))
+local unikat = zb.wartoZabrac("testowego stwora")
+rowne(#unikat.warte, 1, "unikat mimo absurdalnych progow")
+if unikat.warte[1] then rowne(unikat.warte[1].powod, "UNIKAT", "z powodem UNIKAT") end
+zb.progi.suma, zb.progi.ochrona, zb.progi.wartosc = staryProg, 9, 100000
+
+print("\n   nieznany mob to cisza, nie pusta ramka")
+local nieznany = zb.wartoZabrac("zlotego smoka")
+rowne(nieznany.znane, 0, "nic o nim nie wiemy")
+rowne(#nieznany.warte, 0, "wiec nie ma czego podpowiadac")
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")

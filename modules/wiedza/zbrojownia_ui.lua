@@ -402,6 +402,53 @@ if wl.checkConflicts(specLupu) then
 end
 
 -- ===========================================================================
+-- Podpowiedz po zabiciu
+-- ===========================================================================
+-- "Nie wiedzialem, ze jest tam cos wartosciowego, i nie wzialem" - to jest
+-- wlasnie ten moment. Stoisz nad cialem i mozesz jeszcze "wez X z ciala",
+-- zanim sie rozlozy.
+--
+-- Milczymy, gdy nie mamy nic do powiedzenia: przy nieznanym mobie albo gdy
+-- wszystko, co nosi, jest ponizej progu. Komunikat przy kazdym zabitym goblinie
+-- bylby gorszy niz jego brak.
+
+local specZabicia = {
+  path = "/nowe/zabicie",
+  name = "zabicie",
+  active = true,
+  patterns = { { "regex", "^[> ]*Zabiles (.+)\\.$" } },
+  sample = "Zabiles wyrosnietego pobliznionego goblina.",
+  code = function()
+    local mob = matches and matches[2]
+    if not mob then return end
+
+    local ok2, wynik = pcall(zb.wartoZabrac, mob)
+    if not ok2 or not wynik or #wynik.warte == 0 then return end
+
+    cecho("\n<DeepSkyBlue>(zb)<reset> <yellow>warto wziac z ciala<reset><grey>  ("
+          .. W.skroc(mob, 40) .. ")<reset>")
+    for _, x in ipairs(wynik.warte) do
+      cecho(string.format("\n      <spring_green>%s<reset>  <grey>%s  %s<reset>",
+        W.pole(x.wpis.nazwa, 50), W.pole(x.powod, 14), cena(x.wpis.wartosc)))
+    end
+    if wynik.nieocenione > 0 then
+      cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem)<reset>",
+                          wynik.nieocenione))
+    end
+    cecho("\n")
+  end,
+}
+-- Rejestrujemy MIMO ewentualnej kolizji, i to jest przemyslane.
+--
+-- Na linii "Zabiles ..." siedzi juz aktywny trigger kosztownosci, ktory wysyla
+-- komendy zbierania lupu. Dublowanie grozi tylko tam, gdzie dwa elementy
+-- WYSYLAJA KOMENDY - wtedy akcja wykona sie dwa razy. Ten trigger niczego nie
+-- wysyla, tylko czyta baze i wypisuje podpowiedz, wiec wspoldzielenie linii
+-- jest tu normalne i pozadane. checkConflicts wolamy dla samego raportu.
+wl.checkConflicts(specZabicia)
+wl.trigger(specZabicia)
+
+-- ===========================================================================
 -- Komendy
 -- ===========================================================================
 
@@ -478,8 +525,15 @@ local function komendaZb(arg)
               2 + 50 + 14 + #ile)
     end
     W.przegroda()
-    W.linia("<grey>cialo = wyciagnales sam   rozklad = pelny spis z rozlozonego ciala"
-            .. "   rytual (?) = domysl<reset>", 74)
+    local legenda = {
+      "cialo    wyciagnales z ciala wlasnorecznie - to sygnal, ze bylo warto",
+      "rozklad  cialo rozlozylo sie samo; gra wypisala PELNY spis, co mob nosil",
+      "rytual   podniesione z ziemi po rytuale. (?) znaczy, ze to domysl",
+      "ziemia   podniesione z ziemi, zrodla nie da sie ustalic",
+    }
+    -- Szerokosc liczymy W.dlugosc, nie #: w tekscie moglyby sie trafic polskie
+    -- znaki, a te maja po dwa bajty i zepsulyby wyrownanie ramki.
+    for _, l in ipairs(legenda) do W.linia("<grey>" .. l .. "<reset>", W.dlugosc(l)) end
     W.stopka()
     return
   end
