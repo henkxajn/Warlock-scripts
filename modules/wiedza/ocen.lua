@@ -502,6 +502,28 @@ function ocen.przedmiot(linie)
     r.ochronaWartosc = wl.skale.wartosc(wl.skale.ochrona, r.ochrona)
     r.parowanieZbroiWartosc = wl.skale.wartosc(wl.skale.ochrona, r.parowanieZbroi)
   end
+  -- --- ziolo? -----------------------------------------------------------
+  -- Ziola NIE NALEZA do zbrojowni - maja wlasny zielnik. Rozpoznajemy je po
+  -- linii o znajomosci ziola, ktora gra dokleja na koncu bloku:
+  --
+  --   "Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo."
+  --
+  -- Oba warianty ("Wiesz" i "Nie wiesz") sa wziete z Twojego wlasnego zielnika
+  -- (modules/legacy/user/scripts/zielnik_2_6.lua:413 i :420), ktory uzywa ich
+  -- jako konca bloku - czyli z kodu pisanego na zywym materiale z gry, a nie
+  -- z domyslu. Dlatego kotwiczymy sie na czesci wspolnej, bez konca zdania:
+  -- reszta zdania zalezy od tego, jak dobrze postac zna ziolo, a tych stopni
+  -- nie znamy jeszcze wszystkich.
+  r.ziolo = tekst:match("[Ww]iesz jak rozpoznac,") ~= nil
+  r.znajomoscZiola = tekst:match("(N?i?e?%s*[Ww]iesz jak rozpoznac,[^\n]-ziolo%.)")
+
+  -- Gatunek podaje gra WPROST, w srodku akapitu opisu:
+  --   "Rozpoznajesz, iz jest to Borowik szatanski czyli 'Boletus satanas', ..."
+  -- Bez kotwicy na poczatku linii - to zdanie stoi w srodku dluzszego akapitu,
+  -- a trigger dostaje caly akapit jako jedna linie.
+  local gatunek, lacina = (r.opis or ""):match("Rozpoznajesz, iz jest to%s+(.-)%s+czyli%s+'(.-)'")
+  r.gatunek, r.lacina = gatunek, lacina
+
   r.slotyBizuterii = tekst:match("mozna%s+g[oa]%s+zalozyc na%s+(.+)%.")
                   or tekst:match("mozna%s+j[ae]%s+zalozyc na%s+(.+)%.")
 

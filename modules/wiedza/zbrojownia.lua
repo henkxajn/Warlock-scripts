@@ -239,6 +239,13 @@ end
 function zb.zapiszPrzedmiot(r)
   if not r or not r.klucz then return nil end
 
+  -- ZIOLA NIE WCHODZA DO KATALOGU. Maja wlasny zielnik i nic po nich w bazie
+  -- broni i zbroi: nie maja ani statystyk, ani ochrony, a wpadaly tu jako
+  -- "inne" i zasmiecaly liste (12.09.2026 uzytkownik znalazl u siebie trzy).
+  -- Rozpoznanie robi wl.ocen (pole r.ziolo); tutaj stoi druga bramka, bo to
+  -- ten modul odpowiada za to, co trafia do katalogu.
+  if r.ziolo then return nil, false end
+
   -- Statystyki, ktore przyszly PRZED przedmiotem.
   if not r.suma and zb.oczekujaceStaty
      and (terazSek() - zb.oczekujaceStaty.czas) <= OKNO_ZSZYWANIA then

@@ -93,7 +93,7 @@ print("\n-- przedmioty z logu --")
 -- ===========================================================================
 local linie = wczytaj("ocen_przedmioty.txt")
 local bl = bloki(linie, "Starannie oceniasz")
-rowne(#bl, 6, "w materiale jest szesc ocenionych przedmiotow")
+rowne(#bl, 8, "w materiale jest osiem ocenionych rzeczy (6 przedmiotow + 2 ziola)")
 
 local wg = {}
 for _, b in ipairs(bl) do
@@ -319,6 +319,39 @@ if splug then
   -- Tu zdanie o wadze przyszlo zawiniete: "...wynosi 72" / "litry."
   rowne(splug.objetosc, 72000, "splugawiony goblin: objetosc ze zdania zawinietego na dwie linie")
 end
+
+-- ===========================================================================
+print("\n-- ziola nie naleza do zbrojowni --")
+-- ===========================================================================
+-- 12.09.2026 uzytkownik znalazl w swoim katalogu przedmiotow trzy ziola.
+-- Wpadaly tam jako "inne": bez statystyk, bez ochrony, z wartoscia 0.
+-- Ziola maja wlasny zielnik. Bloki sa przepisane DOSLOWNIE z logu z tego dnia.
+
+local grzyb = wg["poduszkowaty pekaty grzyb"]
+ok(grzyb ~= nil, "blok grzyba rozebrany")
+if grzyb then
+  ok(grzyb.ziolo, "grzyb rozpoznany jako ZIOLO")
+  rowne(grzyb.gatunek, "Borowik szatanski", "grzyb: gatunek ze SRODKA akapitu opisu")
+  rowne(grzyb.lacina, "Boletus satanas", "grzyb: nazwa lacinska")
+end
+
+local kwiat = wg["lekki rozowawy kwiat"]
+ok(kwiat ~= nil, "blok kwiatu rozebrany")
+if kwiat then
+  ok(kwiat.ziolo, "kwiat rozpoznany jako ZIOLO mimo ze gra nie podala gatunku")
+  rowne(kwiat.gatunek, nil, "kwiat: brak gatunku zostaje pusty, nie zgadujemy")
+end
+
+-- Kontrola w druga strone i wazniejsza: zaden zwykly przedmiot nie moze zostac
+-- uznany za ziolo, bo wtedy caly katalog przestalby sie zapisywac.
+local falszywe = {}
+for nazwa, r in pairs(wg) do
+  if r.ziolo and nazwa ~= "poduszkowaty pekaty grzyb" and nazwa ~= "lekki rozowawy kwiat" then
+    falszywe[#falszywe + 1] = nazwa
+  end
+end
+rowne(#falszywe, 0, "zaden zwykly przedmiot nie zostal uznany za ziolo"
+      .. (#falszywe > 0 and ("  [" .. table.concat(falszywe, ", ") .. "]") or ""))
 
 -- ===========================================================================
 print("\n-- chwyt broni: gra odmienia za TYPEM, nie za nazwa --")

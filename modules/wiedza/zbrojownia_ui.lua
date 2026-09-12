@@ -13,7 +13,12 @@
 --      zb zbroje           wszystkie zbroje wg poziomu ochrony
 --      zb bizuteria        pierscionki, obraczki, amulety
 --      zb ? [slowo]        pelna karta przedmiotu
+--      zb usun [slowo]     wyjmuje pojedyncze wpisy (z potwierdzeniem)
 --      zb wyczysc          kasuje cala baze (z potwierdzeniem)
+--
+-- ZIOLA TU NIE WCHODZA. Maja wlasny zielnik; rozpoznaje je wl.ocen (r.ziolo)
+-- po linii "(Nie )Wiesz jak rozpoznac, ... to ziolo.", a zbrojownia ma na to
+-- druga bramke w zapiszPrzedmiot.
 --      wl ocen             wlacza/wylacza podglad rozbioru
 --      wl ocen surowe      wypisuje surowe zlapane linie (do zglaszania bledow)
 -- ---------------------------------------------------------------------------
@@ -337,6 +342,20 @@ wl.blok.nasluchuj{
       return
     end
 
+    -- Ziolo nie jest przedmiotem zbrojowni - milczymy i nie zapisujemy.
+    -- Cisza, a nie komunikat: zbierajac ziola robisz "ocen" kilkadziesiat razy
+    -- pod rzad, a zielnik i tak wypisuje wtedy swoja linie. Slad zostaje
+    -- w podgladzie ("wl ocen"), zeby dalo sie sprawdzic, ze rozpoznanie dziala.
+    if r.ziolo then
+      if podglad.wlaczony then
+        wl.info("ziolo - pomijam zbrojownie" ..
+                (r.gatunek and (" (" .. r.gatunek .. ")") or ""))
+        pokazRozbior(r)
+      end
+      podglad.ostatniMs = zegar() - start
+      return
+    end
+
     local ok2, wiersz, nowy = pcall(zb.zapiszPrzedmiot, r)
     if not ok2 then
       wl.warn("zbrojownia: nie udalo sie zapisac (" .. tostring(wiersz) .. ")")
@@ -569,6 +588,7 @@ local function podsumowanie()
     "zb [slowo]      szuka po nazwie, znosi polska odmiane",
     "zb bronie       zb zbroje       zb bizuteria",
     "zb ? [slowo]    pelna karta przedmiotu",
+    "zb usun [slowo] wyjmuje pojedyncze wpisy (pyta o zgode)",
     "zb wyczysc      kasuje baze (pyta o potwierdzenie)",
   }
   for _, l in ipairs(pomoc) do W.linia("<grey>" .. l .. "<reset>", #l) end
@@ -579,6 +599,37 @@ local function komendaZb(arg)
   arg = wl.txt.trim(arg or "")
 
   if arg == "" then return podsumowanie() end
+
+  -- "zb usun <slowo>" - wyjecie pojedynczych wpisow z katalogu.
+  --
+  -- Powstalo, bo 12.09.2026 w katalogu wyladowaly trzy ziola (od tej wersji
+  -- juz tam nie wchodza), a jedynym sposobem, zeby sie ich pozbyc, bylo
+  -- skasowanie CALEJ bazy. Kasowanie wszystkiego, zeby usunac trzy wiersze,
+  -- to nie jest wybor, ktory wolno komus zostawic.
+  local doUsuniecia = arg:match("^[Uu]sun%s+(.+)$")
+  if doUsuniecia then
+    local potwierdzone = doUsuniecia:match("^(.-)%s+tak$")
+    local szukane = potwierdzone or doUsuniecia
+    local lista = zb.szukaj(szukane)
+    if #lista == 0 then
+      wl.info("nic nie pasuje do " .. string.format("%q", szukane) .. " - nic nie usuwam")
+      return
+    end
+    if not potwierdzone then
+      wl.info("do usuniecia (" .. trafienia(#lista) .. "):")
+      for _, x in ipairs(lista) do
+        cecho("\n    <white>" .. W.skroc(x.nazwa, 60) .. "<reset> <grey>" .. x.rodzaj .. "<reset>")
+      end
+      cecho("\n\n    potwierdz: <cyan>zb usun " .. szukane .. " tak<reset>\n")
+      return
+    end
+    local ile = 0
+    for _, x in ipairs(lista) do
+      ile = ile + zb.przedmioty:usun{ klucz = x.klucz }
+    end
+    wl.info("usuniete z katalogu: " .. ile)
+    return
+  end
 
   if wl.txt.norm(arg) == "wyczysc" then
     local p = zb.podsumowanie()
@@ -670,6 +721,7 @@ wl.komenda{
     { "zb inne",          "reszta: ani bron, ani zbroja, ani bizuteria" },
     { "zb ? [slowo]",     "pelna karta przedmiotu, ze wszystkim, co wiem" },
     { "zb z [mob]",       "co wypada z tego moba" },
+    { "zb usun [slowo]",  "wyjmuje z katalogu pojedyncze wpisy (pyta o zgode)" },
     { "zb wyczysc",       "pyta, ile by przepadlo - samo nic nie kasuje" },
     { "zb wyczysc tak",   "dopiero TO kasuje caly katalog, bez cofniecia" },
   },

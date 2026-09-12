@@ -403,6 +403,33 @@ rowne(nieznany.znane, 0, "nic o nim nie wiemy")
 rowne(#nieznany.warte, 0, "wiec nie ma czego podpowiadac")
 
 -- ===========================================================================
+print("\n-- ziolo nie wchodzi do katalogu --")
+-- ===========================================================================
+-- Druga bramka, niezalezna od rozpoznania w wl.ocen: to ten modul odpowiada
+-- za zawartosc katalogu, wiec sprawdzamy go osobno - na wypadek, gdyby ziolo
+-- przyszlo tu inna droga niz przez nasluch "ocen".
+
+local przedZiolem = zb.przedmioty:ile()
+
+local ziolo = {
+  klucz = "poduszkowaty pekaty grzyb", nazwa = "poduszkowaty pekaty grzyb",
+  rodzaj = "inne", ziolo = true, waga = 21, wartosc = 0,
+}
+local wiersz, nowy = zb.zapiszPrzedmiot(ziolo)
+rowne(wiersz, nil, "zapis ziola nic nie zwraca")
+rowne(nowy, false, "i nie melduje nowego przedmiotu")
+rowne(zb.przedmioty:ile(), przedZiolem, "katalog nie urosl ani o wiersz")
+rowne(zb.przedmioty:jeden{ klucz = "poduszkowaty pekaty grzyb" }, nil,
+      "ziola nie ma w katalogu takze przy odczycie po kluczu")
+
+-- Ten sam przedmiot BEZ flagi wchodzi normalnie - inaczej bramka blokowalaby
+-- wszystko i test przechodzilby dlatego, ze nic nie dziala.
+ziolo.ziolo = nil
+zb.zapiszPrzedmiot(ziolo)
+rowne(zb.przedmioty:ile(), przedZiolem + 1, "bez flagi ten sam wpis wchodzi")
+zb.przedmioty:usun{ klucz = "poduszkowaty pekaty grzyb" }
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")
