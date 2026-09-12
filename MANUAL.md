@@ -281,6 +281,7 @@ dopisują jedną linijkę tekstu, bo w całej dwugodzinnej sesji padły raz.
 | komenda | co robi |
 |---|---|
 | `wl alarmy` | lista wszystkich alarmów i licznik, ile razy się zapaliły |
+| `wl magia` | drabina siły lancy: który stopień jakim kolorem, i ile razy padł |
 | `wl alarmy <nazwa>` | wyłącza albo włącza pojedynczy alarm |
 
 Jeśli któryś zapala się za często i zaczyna przeszkadzać — wyłącz go jedną

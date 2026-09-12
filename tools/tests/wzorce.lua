@@ -287,6 +287,65 @@ if wl.alarmy then
 end
 
 -- ===========================================================================
+print("\n-- magia: drabina sily lancy --")
+-- ===========================================================================
+-- Frazy sa przepisane DOSLOWNIE z dwoch logow z gry (12.09.2026) - 182
+-- trafienia lancy. Liczby przy nich to zmierzone wystapienia.
+
+ok(wl.magia ~= nil, "modul magii sie zaladowal")
+if wl.magia then
+  rowne(#wl.magia.stopnie, 8, "drabina ma osiem stopni")
+
+  local widziane, poprzedni = {}, 0
+  for _, s in ipairs(wl.magia.stopnie) do
+    ok(s.stopien == poprzedni + 1,
+       string.format("stopien %d idzie po %d (drabina bez dziur)", s.stopien, poprzedni))
+    poprzedni = s.stopien
+    ok(not widziane[s.fraza], string.format("fraza %q nie powtarza sie", s.fraza))
+    widziane[s.fraza] = true
+    ok(#s.rgb == 3, s.fraza .. ": ma kolor")
+    -- Gradient rosnie w kanale czerwonym i gasnie w zielonym.
+    ok(s.rgb[1] >= 214, s.fraza .. ": czerwony nie schodzi ponizej 214")
+  end
+
+  -- GRADIENT to stopnie 1-7: im mocniej, tym mniej zieleni i niebieskiego,
+  -- czyli tym czystsza czerwien. Sprawdzamy, ze spada MONOTONICZNIE - inaczej
+  -- "im mocniej tym czerwieniej" bylo by tylko deklaracja w komentarzu.
+  for i = 2, 7 do
+    local a, b = wl.magia.stopnie[i - 1], wl.magia.stopnie[i]
+    ok(b.rgb[2] < a.rgb[2] and b.rgb[3] < a.rgb[3],
+       string.format("stopien %d jest czystsza czerwienia niz %d", i, i - 1))
+  end
+
+  -- Stopien 8 wypada z gradientu CELOWO: to nie jest "jeszcze mocniej", tylko
+  -- zabicie (23 przypadki na 23 koncza sie zgonem w nastepnej linii). Dlatego
+  -- jest jasnym pismem na ciemnym tle, a nie kolejnym odcieniem czerwieni.
+  local ostatni = wl.magia.stopnie[8]
+  ok(ostatni.zabojstwo and ostatni.tlo ~= nil,
+     "ostatni stopien to zabojstwo i ma tlo (nie da sie go przeoczyc)")
+  ok(ostatni.tlo[1] > ostatni.tlo[2] and ostatni.tlo[1] > ostatni.tlo[3],
+     "tlo zabojstwa jest ciemnoczerwone")
+  ok(ostatni.rgb[1] > 240 and ostatni.rgb[2] > 200,
+     "pismo na tym tle jest jasne, wiec czytelne")
+
+  -- Odczyt po frazie - to on decyduje o kolorze w grze.
+  rowne(wl.magia.stopienZFrazy("wyraznie").stopien, 4, "'wyraznie' to stopien 4")
+  rowne(wl.magia.stopienZFrazy("z pelna szybkoscia").stopien, 8, "zabojstwo to stopien 8")
+  rowne(wl.magia.stopienZFrazy("czegos takiego gra nie mowi"), nil,
+        "nieznana fraza nie dostaje stopnia na sile")
+
+  -- Leczenie: obie osoby, obie sily.
+  for _, kogo in ipairs({ "ja", "gorzom" }) do
+    for _, ile in ipairs({ "kilka ran", "jedna z ran" }) do
+      ok(wl.magia.leczenie[kogo][ile] ~= nil,
+         string.format("leczenie %s / %q ma kolor", kogo, ile))
+    end
+  end
+  ok(wl.magia.leczenie.ja["kilka ran"][3] > wl.magia.leczenie.gorzom["kilka ran"][3],
+     "leczenie siebie jest bardziej niebieskie niz leczenie Gorzoma")
+end
+
+-- ===========================================================================
 print("\n-- wzorce, ktorych zaslepka nie umie ocenic --")
 -- ===========================================================================
 -- Zaslepka PCRE celowo obsluguje waski podzbior i na reszcie zwraca "nie umiem

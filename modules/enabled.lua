@@ -41,8 +41,12 @@ return {
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
 
+  -- Kolory czarow i modlitw: gradient czerwieni wg sily uderzenia lancy,
+  -- blekity na leczeniu. Nic nie wysyla do gry. W grze: "wl magia".
+  "magia.lua",
+
   -- Spis komend. MUSI byc ostatni: czyta wl.komendy, ktore wypelniaja
-  -- wszystkie wczesniejsze moduly przez wl.komenda{...}. W grze: "indra".
+  -- wszystkie wczesniejsze moduly przez wl.komenda{...}. W grze: "indra-pomoc".
   "pomoc.lua",
 
   -- "przyklad.lua",

@@ -191,6 +191,7 @@ gramatyczne muszą łapać wzorce.
 | `indra-pomoc` | **spis wszystkich komend**; `indra-pomoc stare` — Twoje sprzed migracji; `indra-pomoc [słowo]` — szuka |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
+| `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
