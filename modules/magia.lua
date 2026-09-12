@@ -36,9 +36,9 @@
 -- w linii dokladnie raz (sprawdzone na 14 437 liniach), wiec selectString
 -- jest jednoznaczny.
 --
--- WAZNE: TWOJ WLASNY TRIGGER "swietlista lanca" PRZEMALOWUJE CALA LINIE
--- na jeden roz. Dopoki jest wlaczony, tego gradientu NIE ZOBACZYSZ - on nas
--- po prostu zamaluje. Wylaczenie: tools/profil_kolory.py (Mudlet zamkniety).
+-- WARUNEK, BEZ KTOREGO TEGO NIE WIDAC: twoj wlasny trigger "swietlista lanca"
+-- przemalowywal CALA linie na jeden roz - nie "bil sie" z gradientem, tylko go
+-- zamalowywal. Wylaczony 12.09.2026 przez tools/profil_wylacz.py.
 --
 -- Modul NICZEGO NIE WYSYLA do gry. Same kolory.
 --
@@ -55,36 +55,40 @@ wl.magia = M
 -- ===========================================================================
 -- Paleta
 -- ===========================================================================
--- Gradient rosnie TYLKO w kanale czerwonym. Ciemne czerwienie na czarnym tle
--- gina, wiec zamiast ciemniec - nasycamy sie i tracimy zielen z niebieskim.
-
+-- Czerwony stoi na 255 przez CALA drabine, a rosnaca sile pokazuje ubywanie
+-- zieleni i niebieskiego. Dzieki temu kazdy stopien jest tak samo jasny -
+-- pierwsza wersja sciemniala razem z sila i dolne stopnie gubily sie na tle.
 M.stopnie = {
-  { fraza = "jedynie czubkiem",                 stopien = 1, rgb = { 214, 190, 175 } },
-  { fraza = "delikatnie",                       stopien = 2, rgb = { 226, 168, 140 } },
-  { fraza = "nieznacznie",                      stopien = 3, rgb = { 235, 146, 108 } },
-  { fraza = "wyraznie",                         stopien = 4, rgb = { 242, 118,  80 } },
-  { fraza = "w akompaniamencie glosnego syku",  stopien = 5, rgb = { 246,  90,  58 } },
-  { fraza = "gleboko",                          stopien = 6, rgb = { 249,  58,  42 } },
-  { fraza = "w calosci",                        stopien = 7, rgb = { 252,  26,  26 } },
+  { fraza = "jedynie czubkiem",                 stopien = 1, rgb = { 255, 215, 195 } },
+  { fraza = "delikatnie",                       stopien = 2, rgb = { 255, 190, 160 } },
+  { fraza = "nieznacznie",                      stopien = 3, rgb = { 255, 165, 125 } },
+  { fraza = "wyraznie",                         stopien = 4, rgb = { 255, 140,  95 } },
+  { fraza = "w akompaniamencie glosnego syku",  stopien = 5, rgb = { 255, 115,  70 } },
+  { fraza = "gleboko",                          stopien = 6, rgb = { 255,  90,  55 } },
+  { fraza = "w calosci",                        stopien = 7, rgb = { 255,  60,  45 } },
   -- Stopien 8 = zabicie. Tlo, zeby nie dalo sie go przeoczyc.
-  { fraza = "z pelna szybkoscia",               stopien = 8, rgb = { 255, 235, 235 },
-    tlo = { 130, 0, 0 }, zabojstwo = true },
+  { fraza = "z pelna szybkoscia",               stopien = 8, rgb = { 255, 245, 245 },
+    tlo = { 170, 0, 0 }, zabojstwo = true },
 }
 
 -- Leczenie: blekit = TY, turkus = GORZOM; jasnosc = sila. Rozroznisz katem oka,
 -- bez czytania, kogo wlasnie uleczyles.
 M.leczenie = {
-  ja      = { ["kilka ran"] = { 205, 245, 255 }, ["jedna z ran"] = { 150, 215, 245 } },
-  gorzom  = { ["kilka ran"] = {  80, 200, 200 }, ["jedna z ran"] = {  60, 150, 160 } },
+  ja      = { ["kilka ran"] = { 210, 248, 255 }, ["jedna z ran"] = { 160, 225, 255 } },
+  gorzom  = { ["kilka ran"] = { 110, 235, 235 }, ["jedna z ran"] = {  80, 200, 210 } },
 }
 
+-- Rozjasnione 12.09.2026 na prosbe uzytkownika ("kolory magii sa troche
+-- niewidoczne"). Przygotowanie modlitwy zostaje najciemniejsze z calej palety,
+-- bo to najczestsza rodzina linii (428 w dwoch logach) - ale i ono poszlo
+-- w gore na tyle, zeby dalo sie je przeczytac.
 M.inne = {
-  lot        = { 150, 170, 200 },   -- lanca leci do celu
-  wystrzal   = { 120, 140, 170 },   -- "Delikatnym gestem rak posylasz..."
-  unik       = { 130, 130, 145 },   -- mob uskoczyl
-  celZniknal = { 150, 150, 160 },   -- cel padl, zanim lanca doleciala
-  skupienie  = { 120, 140, 170 },   -- przygotowanie modlitwy - przygaszone
-  nieznany   = { 200, 200, 200 },   -- stopien spoza tabeli: bialo-szary
+  lot        = { 190, 215, 255 },   -- lanca leci do celu
+  wystrzal   = { 170, 200, 245 },   -- "Delikatnym gestem rak posylasz..."
+  unik       = { 200, 200, 215 },   -- mob uskoczyl
+  celZniknal = { 215, 215, 225 },   -- cel padl, zanim lanca doleciala
+  skupienie  = { 160, 185, 220 },   -- przygotowanie modlitwy - przygaszone
+  nieznany   = { 245, 245, 245 },   -- stopien spoza tabeli: bialy
 }
 
 M.licznik = {}
