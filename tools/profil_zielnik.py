@@ -58,6 +58,24 @@ uzytkownika. Dopoki auto-ocena zielnika nie odezwie sie w grze, ten trigger
 jest JEDYNYM, ktory faktycznie wysyla ocene ziola; wylaczenie go teraz
 zostawiloby uzytkownika bez automatycznej oceny.
 
+WYKONANE 12.09.2026 12:46 (Mudlet zamkniety). Wynik zapisany jako
+current/2026-09-12#12-46-35.xml oraz autosave.xml. Kopia zapasowa profilu
+sprzed zmiany (bez zagniezdzonego Warlock/): E:/programy/Warlock-profil-backup/
+2026-09-12_przed-naprawa-zielnika/ - md5 potwierdzone dla 28 plikow XML
+i 7 plikow baz.
+
+Weryfikacja po zapisie, element po elemencie wzgledem stanu sprzed zmiany:
+liczba elementow identyczna (10 625), zmienionych atrybutow 0, zmienionych pol
+tekstowych dokladnie 1 - <script> skryptu "Zielnik nowy" (25 815 -> 27 021
+znakow). autosave.xml bajt w bajt taki sam jak nowy snapshot.
+
+Sprawdzenie dzialania na PRAWDZIWYCH opisach, funkcja wyciagnieta z zapisanego
+juz profilu i wykonana:
+    grzyb (gra podala gatunek)      -> Borowik szatanski
+    kwiat (gra NIE podala gatunku)  -> nil
+    kwiat z przyklejonym promptem   -> nil   (nie urywek zdania o cenie)
+    lisc ze zdaniem z myslnikiem    -> nil   (stara wersja brala stad nazwe)
+
 Uruchomienie:
     python tools/profil_zielnik.py plan     - tylko wypisuje, co by zrobil
     python tools/profil_zielnik.py zapisz   - wykonuje

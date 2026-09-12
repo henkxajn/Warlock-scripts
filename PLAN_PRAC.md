@@ -16,6 +16,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2c** | **Logger lootu (4 drogi lupu)** | ✔ **działa w grze 11.09.2026** |
 | **2d** | **Przerobienie logu z rozgrywki + 7 poprawek** | ✔ **12.09.2026**, testy zielone — patrz sekcja 2d |
 | **2e** | **Alarmy: kolorowanie linii, które nie powinny umknąć** | ✔ **12.09.2026**, 14 wpisów, nic nie wysyła do gry |
+| **2f** | **Zioła: poza zbrojownię, naprawa zielnika w profilu** | ✔ **12.09.2026**, łatka wprowadzona i zweryfikowana |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
