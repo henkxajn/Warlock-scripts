@@ -42,6 +42,20 @@ cos zgaslo, i zeby dalo sie to cofnac jednym przestawieniem flagi.
    sam wzorzec i tez sie do tego nadaje - ale to osobna decyzja uzytkownika,
    bo jego nazwa sugeruje, ze mial robic cos innego.
 
+WYKONANE 12.09.2026 22:33 (Mudlet zamkniety). Wynik: current/2026-09-12#22-33-45.xml
+oraz autosave.xml. Kopia zapasowa profilu sprzed zmiany (bez zagniezdzonego
+Warlock/): E:/programy/Warlock-profil-backup/2026-09-12_przed-wylaczeniem-triggerow/
+- md5 potwierdzone dla 30 plikow XML i 7 plikow baz.
+
+Weryfikacja element po elemencie wzgledem stanu sprzed zmiany: liczba elementow
+identyczna (10 625), zmienionych atrybutow 3 (dokladnie te trzy flagi),
+zmienionych pol tekstowych 0. Kontrola w druga strone: "Zielnik nowy",
+"wl-bootstrap", "pogrzebki", dluzsze "kosztownosci" i "Lazik zielarz 2B"
+nadal maja isActive="yes".
+
+Po zmianie odswiezony indeks kolizji (python tools/odswiez_kolizje.py zapisz):
+9 wpisow przestawionych na nieaktywne.
+
 Uruchomienie:
     python tools/profil_wylacz.py plan     - tylko wypisuje, co by zrobil
     python tools/profil_wylacz.py zapisz   - wykonuje

@@ -17,6 +17,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2d** | **Przerobienie logu z rozgrywki + 7 poprawek** | ✔ **12.09.2026**, testy zielone — patrz sekcja 2d |
 | **2e** | **Alarmy: kolorowanie linii, które nie powinny umknąć** | ✔ **12.09.2026**, 14 wpisów, nic nie wysyła do gry |
 | **2f** | **Zioła: poza zbrojownię, naprawa zielnika w profilu** | ✔ **12.09.2026**, łatka wprowadzona i zweryfikowana |
+| **2g** | **Kolory czarów: gradient siły lancy + błękity leczenia** | ✔ **12.09.2026**, `modules/magia.lua`, trzy kolidujące triggery wyłączone |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
