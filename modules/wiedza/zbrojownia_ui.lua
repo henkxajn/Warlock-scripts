@@ -46,6 +46,23 @@ end
 -- blok zamykal sie za wczesnie i bron ladowala w bazie jako "inne".
 local CISZA_MS = 3000
 
+-- Od ilu milisekund rozbior "ocen" uznajemy za wolny i mowimy o tym glosno.
+-- 150 ms to gorna granica tego, czego czlowiek jeszcze nie odczuwa jako
+-- zacinanie; ponizej nie ma sensu zawracac uzytkownikowi glowy.
+local PROG_WOLNO_MS = 150
+
+-- Zegar scienny w milisekundach. os.clock() w Lua 5.1 na Windows mierzy czas
+-- PROCESORA, nie uplyw czasu - a zacinanie to wlasnie czas scienny (czekanie
+-- na dysk przy zapisie do bazy liczy sie do niego, a do czasu procesora nie).
+-- Mudlet daje getEpoch(); poza gra go nie ma, wiec wtedy zwracamy 0 i pomiar
+-- po prostu nie zglasza niczego, zamiast klamac.
+local function zegar()
+  local f = rawget(_G, "getEpoch")
+  if type(f) ~= "function" then return 0 end
+  local ok, t = pcall(f)
+  return (ok and type(t) == "number") and (t * 1000) or 0
+end
+
 local ZNANE_STATY = { "Wywazenie", "Skutecznosc", "Parowanie", "Obrazenia krytyczne", "Szybkosc" }
 
 local function cena(miedz)
@@ -303,6 +320,7 @@ wl.blok.nasluchuj{
   koniec = koniecNaPrompcie, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie, powod)
     podglad.licznik = podglad.licznik + 1
+    local start = zegar()
     local r, err = wl.ocen.przedmiot(linie)
 
     if podglad.surowe then
@@ -338,6 +356,20 @@ wl.blok.nasluchuj{
     end
 
     if podglad.wlaczony then pokazRozbior(r) end
+
+    -- ILE NAS TO KOSZTOWALO.
+    --
+    -- 12.09.2026 uzytkownik zglosil "laga 1-2 sekundy przy ocen". Zmierzone
+    -- poza gra nasze wzorce kosztuja 0,007 ms na linie, a caly zapis to cztery
+    -- operacje na bazie - czyli my raczej nie jestesmy sprawca. "Raczej" to za
+    -- malo, zeby zamknac sprawe, wiec zestaw mierzy sie teraz sam i mowi
+    -- glosno, gdy przekroczy prog. Dzieki temu nastepnym razem nie trzeba
+    -- zgadywac, tylko widac liczbe.
+    podglad.ostatniMs = zegar() - start
+    if podglad.ostatniMs >= PROG_WOLNO_MS then
+      wl.warn(string.format("rozbior 'ocen' zajal %d ms - to duzo. Zglos to,"
+              .. " podajac te liczbe.", math.floor(podglad.ostatniMs)))
+    end
   end,
 }
 
@@ -653,6 +685,14 @@ wl.komenda{
       wl.info("podglad rozbioru <green>WLACZONY<reset>. Zapis do bazy dziala zawsze, niezaleznie.")
     else
       wl.info("podglad rozbioru wylaczony (blokow w tej sesji: " .. podglad.licznik .. ")")
+    end
+    -- Pomiar z ostatniego "ocen" - odpowiedz na pytanie "czy to zestaw mnie
+    -- muli". Jesli tu stoi kilka milisekund, a w grze czujesz sekunde, to
+    -- opoznienie bierze sie spoza tego zestawu.
+    if podglad.ostatniMs and podglad.ostatniMs > 0 then
+      cecho(string.format("\n    ostatni rozbior zajal <cyan>%d ms<reset>"
+            .. " <grey>(prog ostrzegania: %d ms)<reset>\n",
+            math.floor(podglad.ostatniMs), PROG_WOLNO_MS))
     end
   end,
 }
