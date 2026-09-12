@@ -98,6 +98,18 @@ gramatyczne muszą łapać wzorce.
 - **Każda nowa rejestracja przechodzi przez `wl.remember(...)`** albo przez
   `wl.trigger/alias/key/script`. Inaczej `reload` po tym nie posprząta
   i zrobią się duplikaty.
+- **Nową komendę gracza rejestruj przez `wl.komenda{...}`**, nie przez gołe
+  `tempAlias`. Jedno wywołanie sprawdza kolizje, zakłada alias i dopisuje go do
+  spisu, który wypisuje `indra-pomoc` — dzięki czemu spis nie może się rozjechać
+  z rzeczywistością. Opis jest **obowiązkowy**; komenda bez opisu nie zostanie
+  zarejestrowana. Argumenty pisz w nawiasach **kwadratowych** (`zb [słowo]`) —
+  w `cecho` `<cokolwiek>` to znacznik koloru i zniknęłoby z ekranu bez śladu.
+- **Alias nie może zajmować słowa, które gracz wpisuje w grze albo przy
+  logowaniu.** Komenda nazwana `indra` (imię postaci) uniemożliwiła zalogowanie
+  się do gry — Mudlet przepuszcza przez aliasy także to, co wpisujesz na ekranie
+  logowania. `wl.checkConflicts` tego nie wyłapie: porównuje nas wyłącznie
+  z innymi skryptami, nie wie nic o serwerze. Bezpieczne są przedrostki
+  (`wl ...`) i nazwy z łącznikiem (`indra-pomoc`).
 - **Każdy nowy wzorzec/alias/keybind sprawdzaj przez `wl.checkConflicts{...}`**
   — i podawaj `sample`, bo samo porównanie wzorców nie wykryje nakładania się
   (np. nowy `^/z (.+)$` vs stary `^/z (.*)`).
@@ -176,6 +188,7 @@ gramatyczne muszą łapać wzorce.
 | `wl ocen` | podgląd rozbioru `ocen` (zapis do bazy i tak działa) |
 | `wl ocen surowe` | wypisuje surowe złapane linie — do zgłaszania błędów |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
+| `indra-pomoc` | **spis wszystkich komend**; `indra-pomoc stare` — Twoje sprzed migracji; `indra-pomoc [słowo]` — szuka |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |

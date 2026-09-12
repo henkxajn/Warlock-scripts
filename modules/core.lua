@@ -307,6 +307,63 @@ function wl.alias(spec)
   return id
 end
 
+-- ---------------------------------------------------------------------------
+-- Komendy gracza
+-- ---------------------------------------------------------------------------
+-- Jedno wywolanie robi trzy rzeczy naraz: sprawdza kolizje, rejestruje alias
+-- i dopisuje go do spisu, ktory wypisuje komenda "indra".
+--
+-- Celowo naraz, a nie osobno. Spis komend pisany recznie obok kodu rozjedzie
+-- sie z nim przy pierwszej zmianie i nikt tego nie zauwazy - a spis komend,
+-- ktory klamie, jest gorszy niz jego brak, bo gracz wpisuje cos, co nie
+-- istnieje, i mysli, ze zestaw jest zepsuty. Tutaj nie da sie zarejestrowac
+-- komendy bez opisu: brak opisu jest bledem zglaszanym glosno.
+--
+-- spec:
+--   komenda      postac, ktora gracz WPISUJE ("zb <slowo>") - do spisu
+--   regex        wzorzec aliasu Mudleta
+--   sample       przykladowa komenda do kontroli kolizji (bez nawiasow ostrych)
+--   opis         co robi W GRZE, po polsku, krotko
+--   grupa        nazwa grupy tematycznej w spisie
+--   code         funkcja
+--   podkomendy   opcjonalna lista { {"zb bronie", "opis"}, ... } - warianty
+--                obslugiwane wewnatrz tej samej funkcji, ktore maja sie
+--                pokazac w spisie osobno
+--   ukryta       true = zarejestruj, ale NIE pokazuj w spisie. Dla drugiego
+--                aliasu tej samej komendy (np. "indra" i "indra (.+)"), ktory
+--                dla gracza jest jedna rzecza, a technicznie dwoma wpisami.
+--                Opis nadal wymagany - po to, zeby powod ukrycia byl zapisany.
+--
+-- Zwraca true, gdy alias zostal zarejestrowany.
+function wl.komenda(spec)
+  if type(spec.opis) ~= "string" or spec.opis == "" then
+    wl.warn("komenda " .. tostring(spec.komenda or spec.regex) .. " nie ma opisu - pomijam")
+    return false
+  end
+
+  local wpis = {
+    komenda = spec.komenda or spec.sample or spec.regex,
+    opis = spec.opis,
+    grupa = spec.grupa or "inne",
+    podkomendy = spec.podkomendy or {},
+  }
+
+  if not wl.checkConflicts{ regex = spec.regex, sample = spec.sample,
+                            path = "/nowe/komenda/" .. tostring(wpis.komenda),
+                            obserwator = spec.obserwator } then
+    -- Kolizja z czyms aktywnym: aliasu nie ma, wiec do spisu tez nie trafia.
+    -- Inaczej spis obiecywalby komende, ktorej nie da sie wywolac.
+    return false
+  end
+
+  wl.remember("aliases", tempAlias(spec.regex, spec.code))
+  if not spec.ukryta then
+    wl.komendy = wl.komendy or {}
+    wl.komendy[#wl.komendy + 1] = wpis
+  end
+  return true
+end
+
 function wl.key(spec)
   if not spec.active then return skip(spec, "nieaktywne") end
   -- tempKey(modyfikator, kod, kod_lua) - trzy argumenty, inaczej Mudlet
@@ -351,6 +408,13 @@ local function loadLegacyIndex()
   local f = loadfile(wl.base .. "/modules/legacy/conflicts.lua")
   wl._conflicts = f and f() or { aliases = {}, triggers = {}, keys = {} }
   return wl._conflicts
+end
+
+-- Ten sam indeks przydaje sie poza kontrola kolizji - komenda "indra stare"
+-- (modules/pomoc.lua) wypisuje z niego wlaczone aliasy starego zestawu.
+-- Zwraca tabele { aliases, triggers, keys }, kazdy wpis z polem active.
+function wl.legacyIndex()
+  return loadLegacyIndex()
 end
 
 -- Sprawdza, czy tekst 'sample' zostalby zlapany przez wzorzec legacy danego typu.
@@ -519,16 +583,25 @@ function wl.registerControlAliases()
   -- wzorcow aliasow legacy go nie lapie. To istotne, bo Mudlet odpala
   -- WSZYSTKIE pasujace aliasy, a nie tylko pierwszy.
   -- 'wlreload' zostaje jako jednoznaczny synonim.
-  wl.remember("aliases", tempAlias("^reload$", function()
-    wl.reload()
-  end))
-  wl.remember("aliases", tempAlias("^wlreload$", function()
-    wl.reload()
-  end))
-  wl.remember("aliases", tempAlias("^wl$", function()
-    wl.status()
-  end))
-  wl.remember("aliases", tempAlias("^wl konflikty$", function()
+  wl.komenda{
+    komenda = "reload", regex = "^reload$", sample = "reload",
+    grupa = "podstawy", opis = "przeladowuje zestaw z plikow, bez duplikatow",
+    code = function() wl.reload() end,
+  }
+  wl.komenda{
+    komenda = "wlreload", regex = "^wlreload$", sample = "wlreload",
+    grupa = "podstawy", opis = "to samo co 'reload' - jednoznaczny synonim",
+    code = function() wl.reload() end,
+  }
+  wl.komenda{
+    komenda = "wl", regex = "^wl$", sample = "wl",
+    grupa = "podstawy", opis = "status: co sie zaladowalo i czy byly problemy",
+    code = function() wl.status() end,
+  }
+  wl.komenda{
+    komenda = "wl konflikty", regex = "^wl konflikty$", sample = "wl konflikty",
+    grupa = "diagnostyka", opis = "kolizje wewnatrz starego zestawu",
+    code = function()
     local c = wl.legacyInternalConflicts()
     if #c == 0 then
       wl.info("brak kolizji wewnatrz starego zestawu")
@@ -547,7 +620,8 @@ function wl.registerControlAliases()
       for _, x in ipairs(w) do cecho("\n    <grey>" .. x .. "<reset>") end
       cecho("\n")
     end
-  end))
+    end,
+  }
 end
 
 function wl.status()
@@ -571,7 +645,11 @@ function wl.status()
     cecho("\n    <grey>kolizje wzorcow tylko z WYLACZONYMI elementami starego zestawu: "
           .. #wl.kolizjeWylaczone .. " (nieszkodliwe, spis: <cyan>wl konflikty<grey>)<reset>")
   end
-  cecho("\n    komendy: <cyan>reload<reset> lub <cyan>wlreload<reset> (przeladuj), <cyan>wl<reset> (status), <cyan>wl konflikty<reset>\n")
+  -- Nie wyliczamy tu komend - od tego jest "indra-pomoc", ktore czyta spis
+  -- z wl.komendy i nie da sie rozjechac z rzeczywistoscia. Ta linia wymienia
+  -- tylko to, czego potrzebujesz, zanim dojdziesz do spisu.
+  cecho("\n    <cyan>reload<reset> przeladowuje zestaw   <cyan>indra-pomoc<reset> pokazuje wszystkie komendy ("
+        .. #(wl.komendy or {}) .. ")\n")
 end
 
 end

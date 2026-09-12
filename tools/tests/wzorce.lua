@@ -211,6 +211,49 @@ for _, w in ipairs(zarejestrowane) do
 end
 
 -- ===========================================================================
+print("\n-- spis komend (to, co wypisuje 'indra') --")
+-- ===========================================================================
+-- Spis komend, ktory klamie, jest gorszy niz jego brak: gracz wpisuje cos,
+-- czego nie ma, i mysli, ze zestaw jest zepsuty. Dlatego sprawdzamy tu spis,
+-- a nie tylko to, ze aliasy sie zarejestrowaly.
+
+ok(type(wl.komendy) == "table" and #wl.komendy > 0, "cokolwiek trafilo do spisu komend")
+
+local widziane = {}
+for _, k in ipairs(wl.komendy or {}) do
+  ok(type(k.opis) == "string" and k.opis ~= "",
+     string.format("komenda %s: ma opis", tostring(k.komenda)))
+  ok(not widziane[k.komenda],
+     string.format("komenda %s: nie powtarza sie w spisie", tostring(k.komenda)))
+  widziane[k.komenda] = true
+
+  -- Argument pisze sie w nawiasach KWADRATOWYCH. Ostre sa w cecho znacznikiem
+  -- koloru - Mudlet zjadlby je bez sladu i gracz zobaczylby "zb" zamiast
+  -- "zb [slowo]". Ta pomylka juz raz przeszla, stad ta asercja.
+  ok(not tostring(k.komenda):find("<"),
+     string.format("komenda %s: bez nawiasow ostrych (cecho zjada je jako kolor)",
+                   tostring(k.komenda)))
+  for _, p in ipairs(k.podkomendy or {}) do
+    ok(not tostring(p[1]):find("<"),
+       string.format("podkomenda %s: bez nawiasow ostrych", tostring(p[1])))
+    ok(type(p[2]) == "string" and p[2] ~= "",
+       string.format("podkomenda %s: ma opis", tostring(p[1])))
+  end
+end
+
+local maSpis, golaIndra = false, false
+for _, k in ipairs(wl.komendy or {}) do
+  if k.komenda == "indra-pomoc" then maSpis = true end
+  if k.komenda == "indra" then golaIndra = true end
+end
+ok(maSpis, "'indra-pomoc' jest w spisie - inaczej gracz nie ma jak go otworzyc")
+
+-- Regresja z 12.09.2026: komenda nazwana po prostu "indra" uniemozliwila
+-- zalogowanie sie do gry, bo Mudlet przepuszcza przez aliasy takze to, co
+-- wpisujesz na ekranie logowania - a tam podaje sie imie postaci.
+ok(not golaIndra, "zadna komenda nie nazywa sie samym imieniem postaci")
+
+-- ===========================================================================
 print("\n-- alarmy: kolory --")
 -- ===========================================================================
 

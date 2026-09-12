@@ -321,13 +321,16 @@ local function przelacz(nazwa)
   wl.warn("nie znam alarmu '" .. nazwa .. "' - wpisz 'wl alarmy', zeby zobaczyc liste")
 end
 
-local function alias(regex, probka, fn)
-  if wl.checkConflicts{ regex = regex, sample = probka } then
-    wl.remember("aliases", tempAlias(regex, fn))
-  end
-end
+wl.komenda{
+  komenda = "wl alarmy", regex = "^wl alarmy$", sample = "wl alarmy",
+  grupa = "alarmy", opis = "lista alarmow i licznik, ile razy sie zapalily",
+  code = wypisz,
+}
 
-alias("^wl alarmy$", "wl alarmy", wypisz)
-alias("^wl alarmy (.+)$", "wl alarmy agro", function() przelacz(matches[2]) end)
+wl.komenda{
+  komenda = "wl alarmy [nazwa]", regex = "^wl alarmy (.+)$", sample = "wl alarmy agro",
+  grupa = "alarmy", opis = "wylacza albo wlacza pojedynczy alarm (do przeladowania)",
+  code = function() przelacz(matches[2]) end,
+}
 
 end

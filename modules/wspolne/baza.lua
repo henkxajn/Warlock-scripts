@@ -419,13 +419,10 @@ end
 -- Aliasy diagnostyczne
 -- ===========================================================================
 
-local function alias(regex, probka, fn)
-  if wl.checkConflicts{ regex = regex, sample = probka } then
-    wl.remember("aliases", tempAlias(regex, fn))
-  end
-end
-
-alias("^wl baza$", "wl baza", function()
+wl.komenda{
+  komenda = "wl baza", regex = "^wl baza$", sample = "wl baza",
+  grupa = "diagnostyka", opis = "co jest otwarte w bazie i ile ma wierszy",
+  code = function()
   wl.info("baza - silnik: " .. baza.silnik())
   local lista = baza.otwarte()
   if #lista == 0 then
@@ -435,9 +432,13 @@ alias("^wl baza$", "wl baza", function()
     cecho(string.format("\n    %-28s %-7s %d wierszy", x.id, x.rodzaj, x.ile))
   end
   cecho("\n    sprawdzenie pelnego obiegu: <cyan>wl baza test<reset>\n")
-end)
+  end,
+}
 
-alias("^wl baza test$", "wl baza test", function()
+wl.komenda{
+  komenda = "wl baza test", regex = "^wl baza test$", sample = "wl baza test",
+  grupa = "diagnostyka", opis = "pelny obieg zapis/odczyt/usuniecie na tabeli roboczej",
+  code = function()
   wl.info("samosprawdzenie bazy (silnik: " .. baza.silnik() .. ")")
   local zle = 0
   for _, k in ipairs(baza.samosprawdzenie()) do
@@ -453,6 +454,7 @@ alias("^wl baza test$", "wl baza test", function()
   else
     cecho("\n    <red>niezaliczonych krokow: " .. zle .. "<reset>\n")
   end
-end)
+  end,
+}
 
 end

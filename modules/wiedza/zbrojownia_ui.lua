@@ -620,27 +620,50 @@ local function komendaZb(arg)
   wypiszListe(lista, "ZBROJOWNIA  " .. W.Z.romb .. "  " .. arg)
 end
 
-local function alias(regex, probka, fn)
-  if wl.checkConflicts{ regex = regex, sample = probka } then
-    wl.remember("aliases", tempAlias(regex, fn))
-  end
-end
+wl.komenda{
+  komenda = "zb", regex = "^zb$", sample = "zb",
+  grupa = "zbrojownia", opis = "co masz w bazie przedmiotow",
+  code = function() komendaZb("") end,
+}
 
-alias("^zb$", "zb", function() komendaZb("") end)
-alias("^zb (.+)$", "zb szabla", function() komendaZb(matches[2]) end)
+-- Jeden alias, siedem znaczen - i to wlasnie te znaczenia sie zapomina,
+-- dlatego kazde ma wlasny wiersz w spisie. Rozbiera je komendaZb().
+wl.komenda{
+  komenda = "zb [slowo]", regex = "^zb (.+)$", sample = "zb szabla",
+  grupa = "zbrojownia", opis = "szuka po nazwie i po rzeczowniku, z odmiana",
+  podkomendy = {
+    { "zb bronie",        "wszystkie bronie wg Sumy, najlepsze na gorze" },
+    { "zb zbroje",        "zbroje i tarcze wg poziomu ochrony" },
+    { "zb bizuteria",     "pierscionki, obraczki, amulety" },
+    { "zb inne",          "reszta: ani bron, ani zbroja, ani bizuteria" },
+    { "zb ? [slowo]",     "pelna karta przedmiotu, ze wszystkim, co wiem" },
+    { "zb z [mob]",       "co wypada z tego moba" },
+    { "zb wyczysc",       "pyta, ile by przepadlo - samo nic nie kasuje" },
+    { "zb wyczysc tak",   "dopiero TO kasuje caly katalog, bez cofniecia" },
+  },
+  code = function() komendaZb(matches[2]) end,
+}
 
-alias("^wl ocen surowe$", "wl ocen surowe", function()
-  podglad.surowe = not podglad.surowe
-  wl.info("podglad surowych linii: " .. (podglad.surowe and "<green>WLACZONY" or "wylaczony") .. "<reset>")
-end)
+wl.komenda{
+  komenda = "wl ocen", regex = "^wl ocen$", sample = "wl ocen",
+  grupa = "zbrojownia", opis = "wlacza podglad rozbioru 'ocen' (zapis dziala zawsze)",
+  code = function()
+    podglad.wlaczony = not podglad.wlaczony
+    if podglad.wlaczony then
+      wl.info("podglad rozbioru <green>WLACZONY<reset>. Zapis do bazy dziala zawsze, niezaleznie.")
+    else
+      wl.info("podglad rozbioru wylaczony (blokow w tej sesji: " .. podglad.licznik .. ")")
+    end
+  end,
+}
 
-alias("^wl ocen$", "wl ocen", function()
-  podglad.wlaczony = not podglad.wlaczony
-  if podglad.wlaczony then
-    wl.info("podglad rozbioru <green>WLACZONY<reset>. Zapis do bazy dziala zawsze, niezaleznie.")
-  else
-    wl.info("podglad rozbioru wylaczony (blokow w tej sesji: " .. podglad.licznik .. ")")
-  end
-end)
+wl.komenda{
+  komenda = "wl ocen surowe", regex = "^wl ocen surowe$", sample = "wl ocen surowe",
+  grupa = "zbrojownia", opis = "pokazuje surowe linie z gry - do zglaszania bledow",
+  code = function()
+    podglad.surowe = not podglad.surowe
+    wl.info("podglad surowych linii: " .. (podglad.surowe and "<green>WLACZONY" or "wylaczony") .. "<reset>")
+  end,
+}
 
 end

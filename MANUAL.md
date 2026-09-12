@@ -196,7 +196,7 @@ Powinieneś zobaczyć mniej więcej to:
     [  ]  legacy/mudlet_builtin  wylaczone (8 plikow, 15 elementow) - modules/legacy/manifest.lua
     [  ]  legacy/warlock_scripts wylaczone (34 plikow, 260 elementow) - modules/legacy/manifest.lua
     [  ]  legacy/user            wylaczone (22 plikow, 111 elementow) - modules/legacy/manifest.lua
-    komendy: reload lub wlreload (przeladuj), wl (status), wl konflikty
+    reload przeladowuje zestaw   indra-pomoc pokazuje wszystkie komendy (14)
 ```
 
 Jak to czytać:
@@ -204,7 +204,7 @@ Jak to czytać:
 | fragment | znaczenie |
 |---|---|
 | `zaladowanie #1` | licznik przeładowań w tej sesji Mudleta |
-| `aliasy 4` | 4 aliasy sterujące: `reload`, `wlreload`, `wl`, `wl konflikty` |
+| `aliasy 4` | aliasy sterujące: `reload`, `wlreload`, `wl`, `wl konflikty` (pełny spis: `indra-pomoc`) |
 | `triggery 0` | nic ze starego zestawu nie jest jeszcze włączone — **tak ma być** |
 | `[  ]` na początku wiersza | gałąź **wyłączona** (włączona ma `[wl]` i jest zielona) |
 | `pominieto nieaktywnych` | elementy, które w Mudlecie i tak były wyłączone |
@@ -243,9 +243,23 @@ profilu).
 
 | komenda | kiedy |
 |---|---|
+| `indra-pomoc` | **gdy nie pamiętasz komendy** — wypisuje wszystkie |
 | `reload` | po każdej zmianie w plikach |
 | `wl` | gdy chcesz sprawdzić, co jest załadowane |
 | `wl konflikty` | gdy coś odpala się podwójnie albo dziwnie |
+
+`indra-pomoc` pokazuje komendy pogrupowane, razem z **podkomendami** — a te
+zapomina się najczęściej (`zb` pamięta każdy, `zb z [mob]` już nie).
+Do tego:
+
+- `indra-pomoc [słowo]` — szuka po nazwie i po opisie, np. `indra-pomoc baza`
+- `indra-pomoc stare` — Twoje **własne** komendy sprzed migracji (tylko te
+  włączone), np. `/kal`, `/zsk`, `/wor`
+- `/pomoc` — komendy paczki `warlock_scripts` (to jej własna pomoc)
+
+> Komenda nazywa się `indra-pomoc`, a **nie** `indra` — z ukośnikiem przez
+> łącznik. Gołe `indra` zajmowałoby imię postaci i nie dałoby się zalogować
+> do gry.
 
 > **`reload` to nie to samo co `/reload`.** Ten drugi, z ukośnikiem, należy do
 > paczki `warlock_scripts` i przeładowuje **jej** pliki — zostaw go w spokoju.

@@ -339,8 +339,10 @@ function blok.stan()
   return out
 end
 
-if wl.checkConflicts{ regex = "^wl bloki$", sample = "wl bloki" } then
-  wl.remember("aliases", tempAlias("^wl bloki$", function()
+wl.komenda{
+  komenda = "wl bloki", regex = "^wl bloki$", sample = "wl bloki",
+  grupa = "diagnostyka", opis = "co nasluchuje na wieloliniowe bloki tekstu",
+  code = function()
     local lista = blok.stan()
     if #lista == 0 then
       wl.info("bloki: nic nie nasluchuje")
@@ -351,7 +353,7 @@ if wl.checkConflicts{ regex = "^wl bloki$", sample = "wl bloki" } then
       cecho(string.format("\n    %-20s %-8s %d linii w buforze", x.nazwa, x.stan, x.linie))
     end
     cecho("\n")
-  end))
-end
+  end,
+}
 
 end

@@ -41,6 +41,10 @@ return {
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
 
+  -- Spis komend. MUSI byc ostatni: czyta wl.komendy, ktore wypelniaja
+  -- wszystkie wczesniejsze moduly przez wl.komenda{...}. W grze: "indra".
+  "pomoc.lua",
+
   -- "przyklad.lua",
 
 }

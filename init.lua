@@ -53,6 +53,7 @@ wl.stats = { triggers = 0, aliases = 0, keys = 0, scripts = 0, skipped = 0, skip
 wl.problems = {}
 wl.kolizjeWylaczone = {}   -- inaczej rosloby przy kazdym przeladowaniu
 wl.kolizjeObserwatora = {} -- j.w.: spis swiadomie wspoldzielonych linii
+wl.komendy = {}            -- j.w.: spis komend gracza, wypisuje go "indra"
 wl.manifestSummary = {}
 wl.loadId = (wl.loadId or 0) + 1
 wl._conflicts = nil     -- wymusza ponowne wczytanie indeksu kolizji
