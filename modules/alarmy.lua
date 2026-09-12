@@ -99,8 +99,11 @@ A.lista = {
     nazwa = "piesci", poziom = "krytyczne",
     -- 2 zapalenia. Powtarzalne potwierdzenie rozbrojenia - pojedyncza linia
     -- o pekniecu pada raz, a ta wraca przy kazdym ciosie bez broni.
-    -- UWAGA: aktywny trigger paczki maluje fraze "nie udaje sie trafic" na
-    -- PaleGreen, czyli alarm ma dzis kolor dobrej wiadomosci. Nadpisujemy.
+    -- UWAGA: aktywny trigger paczki (walka/bez_obrazen/pudlo) juz maluje fraze
+    -- "nie udaje sie trafic" - na zloto, gdy pudluje najemnik, na PaleGreen,
+    -- gdy pudlo idzie w ciebie. Tak czy tak wyglada to jak zwykle spudlowanie.
+    -- My kolorujemy CALA linie, wiec zostanie czytelna niezaleznie od tego,
+    -- ktory trigger odpali sie ostatni.
     wzorzec = "^[> ]*(?:\\[\\d+\\] )?\\S+ nie udaje sie trafic .+? (?:lewa|prawa) piescia\\.",
     probka = "Gorzomowi nie udaje sie trafic dumnego wladczego hobgoblina prawa piescia.",
     opis = "ktos bije golymi piescmi - reka jest pusta",

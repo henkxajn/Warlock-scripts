@@ -327,6 +327,84 @@ postępy). Ale gdy będziesz chciał złapać ekwipunek bossa — przed walką o
 **Objaw.** `Ctrl+,` nazywa się „przejdź przed Indrę", a wysyła „przejdź za
 najemnika". Kosmetyka, ale myli przy każdej edycji w Mudlecie.
 
+### B16. `modlitwa gotowa` i `sfera czar` czekają na komunikat, którego nie ma
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:94` i `:108`.
+
+**Objaw.** Oba triggery są aktywne, mają **ten sam** regex, ten sam
+`selectString` i ten sam `setFgColor(204, 102, 255)`. Oba czekają na frazę
+„…do modlitwy leczenie **lekkich** ran".
+
+Zmierzone w logu z 11.09.2026:
+
+| fraza | wystąpień |
+|---|---|
+| `leczenie lekkich ran` | **0** |
+| `leczenie ciezkich ran` | **40** |
+| `swietlista lanca` | 162 |
+| `aura zycia` | 1 |
+
+Czyli: nie zapomniałeś o cooldownie leczenia — napisałeś na niego dwa triggery
+i chybiłeś o jedno słowo. Osobno: jeden z tych dwóch jest zbędny niezależnie od
+poprawki, a nazwa `sfera czar` sugeruje, że miał robić coś zupełnie innego
+i został nadpisany przez kopiuj-wklej.
+
+**Propozycja.** Poprawić przymiotnik w jednym z nich, drugi wyłączyć.
+Najtańsza poprawka z całej tej listy.
+
+**Co już działa mimo tego:** nasz `modules/alarmy.lua` koloruje gotowość
+wszystkich modlitw **poza lancą** (39 zapaleń w tamtej sesji) na zielono. Gdy
+poprawisz te triggery, obie rzeczy zaczną dotykać tej samej linii — wtedy warto
+wyłączyć nasz alarm `modlitwa-gotowa` komendą `wl alarmy modlitwa-gotowa`
+albo odpuścić poprawkę tutaj.
+
+### B17. `swietlista lanca` — trzecia, największa martwa gałąź
+
+**Gdzie.** `modules/legacy/user/triggery/_glowne.lua:356` — warunek
+`or has("delikatnym gestem rak posylasz") then`, nadający prefiks `^`.
+
+**Objaw.** Zdanie `Delikatnym gestem rak posylasz go w strone <mob>.` to ostatnia
+linia **każdego** rzutu świetlistą lancą. W logu z 11.09.2026 pada **170 razy**
+i **ani razu** nie dostaje prefiksu — bo w liście wzorców tego triggera nie ma
+żadnego substringu, który by ją złapał (słowo „lanca" w niej nie występuje,
+zdanie kończy się nazwą moba). Kod na tę linię czeka, a linia do niego nie
+dociera.
+
+To uzupełnienie B12: gałęzi martwych jest **trzy**, a ta jedna jest większa niż
+dwie pozostałe razem (170 linii przeciw 12 + 38).
+
+**Propozycja.** Dopisać substring `Delikatnym gestem rak posylasz` do wzorców
+tego triggera — razem z poprawkami z B12, żeby nie ruszać go dwa razy.
+
+### B18. Bicie gołymi pięśćmi wygląda jak zwykłe spudłowanie
+
+**Gdzie.** Paczka `warlock_scripts`, trigger `walka/bez_obrazen/pudlo` (aktywny,
+`modules/legacy/warlock_scripts/triggery/warlock_walka.lua:227`); implementacja
+w `profiles/Warlock/warlock_scripts/triggers/walka.lua:224`.
+
+**Objaw.** Funkcja rozgałęzia się na `if matches[3] == "ciebie"`. Gdy celem
+jesteś Ty — fraza „nie udaje sie trafic" dostaje **PaleGreen**. W każdym innym
+przypadku — a więc i wtedy, gdy pudłuje **Twój najemnik** — dostaje **gold**.
+
+Tą samą frazą gra opisuje bicie **gołymi pięśćmi**, czyli jedyny powtarzalny
+sygnał, że komuś pękła broń i walczy bez niej. W logu z 11.09.2026 obie takie
+linie (7141, 7155) padły w oknie 30 linii po pęknięciu szabli Gorzoma
+i wyglądały dokładnie jak setki zwykłych spudłowań w tej samej sesji.
+
+**Sprostowanie.** Wcześniej zapisałem tu, że te linie są malowane na PaleGreen.
+To nieprawda: PaleGreen dostają wyłącznie pudła wymierzone w Ciebie. Linie
+o najemniku idą gałęzią `else`, czyli na złoto. Wniosek się nie zmienia — alarm
+o rozbrojeniu nie ma własnego koloru — ale mechanizm jest inny.
+
+**Co już zrobione:** nasz `modules/alarmy.lua` (wpis `piesci`) koloruje **całą
+linię** na czerwono przez `selectCurrentLine`. Paczka koloruje tylko dwa
+fragmenty w jej środku, więc po obu triggerach linia będzie czerwona z dwoma
+złotymi wtrętami — czytelna niezależnie od kolejności odpalenia.
+
+**Propozycja.** Nic nie robić po naszej stronie. Gdybyś chciał to zgłosić
+upstreamowi, to razem z punktami C1–C4 — paczka ma auto-updater, więc lokalna
+zmiana i tak zostałaby nadpisana.
+
 ---
 
 ## C. Usterki w paczce zewnętrznej (`warlock_scripts`) — do zgłoszenia upstreamowi
