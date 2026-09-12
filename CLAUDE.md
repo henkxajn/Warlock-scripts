@@ -177,6 +177,7 @@ gramatyczne muszą łapać wzorce.
 | `wl ocen surowe` | wypisuje surowe złapane linie — do zgłaszania błędów |
 | `wl baza` / `wl baza test` | stan warstwy zapisu / pełny obieg na tabeli roboczej |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
+| `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
@@ -196,21 +197,34 @@ lua5.1 tools/tests/ocen.lua              # 128 asercji na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 94 asercje: log -> baza -> wyszukiwarka
 lua5.1 tools/tests/lup.lua               # 82 asercje na komunikatach o łupie
-lua5.1 tools/tests/wzorce.lua            # 20 asercji na SAMYCH WZORCACH triggerów
+lua5.1 tools/tests/wzorce.lua            # 74 asercje na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
 python tools/rozwin_log.py <log.txt>     # składa zawinięte linie logu z powrotem
+
+# wzorce na PRAWDZIWYM logu z gry (pełne PCRE, nie podzbiór):
+lua5.1 tools/tests/dump_wzorce.lua | python tools/sprawdz_wzorce.py <log.txt>
 ```
 
 **`wzorce.lua` sprawdza co innego niż reszta.** Wszystkie pozostałe testy wołają
 funkcje wprost, z pominięciem wzorca triggera — i dlatego przepuściły usterkę,
 przez którą gałąź rytuału pogrzebowego nie odpaliła w grze ani razu przy
-dwunastu rytuałach. `wzorce.lua` bierze **zarejestrowane** wzorce i sprawdza je
-na prawdziwych liniach z logu. Dopasowuje je `tools/tests/zaslepka_rex.lua` —
-tłumacz wąskiego podzbioru PCRE, który na wszystkim spoza podzbioru **wywala
-błąd zamiast zgadywać**. Dokładając wzorzec z nową konstrukcją, rozszerz
-zaślepkę świadomie; nie obchodź jej.
+dwunastu rytuałach. `wzorce.lua` bierze **zarejestrowane** wzorce (ładowane
+z `modules/enabled.lua`, nie z listy przepisanej w teście) i sprawdza je na
+prawdziwych liniach z logu.
+
+Dopasowuje je `tools/tests/zaslepka_rex.lua` — tłumacz **wąskiego podzbioru**
+PCRE, który na wszystkim spoza podzbioru zwraca „nie umiem ocenić" zamiast
+zgadywać. To nie jest cicha luka: test **wypisuje co do jednego** wzorce, których
+nie umiał ocenić, i podaje ich liczbę.
+
+Te trudniejsze wzorce (lookaheady, `{n,m}`, leniwe kwantyfikatory, `\b`) sprawdza
+druga droga — `tools/sprawdz_wzorce.py`, która przepuszcza je przez `re` Pythona,
+czyli silnik rozumiejący całe PCRE. Sprawdza dwie rzeczy: czy **każdy trigger
+łapie własną próbkę** (próbki są przepisane dosłownie z gry, więc trigger, który
+nie łapie własnej próbki, nie złapie niczego) oraz ile trafień daje na całej
+sesji. **Po dołożeniu nowego wzorca uruchom obie drogi.**
 
 Lua 5.1 i `luac5.1` nie są zainstalowane w systemie — w razie potrzeby
 pobierz LuaBinaries (`lua-5.1.5_Win64_bin.zip`) do katalogu tymczasowego.

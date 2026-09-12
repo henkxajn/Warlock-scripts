@@ -250,6 +250,30 @@ profilu).
 > **`reload` to nie to samo co `/reload`.** Ten drugi, z ukośnikiem, należy do
 > paczki `warlock_scripts` i przeładowuje **jej** pliki — zostaw go w spokoju.
 
+### Alarmy — kolorowanie tego, co nie powinno Ci umknąć
+
+Zestaw sam podkolorowuje linie, które łatwo przegapić w przewijającej się
+walce. Nic nie wysyła do gry — tylko zmienia kolor tekstu.
+
+| kolor | znaczenie | przykład |
+|---|---|---|
+| 🔴 **czerwony** | zareaguj teraz | broń pękła, mob zszedł z najemnika na Ciebie |
+| 🟠 **pomarańczowy** | warto wiedzieć | komenda nie doszła, mob woła posiłki |
+| 🟢 **zielony** | okazja | podniosłeś klejnot, rytuał znów gotowy |
+
+Dwie rzeczy — **pęknięcie broni** i **odezwanie się monokla** — dodatkowo
+dopisują jedną linijkę tekstu, bo w całej dwugodzinnej sesji padły raz.
+
+| komenda | co robi |
+|---|---|
+| `wl alarmy` | lista wszystkich alarmów i licznik, ile razy się zapaliły |
+| `wl alarmy <nazwa>` | wyłącza albo włącza pojedynczy alarm |
+
+Jeśli któryś zapala się za często i zaczyna przeszkadzać — wyłącz go jedną
+komendą, np. `wl alarmy agro`. Najczęstszy jest właśnie `agro` (66 razy
+w sesji z 11.09); reszta odzywa się od raz do kilkudziesięciu razy.
+Wyłączenie obowiązuje do najbliższego `reload`.
+
 ---
 
 ## 6. Kiedy coś nie działa

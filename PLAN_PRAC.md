@@ -15,6 +15,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ **działa w grze 11.09.2026** — rozbudowa czeka na logi |
 | **2c** | **Logger lootu (4 drogi lupu)** | ✔ **działa w grze 11.09.2026** |
 | **2d** | **Przerobienie logu z rozgrywki + 7 poprawek** | ✔ **12.09.2026**, testy zielone — patrz sekcja 2d |
+| **2e** | **Alarmy: kolorowanie linii, które nie powinny umknąć** | ✔ **12.09.2026**, 14 wpisów, nic nie wysyła do gry |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -455,6 +456,39 @@ uwagi, więc nie ma czego ruszać:
 **Cisza przy 58 zabiciach była więc poprawna** — ale i tak byśmy nie odezwali
 się przy czymś wartościowym, z powodu punktów 1 i 2 wyżej oraz klucza bazy
 (patrz niżej).
+
+## 2e. Alarmy — ✔ zrobione 12.09.2026
+
+`modules/alarmy.lua`. Czternaście wpisów, trzy poziomy (czerwony / pomarańczowy
+/ zielony). Moduł **niczego nie wysyła do gry** — czyta linię i zmienia jej
+kolor, więc każdy wpis jest obserwatorem i może dzielić linię ze starym
+zestawem. W grze: `wl alarmy` (lista + licznik), `wl alarmy <nazwa>` (wyłącz).
+
+Dobór był robiony na liczbach, nie na przeczuciu: przy każdym wpisie stoi
+zmierzona liczba zapaleń w sesji z 11.09, bo **wzorzec zapalający się przy
+każdym ciosie jest tak samo bezużyteczny jak taki, który nie zapala się nigdy**.
+Świadomie odrzucone: bloki pawężą najemnika (1028 linii), „Za toba przybywa
+Gorzom" (478), buchalteria modlitw (1158 — już kolorowana), górne szczeble ran
+(35 — łapią je dwa aktywne triggery paczki).
+
+| poziom | wpisy | zapaleń w sesji |
+|---|---|---|
+| 🔴 krytyczne | `pekniecie`, `piesci`, `agro`, `nowy-wrog`, `modlitwa-stracona` | 1, 1, 66, 18, 25 |
+| 🟠 ważne | `komenda-w-prozne`, `posilki`, `zlamane`, `sprzet-hamuje` | 35, 72, 9, 8 |
+| 🟢 okazja | `rytual-gotowy`, `modlitwa-gotowa`, `cenny-lup`, `skrzynia`, `monokl` | 12, 39, 23, 10, 1 |
+
+**Nowa warstwa weryfikacji.** Wzorce alarmów używają konstrukcji PCRE
+(lookaheady, `{n,m}`, leniwe kwantyfikatory, `\b`), których zaślepka w testach
+celowo nie udaje. Zamiast rozmydlać zaślepkę doszła druga droga:
+
+```
+lua5.1 tools/tests/dump_wzorce.lua | python tools/sprawdz_wzorce.py <log.txt>
+```
+
+Zrzuca **zarejestrowane** wzorce i przepuszcza je przez `re` Pythona. Sprawdza,
+czy każdy trigger łapie własną próbkę, i liczy trafienia na całej sesji.
+Wynik: 21 wzorców, wszystkie łapią swoje próbki. `wzorce.lua` po stronie Lua
+wypisuje co do jednego te 11, których nie umiał ocenić — żeby luka nie była cicha.
 
 ### Co dalej — do Twojej decyzji
 

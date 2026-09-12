@@ -37,6 +37,10 @@ return {
   "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
   "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
 
+  -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
+  -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
+  "alarmy.lua",
+
   -- "przyklad.lua",
 
 }

@@ -23,6 +23,9 @@ local failures = {}
 local function ok(cond, msg)
   if not cond then failures[#failures + 1] = msg else print("  ok: " .. msg) end
 end
+local function rowne(a, b, msg)
+  ok(a == b, msg .. "  (dostalem: " .. string.format("%q", tostring(a)) .. ")")
+end
 
 -- --- srodowisko -------------------------------------------------------------
 
@@ -69,28 +72,30 @@ local zarejestrowane = {}     -- { path, name, patterns }
 local prawdziwyTrigger = wl.trigger
 wl.trigger = function(spec)
   zarejestrowane[#zarejestrowane + 1] =
-    { path = spec.path, name = spec.name, patterns = spec.patterns or {} }
+    { path = spec.path, name = spec.name, patterns = spec.patterns or {},
+      sample = spec.sample }
   return prawdziwyTrigger(spec)
 end
 
-for _, m in ipairs({ "wspolne/narzedzia", "wspolne/baza", "wspolne/bloki",
-                     "wiedza/skale", "wiedza/widok", "wiedza/ocen", "wiedza/lup",
-                     "wiedza/zbrojownia" }) do
-  assert(loadfile(BASE .. "/modules/" .. m .. ".lua"))()(wl)
+-- Ladujemy DOKLADNIE to, co laduje gra - z modules/enabled.lua, a nie z listy
+-- przepisanej tutaj recznie. Inaczej nowy modul wchodzilby do gry nieobjety
+-- tym testem i nikt by tego nie zauwazyl.
+for _, sciezka in ipairs(assert(loadfile(BASE .. "/modules/enabled.lua"))()) do
+  local modul = assert(loadfile(BASE .. "/modules/" .. sciezka))()
+  modul(wl)
+  if sciezka == "wspolne/bloki.lua" then
+    -- Nasluchy blokow nie tworza wlasnego triggera (dziela jeden staly
+    -- podajnik), ale ich wzorzec startowy jest tak samo wzorcem i tak samo
+    -- moze sie rozminac z gra. Lapiemy go tak samo.
+    local prawdziwyNasluch = wl.blok.nasluchuj
+    wl.blok.nasluchuj = function(spec)
+      zarejestrowane[#zarejestrowane + 1] =
+        { path = "/nowe/blok/" .. tostring(spec.nazwa), name = spec.nazwa,
+          patterns = { spec.od }, sample = spec.probka }
+      return prawdziwyNasluch(spec)
+    end
+  end
 end
-
--- Nasluchy blokow nie tworza wlasnego triggera (dziela jeden staly podajnik),
--- ale ich wzorzec startowy jest tak samo wzorcem i tak samo moze sie rozminac
--- z gra. Lapiemy go tak samo.
-local prawdziwyNasluch = wl.blok.nasluchuj
-wl.blok.nasluchuj = function(spec)
-  zarejestrowane[#zarejestrowane + 1] =
-    { path = "/nowe/blok/" .. tostring(spec.nazwa), name = spec.nazwa,
-      patterns = { spec.od } }
-  return prawdziwyNasluch(spec)
-end
-
-assert(loadfile(BASE .. "/modules/wiedza/zbrojownia_ui.lua"))()(wl)
 
 ok(#zarejestrowane > 0, "cokolwiek sie zarejestrowalo")
 
@@ -192,6 +197,71 @@ for _, w in ipairs(zarejestrowane) do
     end
   end
 end
+
+-- ===========================================================================
+print("\n-- kazdy trigger ma probke --")
+-- ===========================================================================
+-- Probka to jedyne, co pozwala sprawdzic wzorzec przeciwko prawdziwej linii
+-- z gry - i po niej chodzi tools/sprawdz_wzorce.py. Trigger bez probki jest
+-- niesprawdzalny z obu stron.
+
+for _, w in ipairs(zarejestrowane) do
+  ok(type(w.sample) == "string" and w.sample ~= "",
+     string.format("%s: ma probke", tostring(w.name)))
+end
+
+-- ===========================================================================
+print("\n-- alarmy: kolory --")
+-- ===========================================================================
+
+ok(wl.alarmy ~= nil, "modul alarmow sie zaladowal")
+if wl.alarmy then
+  local zadane = nil
+  local wybrano = false
+  _G.selectCurrentLine = function() wybrano = true end
+  _G.setFgColor = function(r, g, b) zadane = { r, g, b } end
+  _G.resetFormat = function() end
+
+  ok(wl.alarmy.podswietl("krytyczne"), "podswietlenie zglasza sukces")
+  ok(wybrano, "podswietlenie wybiera CALA linie, nie fragment")
+  rowne(zadane and zadane[1], 255, "krytyczne: skladowa czerwona na maksimum")
+  ok(zadane and zadane[2] < 120 and zadane[3] < 120,
+     "krytyczne: zielona i niebieska nisko, czyli to naprawde czerwony")
+
+  wl.alarmy.podswietl("okazja")
+  ok(zadane and zadane[2] > zadane[1], "okazja: dominuje zielona")
+
+  ok(not wl.alarmy.podswietl("nie-ma-takiego"), "nieznany poziom nie koloruje niczego")
+
+  -- Kazdy wpis listy musi miec poziom, dla ktorego istnieje kolor - inaczej
+  -- alarm zarejestrowalby sie i po cichu nic nie robil.
+  for _, w in ipairs(wl.alarmy.lista) do
+    ok(wl.alarmy.kolory[w.poziom] ~= nil,
+       string.format("alarm %s: poziom '%s' ma kolor", w.nazwa, tostring(w.poziom)))
+  end
+
+  _G.selectCurrentLine, _G.setFgColor, _G.resetFormat = nil, nil, nil
+end
+
+-- ===========================================================================
+print("\n-- wzorce, ktorych zaslepka nie umie ocenic --")
+-- ===========================================================================
+-- Zaslepka PCRE celowo obsluguje waski podzbior i na reszcie zwraca "nie umiem
+-- ocenic". To NIE jest cicha luka: wypisujemy je co do jednego, a sprawdza je
+-- druga droga, mocniejsza:
+--     lua5.1 tools/tests/dump_wzorce.lua | python tools/sprawdz_wzorce.py <log.txt>
+
+local nieocenione = 0
+for _, w in ipairs(zarejestrowane) do
+  for _, p in ipairs(w.patterns) do
+    if p and p[1] == "regex" and w.sample and wl.pasuje("regex", p[2], w.sample) == nil then
+      nieocenione = nieocenione + 1
+      print(string.format("  (poza podzbiorem) %s: %s", tostring(w.name), p[2]))
+    end
+  end
+end
+print(string.format("  razem poza podzbiorem zaslepki: %d - sprawdza je tools/sprawdz_wzorce.py",
+                    nieocenione))
 
 -- ===========================================================================
 if #failures == 0 then
