@@ -1,0 +1,145 @@
+# tools/tests/logi/najemnik.txt
+#
+# Material do tools/tests/najemnik.lua. KAZDA linia przepisana DOSLOWNIE
+# z logow z 14.09.2026 (trzy sesje zlozone w ALL.txt, zawijanie na 100
+# znakach juz zdjete przez tools/rozwin_log.py). Numery w nawiasach przy
+# naglowkach to numery linii w tamtym pliku - zeby dalo sie wrocic do zrodla.
+#
+# Skladnia pliku:
+#   ### <nazwa>   poczatek sekcji
+#   [PUSTA]       linia pusta (tak wlasnie konczy sie odpowiedz najemnika)
+#   @<tresc>      linia, ktora Mudlet wypisal SAM - echo komendy wpisanej
+#                 przez gracza. Takie linie NIE przechodza przez triggery,
+#                 wiec test ich nie podaje maszynie stanow. Sa tu po to,
+#                 zeby bylo widac, co gracz wpisal.
+#   =<n>          linia odpowiedzi NAJEMNIKA (oczekiwanie testu)
+#   reszta        zwykla linia z serwera, nie dotyczaca najemnika
+#
+# UWAGA: linie z prefiksami "[1]", "[CIOS 1/8]", "?", "#" dorabiaja inne
+# skrypty (warlock_scripts, wlasne triggery gracza) przez cecho. Tu takich
+# nie ma - wybrane fragmenty sa czyste.
+
+### inwentarz  (ALL.txt 5721-5729)
+@narozkaz inwentarz
+Rozkazujesz Gorzomowi: inwentarz.
+=Trzymasz polyskujaca blekitna szable w prawej rece.
+=Masz na sobie plomienista kunsztowna pawez, ciezka wytrzymala pare butow, pelna czarna zbroje plytowa, matowy solidny helm i ciezkie czarne spodnie.
+=  Nie masz nic przy sobie.
+[PUSTA]
+Czerwonooki dojrzaly hobgoblin z trudem plytko nakluwa cie krotka bojowa wlocznia trafiajac w korpus.
+Wprawnie unikasz ciecia zakrzywionym stalowym mieczem okrutnego dojrzalego hobgoblina.
+Okrutny dojrzaly hobgoblin zaczyna zmieniac swoja pozycje w szeregu.
+
+### pawez  (ALL.txt 17466-17477)
+@narozkaz inwentarz
+Rozkazujesz Gorzomowi: inwentarz.
+=Trzymasz polyskujaca blekitna szable w prawej rece.
+=Masz na sobie dluga lekka tunike, pelna czarna zbroje plytowa, ciezka wytrzymala pare butow, matowy solidny helm i ciezkie czarne spodnie.
+=Masz przy sobie plomienista kunsztowna zniszczona pawez.
+[PUSTA]
+@narozkaz daj pawez indrze
+Rozkazujesz Gorzomowi: daj pawez indrze.
+=Dajesz plomienista kunsztowna zniszczona pawez Indrze.
+[PUSTA]
+@odloz pawez
+Odkladasz plomienista kunsztowna zniszczona pawez otoczona delikatna szara poswiata.
+
+### umiejetnosci  (ALL.txt 18035-18063)
+@narozkaz umiejetnosci
+Rozkazujesz Gorzomowi: umiejetnosci.
+=                             miecze: powierzchownie
+=                             szable: znosnie
+=                           sztylety: powierzchownie
+=                             topory: powierzchownie
+=                            maczugi: powierzchownie
+=                              mloty: powierzchownie
+=                   bronie drzewcowe: powierzchownie
+=                           wlocznie: powierzchownie
+=                              bicze: powierzchownie
+=                  bronie lancuchowe: powierzchownie
+=                walka dwiema bronmi: powierzchownie
+=                    walka bez broni: znosnie
+=                  walka w ciemnosci: powierzchownie
+=                          parowanie: znosnie
+=                              uniki: powierzchownie
+=                        walka konna: znosnie
+=                      tarczownictwo: swietnie
+=                           plywanie: znosnie
+=                         wspinaczka: znosnie
+=             opieka nad zwierzetami: znosnie
+=                  wyczucie kierunku: znosnie
+=                          tropienie: znosnie
+=                          lowiectwo: znosnie
+=                   spostrzegawczosc: znosnie
+=                  wyczucie slabosci: mizernie
+[PUSTA]
+Ogorzaly umiesniony czlowiek konczy prace.
+
+### stan  (ALL.txt 24654-24663)
+@narozkaz stan
+Rozkazujesz Gorzomowi: stan.
+=Jestes fizycznie w pelni zdrow, zas mentalnie bardzo zmeczony.
+=Czujesz sie bardzo bezpiecznie i jestes bardzo zmeczony.
+=Nie chce ci sie pic i jestes bardzo najedzony.
+=Jestes trzezwy.
+=Ciezar twego ekwipunku nieco ci wadzi.
+=Twoj rynsztunek przeszkadza ci w walce.
+[PUSTA]
+@zmen
+
+### rozkaz-nie-doszedl  (ALL.txt 10629-10633)
+@narozkaz przejdz do tylu
+Nie widzisz przy sobie nikogo takiego.
+[PUSTA]
+Czujesz, ze mozesz ponownie oddac sie naboznemu skupieniu przed modlitwa.
+Gorzom wbiega lekko zdyszany.
+
+### walka-miedzy-echem  (ALL.txt 621-626)
+@narozkaz przejdz do tylu
+Spleciona ze swiatla lanca mknie w kierunku wielkiego poteznego minotaura, on jednak wykazuje sie nadzwyczajnym refleksem i uskakuje przed pedzacym pociskiem.
+Rozkazujesz Gorzomowi: przejdz do tylu.
+=Zaczynasz zmieniac swoja pozycje w szeregu.
+[PUSTA]
+@mustaw czysc
+
+### znak-zachety  (ALL.txt 17439-17445)
+@/skrzynia
+@otworz skrzynie kluczem;otworz skrzynie;wez wszystko ze skrzyni
+Otwierasz wielka skrzynie posrebrzanym kluczem.
+> Otwierasz wielka skrzynie.
+> Bierzesz platynowa monete, szesc zlotych monet, 69 srebrnych monet i wiele miedzianych monet z otwartej wielkiej skrzyni.
+[PUSTA]
+sp
+
+### rozkazy  (wszystkie 67 linii 'Rozkazujesz' z ALL.txt, bez powtorzen)
+Rozkazujesz Gorzomowi: przejdz do tylu.
+Rozkazujesz Gorzomowi: zaloz nogawice.
+Rozkazujesz Gorzomowi: wesprzyj.
+Rozkazujesz Gorzomowi: napij sie ze studni.
+Rozkazujesz Gorzomowi: inwentarz.
+Rozkazujesz Gorzomowi: zaloz tunike.
+Rozkazujesz Gorzomowi: daj pawez indrze.
+Rozkazujesz Gorzomowi: zaloz pawez.
+Rozkazujesz Gorzomowi: umiejetnosci.
+Rozkazujesz Gorzomowi: daj szable indrze.
+Rozkazujesz Gorzomowi: dobadz szabli.
+Rozkazujesz Gorzomowi: stan.
+
+### nie-rozkazy  (linie, ktorych wzorzec lapac NIE moze)
+# 1-2: rozkaz, ktory nie doszedl do skutku, i najemnik opisany w TRZECIEJ
+#      osobie - jedno i drugie nie otwiera bramki.
+Nie widzisz przy sobie nikogo takiego.
+Gorzom wbiega lekko zdyszany.
+Gorzom przechodzi do drugiego szeregu druzyny.
+# 3: dwukropek w zdaniu to za malo, zeby udawac rozkaz.
+Tajemniczy surowy medrzec mowi: Co dzieje sie z liscmi drzew jesienia?
+# 4: linia ze sklejonym znakiem zachety - "^[> ]*" ma ja przepuscic dalej,
+#    a nie uznac za rozkaz ani za koniec odpowiedzi.
+> Bierzesz platynowa monete, szesc zlotych monet, 69 srebrnych monet i wiele miedzianych monet z otwartej wielkiej skrzyni.
+# 5: JEDYNE w calym ALL.txt wystapienie "Rozkazujesz" nie na poczatku linii.
+#    To NIE jest linia z gry, tylko FALSZYWA SKLEJKA tools/rozwin_log.py:
+#    linia walki miala 98 znakow, wiec heurystyka uznala nastepna za jej
+#    ciag dalszy (CLAUDE.md: ok. 1% sklejek jest falszywych). W strumieniu
+#    trafiajacym do triggerow to sa dwie osobne linie, wiec wzorzec
+#    zakotwiczony z lewej jest tu poprawny - i tego pilnuje ten wpis.
+Nieporadnie unikasz ciecia zakrzywionym stalowym mieczem czerwonookiego doswiadczonego hobgoblina. Rozkazujesz Gorzomowi: wesprzyj.

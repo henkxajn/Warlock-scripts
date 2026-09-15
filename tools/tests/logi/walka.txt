@@ -1,0 +1,100 @@
+# Material do tools/tests/walka.lua - linie przepisane DOSLOWNIE z logow
+# profiles/Warlock/log/*.txt po zlozeniu linii logicznych (tools/rozwin_log.py).
+# Zbudowane 15.09.2026 skryptem z sesji; NIE poprawiac recznie tresci linii.
+#
+# Format: linia znacznika, a pod nia linia z gry.
+#   =Mob|bron   oczekiwany rozbior (mob w mianowniku bez ozdobnika, bron jak w zdaniu)
+#   -powod      oczekiwany odsiew: brak / najemnik / zwierze
+#   # ...       komentarz (plik, linia fizyczna, po co ta linia)
+
+# 2026-09-14#09-08-30.txt  fiz. 9+1  -  probka triggera
+=Wielki potezny minotaur|ozdobnym starozytnym buzdyganem
+Wielki potezny minotaur wyprowadza uderzenie ozdobnym starozytnym buzdyganem, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 4696+1  -  najczestsza bron w logach (793)
+=Okrutny chudy hobgoblin|krotka bojowa wlocznia
+Okrutny chudy hobgoblin wyprowadza pchniecie krotka bojowa wlocznia, lecz Gorzom szczesliwie paruje je polyskujaca blekitna szabla otoczona nikla blekitna poswiata.
+
+# 2026-09-11#13-43-44.txt  fiz. 7+1  -  bron rodz. zenskiego
+=Przygarbiony paskudny goblin|zakrzywiona lekka szabla
+Przygarbiony paskudny goblin wyprowadza ciecie zakrzywiona lekka szabla, lecz Gorzom szczesliwie paruje je czarna ciezka szabla.
+
+# 2026-09-14#21-34-36.txt  fiz. 1532+1  -  mianownik na -ec
+=Odrazajacy atletyczny ozywieniec|zasniedzialym spizowym mieczem
+Odrazajacy atletyczny ozywieniec wyprowadza ciecie zasniedzialym spizowym mieczem, lecz Gorzom zastawia sie lodowa kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-12#21-32-56.txt  fiz. 6869+1  -  mianownik karzel (biernik: karla)
+=Masywny dlugoreki karzel|porecznym stalowym morgensternem
+Masywny dlugoreki karzel wyprowadza uderzenie porecznym stalowym morgensternem, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-11#20-20-56.txt  fiz. 13591+3  -  przeciwnik o imieniu (jedno slowo) - to mob, nie najemnik
+=Mastah|bojowym posrebrzanym gwiazdzistym mlotem otoczonym delikatna blekitna poswiata
+Mastah wyprowadza uderzenie bojowym posrebrzanym gwiazdzistym mlotem otoczonym delikatna blekitna poswiata, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata. Kulawy wlochaty karzel wyprowadza uderzenie czarnym graniastym starym mlotem, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 8895+2  -  ozdobnik: krecac mlynka drzewcem
+=Dumny wladczy hobgoblin|polyskujaca ciernista wlocznia
+Dumny wladczy hobgoblin krecac mlynka drzewcem wyprowadza pchniecie polyskujaca ciernista wlocznia, ktorym bardzo ciezko rani Gorzoma w glowe zostawiajac zauwazalna rane. Zranione miejsce pokrywa sie gruba warstwa lodowych sopli.
+
+# 2026-09-11#20-20-56.txt  fiz. 5560+1  -  ozdobnik BEZ imieslowu: oszczednym ruchem nadgarstka
+=Dumny wladczy hobgoblin|polyskujaca blekitna szabla otoczona nikla blekitna poswiata
+Dumny wladczy hobgoblin oszczednym ruchem nadgarstka wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, ktorym lekko rani Gorzoma w korpus zostawiajac nikla ranke.
+
+# 2026-09-14#09-08-30.txt  fiz. 8159+2  -  ozdobnik z przyslowkiem: blyskawicznie skracajac dystans
+=Dumny wladczy hobgoblin|polyskujaca ciernista wlocznia
+Dumny wladczy hobgoblin blyskawicznie skracajac dystans wyprowadza pchniecie polyskujaca ciernista wlocznia, ktorym dotkliwie rani Gorzoma w lewe ramie zostawiajac nikla ranke. Rana pokrywa sie warstwa lodu.
+
+# 2026-09-12#21-32-56.txt  fiz. 931+2  -  Eoman: z szybkiego wypadu (BEZ imieslowu; bez spisu dawalo moba 'Eoman z szybkiego wypadu')
+=Eoman|kuta dziwerowana szabla otoczona wyrazna zolta poswiata
+Eoman z szybkiego wypadu wyprowadza ciecie kuta dziwerowana szabla otoczona wyrazna zolta poswiata, ktorym rani Gorzoma w prawe ramie, zostawiajac nikla ranke. Male czerwone plomienie splywaja z klingi i wnikaja w glab rany.
+
+# 2026-09-12#21-32-56.txt  fiz. 854+2  -  Eoman: wykonujac oszczedny ruch nadgarstkiem
+=Eoman|kuta dziwerowana szabla
+Eoman wykonujac oszczedny ruch nadgarstkiem wyprowadza ciecie kuta dziwerowana szabla, ktorym dotkliwie rani cie w glowe, zostawiajac zauwazalna rane. Male czerwone plomienie splywaja z klingi i wnikaja w glab rany.
+
+# 2026-09-12#21-32-56.txt  fiz. 318+2  -  prefiks [1] + ozdobnik: krecac mlynka ostrzem
+=Lysy brodaty czlowiek|kuta dziwerowana szabla otoczona wyrazna zolta poswiata
+[1] Lysy brodaty czlowiek krecac mlynka ostrzem wyprowadza ciecie kuta dziwerowana szabla otoczona wyrazna zolta poswiata, ktorym rani Gorzoma w glowe, zostawiajac niewielka rane. Male czerwone plomienie splywaja z klingi i wnikaja w glab rany.
+
+# 2026-09-12#22-38-24.txt  fiz. 360+1  -  prompt '> ' przyklejony do linii
+=Kulawy wlochaty karzel|porecznym stalowym morgensternem
+> Kulawy wlochaty karzel wyprowadza uderzenie porecznym stalowym morgensternem, lecz Gorzom pewnie paruje je polyskujaca blekitna szabla otoczona nikla blekitna poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 22245+1  -  prompt '> ' przyklejony do linii
+=Stary brzydki gobor|masywnym stalowym trojzebem
+> Stary brzydki gobor wyprowadza pchniecie masywnym stalowym trojzebem, lecz Gorzom pewnie paruje je polyskujaca blekitna szabla otoczona nikla blekitna poswiata.
+
+# 2026-09-14#21-10-36.txt  fiz. 711+1  -  Gorzom bez ozdobnika
+-najemnik
+Gorzom wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, lecz wysoki krwistooki minotaur szczesliwie paruje je dluga ostra halabarda.
+
+# 2026-09-15#08-21-29.txt  fiz. 888+1  -  Gorzom z ozdobnikiem
+-najemnik
+Gorzom machajac na odlew ostrzem wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, ktorym rani ogromnego posepnego minotaura w lewe udo zostawiajac nikla ranke.
+
+# 2026-09-14#09-08-30.txt  fiz. 11+1  -  Wyprowadzasz - druga osoba, nie mob
+-brak
+Wyprowadzasz ciecie dlugim lsniacym mieczem otoczonym wyrazna czarna poswiata, lecz wielki potezny minotaur szczesliwie paruje je ozdobnym starozytnym buzdyganem.
+
+# 2026-09-11#11-21-46.txt  fiz. 2687+2  -  [1] Oszczednym ruchem nadgarstka wyprowadzasz - Ty z ozdobnikiem i prefiksem
+-brak
+[1] Oszczednym ruchem nadgarstka wyprowadzasz ciecie krotkim blekitnym gladiusem, ktorym dotkliwie ranisz rogatego koszmarnego uruka w glowe zostawiajac niewielka rane. Niebieskie iskry splywaja z klingi i wnikaja wglab rany.
+
+# 2026-09-14#09-08-30.txt  fiz. 1833+1  -  lewa lapa
+-zwierze
+Wsciekly niebezpieczny piekielny ogar wyprowadza uderzenie lewa lapa, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 1818+1  -  najezona zebami paszcza
+-zwierze
+Wsciekly niebezpieczny piekielny ogar wyprowadza pchniecie najezona zebami paszcza, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 2451+1  -  koscista piescia
+-zwierze
+Czerwonooki klekoczacy szkielet wyprowadza uderzenie koscista piescia, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-14#09-08-30.txt  fiz. 88+2  -  'tnie X bronia w miejsce' - kolejnosc bron/cel niestala
+-brak
+Gorzom tnie wielkiego poteznego minotaura polyskujaca blekitna szabla otoczona nikla blekitna poswiata w prawa golen nie wyrzadzajac mu zadnej krzywdy, drobne iskierki wyladowan trzeszcza w ranie.
+
+# 2026-09-11#11-21-46.txt  fiz. 157+2  -  'nacina cie bronia' - FALSZYWA SKLEJKA rozwin_log: w srodku jest osobne zdanie 'wyprowadza', ale w strumieniu to dwie linie
+-brak
+Zawistny krepy ork z latwoscia powierzchownie nacina cie czarna ciezka szabla trafiajac w korpus. Nikczemny chudy ork wyprowadza ciecie czarna ciezka szabla, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.

@@ -177,6 +177,17 @@ if pierscien then
   rowne(#pierscien.efekty, 1, "pierscien: jeden efekt")
   ok((pierscien.slotyBizuterii or ""):find("kciuk prawej dloni", 1, true) ~= nil,
      "pierscien: lista palcow sklejona z kilku linii")
+  -- OB-2: wzorzec czytal ze SKLEJONEGO ogona bloku zachlannym "(.+)%.", wiec
+  -- dociagal do OSTATNIEJ kropki w calym ogonie - a za lista palcow stoi
+  -- jeszcze "Jest otoczony nikla szara poswiata." i sekcja efektow.
+  ok((pierscien.slotyBizuterii or ""):find("poswiata", 1, true) == nil,
+     "pierscien: lista slotow nie polyka linii o poswiacie (OB-2)")
+  rowne(pierscien.slotyBizuterii,
+        "kciuk prawej dloni, na palec wskazujacy prawej dloni, na srodkowy palec prawej dloni, "
+        .. "na serdeczny palec prawej dloni, na maly palec prawej dloni, na kciuk lewej dloni, "
+        .. "na palec wskazujacy lewej dloni, na srodkowy palec lewej dloni, "
+        .. "na serdeczny palec lewej dloni i na maly palec lewej dloni",
+        "pierscien: lista slotow konczy sie na ostatnim palcu")
 end
 
 local obraczka = wg["wypalana drewniana splugawiona obraczka otoczona nikla szara poswiata"]
@@ -389,6 +400,134 @@ rowne(chwyt("Zauwazasz, iz ten mlot jest przystosowany do chwytania w dowolnej r
 -- Opis butow tez zawiera slowo "przystosowane" - i nie moze udawac chwytu.
 rowne(chwyt("Pomimo ich dosc sporej masy, buty sa wygodne i przystosowane do roznych warunkow pogodowych."),
       nil, "'przystosowane do roznych warunkow' to nie chwyt")
+
+-- OB-3a. Bron dwureczna ma INNY SZYK ZDANIA: nie ma w nim ani przyimka "w",
+-- ani slowa "rece", wiec wzorzec wyzej nie pasowal i pole zostawalo puste
+-- PO CICHU. W logu z 14.09.2026 takich zdan jest 4 na 8 zdan o chwycie.
+rowne(chwyt("Zauwazasz, iz ten miecz jest przystosowany do chwytania oburacz."),
+      "oburacz", "miecz dwureczny: chwyt OBURACZ (zdanie bez slowa 'rece')")
+rowne(chwyt("Zauwazasz, iz ten topor jest przystosowany do chwytania oburacz."),
+      "oburacz", "topor: chwyt oburacz")
+
+-- ===========================================================================
+print("\n-- bizuteria: sloty koncza sie na kropce, nie na koncu bloku --")
+-- ===========================================================================
+-- OB-2 na drugim wariancie wzorca ("mozna JA zalozyc") i na bloku z innego
+-- dnia. Linie przepisane doslownie z logu z 14.09.2026 (fiz. 3906-3922),
+-- juz bez zawijania na 100 znakach - trigger dostaje je wlasnie w calosci.
+local bransoleta = wl.ocen.przedmiot({
+  "Starannie oceniasz srebrna wysadzana bransolete otoczona nikla szara poswiata.",
+  "Patrzysz na srebrna wysadzana bransolete otoczona nikla szara poswiata, bardzo popularna ozdobe noszona przez ludzi pustyni i nie tylko. Wysadzana wstega wykonana ze srebra jest tez wygodnym srodkiem platniczym w momencie gdy zabraknie monet lub innej twardej waluty. W wielu miejscach bransolety takie nosi sie zamiast obraczek jako symbol przywiazania.",
+  "",
+  "Oceniasz, ze srebrna wysadzana bransoleta otoczona nikla szara poswiata wazy 400 gramow, zas jej objetosc wynosi 5 mililitrow.",
+  "Wydaje ci sie, ze jest warta 4 zlote i 40 srebrnych monet.",
+  "Wyglada na to, ze moglaby ci jeszcze bardzo dlugo sluzyc. [3-7 dni]",
+  "Wydaje sie, ze mozna ja zalozyc na prawy nadgarstek, na lewy nadgarstek, na prawa kostke, na lewa kostke, na prawy biceps i na lewy biceps.",
+  "Jest otoczona nikla szara poswiata.",
+})
+ok(bransoleta ~= nil, "bransoleta rozebrana")
+if bransoleta then
+  rowne(bransoleta.rodzaj, "bizuteria", "bransoleta: rodzaj")
+  rowne(bransoleta.slotyBizuterii,
+        "prawy nadgarstek, na lewy nadgarstek, na prawa kostke, na lewa kostke, "
+        .. "na prawy biceps i na lewy biceps",
+        "bransoleta: sloty ucinaja sie na kropce (OB-2)")
+  rowne(bransoleta.poswiata, "nikla szara",
+        "bransoleta: linia o poswiacie nadal czytana osobno, nie wciagnieta w sloty")
+end
+
+-- ===========================================================================
+print("\n-- mob: chwyt 'oburacz' i pancerz przeciwnika --")
+-- ===========================================================================
+-- OB-3b i OB-9. Blok przepisany doslownie z logu z 14.09.2026 (fiz. 29727-29743),
+-- razem z akapitem opisu - to on jest tu najwazniejszy jako proba kontrolna:
+-- pada w nim slowo "zbroje", a mimo to nie ma prawa trafic do pancerza.
+local gobor = wl.ocen.mob({
+  "Przygladasz sie z bliska silnemu wielkiemu goborowi.",
+  "",
+  "Patrzysz na najwiekszego i zapewne najgrozniejszego gobora, jakiego kiedykolwiek widziales. Osobnik ten jest niezwykle umiesniony, a jego ruchy zdradzaja niepospolita zrecznosc slabo maskowana przez ciezka zbroje. Z cala pewnoscia nie jest to latwy przeciwnik. Dochodzisz do wniosku, ze najlepiej dla ciebie byloby opuscic to miejsce.",
+  "Jest on troszke wyzszy od ciebie.",
+  "Walczy z toba.",
+  "Wyglada na to, ze jest w pelni zdrow.",
+  "Trzyma oburacz bojowy potezny mlot.",
+  "Jego lewe przedramie oslania matowy niewielki puklerz. Glowe ochrania mu matowy solidny helm, tulow - matowy solidny kirys otoczony delikatna szara poswiata, ramiona - matowa wytrzymala para naramiennikow, golenie - matowa solidna para nagolennikow natomiast stopy - ciezka wytrzymala para butow. Na prawym przedramieniu zauwazasz czesciowo przyslonieta matowa solidna kolczuge natomiast na udach - kolcza czerniona pare spodenek.",
+  "",
+  "Oceniasz, ze silny wielki gobor wazy 190 kilogramow, zas jego objetosc wynosi 200 litrow.",
+})
+ok(gobor ~= nil, "gobor rozebrany")
+if gobor then
+  rowne(gobor.klucz, "silny wielki gobor", "gobor: klucz z mianownika")
+  rowne(gobor.waga, 190000, "gobor: waga")
+  -- Przed poprawka lista broni zostawala PUSTA: "Trzyma oburacz X." ma slowo
+  -- chwytu PRZED nazwa, a stary wzorzec szukal "... w <ktorej> rece" za nia.
+  rowne(#gobor.bronie, 1, "gobor: bron znaleziona mimo szyku 'Trzyma oburacz ...' (OB-3b)")
+  rowne(gobor.bron, "bojowy potezny mlot", "gobor: nazwa broni bez slowa chwytu")
+  rowne(gobor.bronie[1].reka, "oburacz", "gobor: chwyt zapisany jako 'oburacz'")
+
+  -- OB-9: w jednym zdaniu stoi po kilka przedmiotow - tnie je przecinek
+  -- i slowo "natomiast", a miejsce kazdego kolejnego stoi przed myslnikiem.
+  rowne(#gobor.pancerz, 8, "gobor: osiem sztuk pancerza z trzech zdan (OB-9)")
+  local oczekiwany = {
+    { "matowy niewielki puklerz",                             "lewe przedramie" },
+    { "matowy solidny helm",                                  "Glowe" },
+    { "matowy solidny kirys otoczony delikatna szara poswiata", "tulow" },
+    { "matowa wytrzymala para naramiennikow",                 "ramiona" },
+    { "matowa solidna para nagolennikow",                     "golenie" },
+    { "ciezka wytrzymala para butow",                         "stopy" },
+    { "matowa solidna kolczuge",                              "prawym przedramieniu" },
+    { "kolcza czerniona pare spodenek",                       "udach" },
+  }
+  for i, para in ipairs(oczekiwany) do
+    local p = gobor.pancerz[i] or {}
+    rowne(p.nazwa, para[1], "gobor: pancerz[" .. i .. "] nazwa")
+    rowne(p.miejsce, para[2], "gobor: pancerz[" .. i .. "] miejsce")
+  end
+end
+
+-- Cztery szyki zdania o pancerzu naraz - z materialu, ktory juz lezy w repo.
+-- Gorzom ma "Jego X oslania Y", "Glowe ochrania mu Y natomiast Z - W"
+-- i "Na X zauwazasz czesciowo przyslonieta Y" w JEDNEJ linii gry.
+if gorzom then
+  rowne(#gorzom.pancerz, 4, "Gorzom: cztery sztuki pancerza z trzech zdan w jednej linii")
+  rowne(gorzom.pancerz[1].nazwa, "plomienista kunsztowna pawez otoczona delikatna szara poswiata",
+        "Gorzom: 'Jego ... oslania ...'")
+  rowne(gorzom.pancerz[1].miejsce, "lewe ramie, tulow, lewe przedramie, lewa dlon, uda i golenie",
+        "Gorzom: miejsce bywa wyliczeniem z przecinkami")
+  rowne(gorzom.pancerz[3].nazwa, "ciezka wytrzymala para butow", "Gorzom: czlon po 'natomiast'")
+  rowne(gorzom.pancerz[3].miejsce, "stopy", "Gorzom: miejsce czlonu po 'natomiast'")
+  rowne(gorzom.pancerz[4].nazwa, "pelna czarna zbroje plytowa otoczona nikla szara poswiata",
+        "Gorzom: 'Na ... zauwazasz czesciowo przyslonieta ...'")
+end
+
+-- Liczba mnoga czesci ciala: "Uda i golenie OCHRANIAJA mu ...".
+if goblin then
+  rowne(#goblin.pancerz, 3, "goblin: trzy sztuki pancerza")
+  rowne(goblin.pancerz[2].nazwa, "kolcze lekkie spodenki", "goblin: 'ochraniaja mu' (l. mnoga)")
+  rowne(goblin.pancerz[2].miejsce, "Uda i golenie", "goblin: miejsce przy l. mnogiej")
+end
+
+-- Wlasna postac: gra mowi "splywa CI", nie "splywa mu".
+if ja then
+  rowne(#ja.pancerz, 2, "wlasna postac: dwie sztuki pancerza")
+  rowne(ja.pancerz[1].nazwa, "postrzepiony upiorny plaszcz otoczony nikla szara poswiata",
+        "wlasna postac: 'splywa ci ...' (druga osoba)")
+  rowne(ja.pancerz[2].miejsce, "dloniach", "wlasna postac: rekawiczki na dloniach")
+end
+
+-- Proba kontrolna w druga strone i wazniejsza: zdania z tymi samymi
+-- czasownikami, ktore pancerzem NIE SA. Obie przepisane doslownie z logu
+-- z 14.09.2026 - pierwsza pada tam 459 razy, druga siedzi w opisie broni.
+local kontrola = wl.ocen.mob({
+  "Przygladasz sie z bliska silnemu wielkiemu goborowi.",
+  "",
+  "Niebieskie iskry splywaja z klingi i wnikaja wglab rany.",
+  "Miast jelca reke oslaniaja cztery wygiete w polokregi krysztalowe palce, ze zlaczenia ktorych wyrasta przedziwne ostrze.",
+  "Wysoki, oslaniajacy szyje przed wiatrem kolnierz pokryto misternymi zdobieniami.",
+  "",
+  "Oceniasz, ze silny wielki gobor wazy 190 kilogramow, zas jego objetosc wynosi 200 litrow.",
+})
+rowne(#(kontrola and kontrola.pancerz or {}), 0,
+      "iskry z klingi i opis jelca nie sa pancerzem")
 
 -- ===========================================================================
 print("")

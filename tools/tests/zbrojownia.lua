@@ -430,6 +430,94 @@ rowne(zb.przedmioty:ile(), przedZiolem + 1, "bez flagi ten sam wpis wchodzi")
 zb.przedmioty:usun{ klucz = "poduszkowaty pekaty grzyb" }
 
 -- ===========================================================================
+print("\n-- klucz gatunkowy (log z 14.09.2026) --")
+-- ===========================================================================
+-- Warlock indywidualizuje moby przymiotnikami: 98 roznych nazw na 162 zabicia
+-- przy dziewieciu gatunkach. Baza szukajaca po pelnej nazwie rozpoznawala moba
+-- w 58% zabic; po gatunku rozpoznaje w 96% (zmierzone na prawdziwej bazie
+-- uzytkownika, 623 wiersze, 217 zabic z logu).
+--
+-- Nie czyscimy tabeli - tak jak reszta tego pliku mierzymy PRZYROSTY,
+-- a nazwy mobow sa z logu i nie kolidowaly z wczesniejszymi.
+
+zb.zapiszLup(wl.lup.linia(
+  "Cialo dlugowlosego chudego hobgoblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci wysokiej wojskowej pary butow i krotkiej bojowej wloczni."))
+
+-- Zapytanie o INNY okaz tego samego gatunku: pelna nazwa nie pasuje, gatunek tak.
+local inny = zb.coWypadaZ("czerwonookiego doswiadczonego hobgoblina")
+rowne(#inny, 2, "inny okaz tego samego gatunku - obie rzeczy znalezione")
+if #inny > 0 then
+  rowne(inny[1].trafienie, "gatunkowe", "oznaczone jako trafienie gatunkowe")
+  rowne(inny[1].zrodlo, "dlugowlosego chudego hobgoblina", "widac, u KTOREGO okazu")
+end
+
+-- Ten sam okaz - trafienie ma byc DOKLADNE i stac przed gatunkowym.
+local ten = zb.coWypadaZ("dlugowlosego chudego hobgoblina")
+ok(#ten > 0, "ten sam okaz rozpoznany")
+if #ten > 0 then
+  rowne(ten[1].trafienie, "dokladne", "dokladne bije gatunkowe")
+end
+
+-- NAJWAZNIEJSZE: hobgobor nie ma dostac wyposazenia hobgoblina. To 90 ze 162
+-- zabic w sesji, a te dwa gatunki nie maja ANI JEDNEJ wspolnej czesci
+-- wyposazenia. Na tym wywracal sie wl.lup.rdzen - oba daja "hob".
+rowne(#zb.coWypadaZ("silnego wladczego hobgobora"), 0,
+      "hobgobor NIE dostaje rzeczy hobgoblina")
+
+-- Szukanie po slowie: "gobor" jest podciagiem "hobgobora", wiec zwykle
+-- szukanie podciagiem laczylo te gatunki.
+zb.zapiszLup(wl.lup.linia(
+  "Cialo wrzeszczacego wladczego hobgobora rozklada sie, pozostawiajac po sobie smetne resztki, w postaci glebokiego mosieznego helmu i krotkiego szarego kirysu."))
+rowne(#zb.coWypadaZ("gobor"), 0, "szukanie 'gobor' nie lapie hobgobora")
+ok(#zb.coWypadaZ("hobgobor") > 0, "szukanie 'hobgobor' lapie hobgobora")
+
+-- Lup Z CIALA (rzeczy noszone przy sobie) NIE uogolnia sie na gatunek:
+-- zmierzone 18 przeciekow na 49 - klejnoty chodza po 4-8 gatunkach naraz.
+zb.zapiszLup(wl.lup.linia(
+  "Bierzesz zdobiony zloty pierscien z ciala jednookiego mlodego minotaura."))
+rowne(#zb.coWypadaZ("wielkiego poteznego minotaura"), 0,
+      "rzeczy z ciala nie rozlewaja sie na gatunek")
+
+-- Wpis niepewny (dopiety po rytuale) tez nie idzie sciezka gatunkowa -
+-- to domysl o jednym mobie, nie wiedza o gatunku.
+zb.znaleziska:dodaj{
+  klucz = "", nazwa = "widmowy dlugi miecz", rdzen = wl.lup.rdzen("widmowy dlugi miecz"),
+  zrodlo = "widmowego niebezpiecznego rycerza", skad = "rozklad", ile = 1,
+  pewne = 0, gatunek = wl.lup.gatunek("widmowego niebezpiecznego rycerza"),
+  obszar = "", lokacja = "", idLokacji = "",
+}
+rowne(#zb.coWypadaZ("zlotego dumnego rycerza"), 0,
+      "wpis niepewny nie rozlewa sie na gatunek")
+
+-- ===========================================================================
+print("\n-- rozklad bez rzeczy i pojemniki swiata --")
+-- ===========================================================================
+local przedPustym = zb.znaleziska:ile()
+zb.zapiszLup(wl.lup.linia(
+  "Cialo muskularnego czujnego piekielnego ogara rozklada sie, pozostawiajac po sobie tylko smetne resztki."))
+rowne(zb.znaleziska:ile(), przedPustym + 1, "pusty rozklad zostawia slad w bazie")
+
+-- Znacznik "nic nie nosil" nie moze udawac przedmiotu w podpowiedzi.
+local pustyWynik = zb.wartoZabrac("dobrze zbudowanego zwinnego piekielnego ogara")
+rowne(pustyWynik.nieocenione, 0, "znacznik pustego rozkladu nie udaje przedmiotu")
+rowne(#pustyWynik.warte, 0, "i nie ma czego brac")
+
+-- Rzecz z urny nie moze zostac dopieta do swiezo pochowanego moba: zrodlo jest
+-- znane i NIE jest nim mob. Przy starym wzorcu nazwa urny wklejala sie
+-- dodatkowo do nazwy przedmiotu.
+zb.zapamietajRytual("widmowego niebezpiecznego rycerza")
+zb.zapiszLup(wl.lup.linia(
+  "Bierzesz lodowa kunsztowna pawez otoczona delikatna szara poswiata z ofiarnej poteznej urny."))
+local pawez = zb.znaleziska:jeden{ rdzen = wl.lup.rdzen("lodowa kunsztowna pawez otoczona delikatna szara poswiata") }
+ok(pawez ~= nil, "przedmiot z urny zapisany")
+if pawez then
+  rowne(pawez.skad, "skrzynia", "skad = skrzynia, NIE rytual")
+  rowne(pawez.zrodlo, "", "zadnego moba nie przypisano")
+  rowne(pawez.nazwa, "lodowa kunsztowna pawez otoczona delikatna szara poswiata",
+        "nazwa bez doklejonej nazwy urny")
+end
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")

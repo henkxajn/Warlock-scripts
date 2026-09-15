@@ -108,6 +108,78 @@ function lup.toSamo(a, b)
 end
 
 -- ===========================================================================
+-- Gatunek moba
+-- ===========================================================================
+-- Warlock indywidualizuje moby przymiotnikami: w sesji z 14.09.2026 na 162
+-- zabicia przypadlo 98 ROZNYCH pelnych nazw, a gatunkow bylo dziewiec.
+-- Baza szukajaca po pelnej nazwie rozpoznaje wiec moba prawie nigdy.
+--
+-- Gatunek to OSTATNIE slowo nazwy. Sprawdzone recznie na wszystkich 98 nazwach:
+-- "splugawionego" i "piekielnego" wchodza PRZED slowo gatunkowe, wiec nie ma
+-- wyjatku od tej reguly.
+--
+-- Nazwa przychodzi w bierniku ("Zabiles <mob>") albo dopelniaczu ("z ciala
+-- <mob>"). Dla mobow zywotnych obie formy sa takie same; dla nieozywionych
+-- roznia sie jedna koncowa samogloska ("szkielet"/"szkieletu", "widmo"/"widma").
+-- Dlatego zdejmujemy JEDNA koncowa samogloske.
+--
+-- NIE liczymy tego przez lup.rdzen. Rdzen ucina slowo do trzech znakow,
+-- a "hobgoblina" i "hobgobora" maja te same trzy pierwsze znaki ("hob").
+-- Zmierzone na logu z 14.09.2026: to 90 ze 162 zabic - ponad polowa sesji
+-- trafilaby do jednego worka, mimo ze te dwa gatunki nie maja ANI JEDNEJ
+-- wspolnej czesci wyposazenia (hobgoblin nosi skorzana koszule i wlocznie,
+-- hobgobor mosiezny helm i kirys). Tak samo lup.toSamo, ktore dla tej pary
+-- zwraca true - wspolny przedrostek "hobgob" ma 6 znakow przy progu 5.
+--
+-- Klucz gatunkowy porownuje slowa DOKLADNIE, po zdjeciu jednej koncowki.
+--
+-- MIANOWNIK (od 15.09.2026). Linie walki ("<Mob> wyprowadza ciecie ...",
+-- modules/walka.lua) i wynik "ocen <mob>" podaja moba w MIANOWNIKU. Dla
+-- mobow zywotnych mianownik to biernik bez koncowego "a" ("minotaur" /
+-- "minotaura"), wiec ta sama regula daje ten sam klucz. Zmierzone na
+-- wszystkich 13 logach w profilu (79 116 linii): 30 gatunkow w mianowniku,
+-- 28 w bierniku, klucz rozny tylko dla dwu:
+--   * "ozywieniec" / "ozywienca" - ruchome "e" w przyrostku -ec;
+--   * "karzel" / "karla" - ruchome "e" i rz->r naraz.
+--   Obie to REGULARNA odmiana polskich rzeczownikow meskich z ruchomym "e"
+--   w ostatniej sylabie (po zdjeciu ogonkow):
+--     "-rzec" / "-rzel"  ->  "-rc" / "-rl"   medrzec/medrca, starzec/starca,
+--                                            dworzec/dworca, karzel/karla,
+--                                            orzel/orla
+--     "-iec"             ->  "-c"            ozywieniec/ozywienca, jeniec/jenca,
+--                                            kupiec/kupca, chlopiec/chlopca
+--     "-ec"              ->  "-c"            wisielec/wisielca, strzelec/strzelca
+--   Innych koncowek ("-el", "-ek") NIE ruszamy: przyjaciel/przyjaciela,
+--   fotel/fotela nie traca "e", wiec regula bylaby zgadywaniem.
+--   Zadne slowo z biernika ani dopelniacza nie konczy sie na "-ec" / "-rzel"
+--   (sprawdzone na 575 wierszach prawdziwej bazy i na wszystkich logach),
+--   wiec reguly nie ruszaja kluczy juz zapisanych. Zmierzony zysk: karzel to
+--   205 linii walki i 31 zabic, ozywieniec 150 linii i 11 zabic.
+
+local SAMOGLOSKI = { a = true, e = true, i = true, o = true, u = true, y = true }
+
+function lup.gatunek(nazwa)
+  local n = wl.txt.norm(nazwa)
+  if n == "" then return "" end
+  local ostatnie = n:match("(%S+)%s*$") or n
+  if #ostatnie >= 4 and SAMOGLOSKI[ostatnie:sub(-1)] then
+    return ostatnie:sub(1, #ostatnie - 1)
+  end
+  -- mianownik z ruchomym "e" (patrz komentarz wyzej)
+  local koncowka = ostatnie:sub(-4)
+  if #ostatnie >= 6 and (koncowka == "rzec" or koncowka == "rzel") then
+    return ostatnie:sub(1, #ostatnie - 4) .. "r" .. ostatnie:sub(-1)
+  end
+  if #ostatnie >= 6 and ostatnie:sub(-3) == "iec" then
+    return ostatnie:sub(1, #ostatnie - 3) .. "c"
+  end
+  if #ostatnie >= 5 and ostatnie:sub(-2) == "ec" then
+    return ostatnie:sub(1, #ostatnie - 2) .. "c"
+  end
+  return ostatnie
+end
+
+-- ===========================================================================
 -- Podzial wyliczenia przedmiotow
 -- ===========================================================================
 -- "A, B, C i D"  ->  { A, B, C, D }
@@ -136,9 +208,33 @@ end
 -- Rozbior linii
 -- ===========================================================================
 -- Zwraca nil, gdy linia nie jest komunikatem o lupie. Inaczej rekord:
---   rodzaj    "rozklad" | "cialo" | "ziemia" | "pojemnik"
---   zrodlo    nazwa moba (dla "rozklad" i "cialo")
+--   rodzaj    "rozklad" | "rozklad-pusty" | "cialo" | "ziemia"
+--             | "pojemnik" (wlasny plecak) | "skrzynia" (pojemnik swiata)
+--             | "rytual"
+--   zrodlo    nazwa moba (dla "rozklad", "rozklad-pusty", "cialo", "rytual")
+--   pojemnik  nazwa pojemnika (dla "pojemnik" i "skrzynia")
 --   rzeczy    lista nazw przedmiotow
+
+-- Czy fraza po "z " nazywa pojemnik, a jesli tak - czyj?
+--
+-- Lista jest CELOWO krotka: sa w niej wylacznie rzeczowniki, ktore naprawde
+-- padly w logach (plecak, skrzynia, urna). Dopisywanie "typowych" pojemnikow
+-- byloby zgadywaniem brzmienia komunikatow, a tego w tym projekcie nie robimy.
+-- Nierozpoznany pojemnik zwraca nil i linia idzie dalej, do przypadku "ziemia".
+local POJEMNIKI = {
+  { rdzen = "plecak", rodzaj = "pojemnik" },   -- wlasny - przekladanie
+  { rdzen = "skrzyn", rodzaj = "skrzynia" },   -- swiata - prawdziwe nabycie
+  { rdzen = "urn",    rodzaj = "skrzynia" },
+}
+
+function lup.rodzajPojemnika(fraza)
+  local ostatnie = wl.txt.norm(fraza):match("(%S+)%s*$")
+  if not ostatnie then return nil end
+  for _, p in ipairs(POJEMNIKI) do
+    if ostatnie:sub(1, #p.rdzen) == p.rdzen then return p.rodzaj end
+  end
+  return nil
+end
 
 function lup.linia(tekst)
   local l = wl.txt.clean(tekst):gsub("^[>%s]+", "")
@@ -159,6 +255,16 @@ function lup.linia(tekst)
     return { rodzaj = "rozklad", zrodlo = mob, rzeczy = lup.rozdziel(lista) }
   end
 
+  -- 1b. Rozklad ciala, ale mob nic nie nosil. To TEZ jest wiedza: nastepnym
+  --     razem nie ma na co czekac ani czego szukac na ziemi. W sesji z 14.09
+  --     dziewiec zdarzen na 84 (11%) - same bestie: piekielny ogar, nietoperz.
+  --     Bez tego przypadku lup.linia zwracala nil i zdarzenie przepadalo.
+  local pusty = l:match(
+    "^Cialo%s+(.-)%s+rozklada sie, pozostawiajac po sobie tylko smetne resztki%.$")
+  if pusty then
+    return { rodzaj = "rozklad-pusty", zrodlo = pusty, rzeczy = {} }
+  end
+
   -- 2. Lup z ciala. Kotwica na "Bierzesz" jest tu konieczna: zdanie rytualu
   --    pogrzebowego takze zawiera "z ciala <mob>".
   local co, kto = l:match("^Bierzesz%s+(.+)%s+z ciala%s+(.+)%.$")
@@ -166,10 +272,31 @@ function lup.linia(tekst)
     return { rodzaj = "cialo", zrodlo = kto, rzeczy = lup.rozdziel(co) }
   end
 
-  -- 3. Z wlasnego pojemnika - przekladanie, nie lup.
-  local coP, pojemnik = l:match("^Bierzesz%s+(.+)%s+z otwartego%s+(.+)%.$")
+  -- 3. Z pojemnika. Trzeba tu rozroznic dwie rzeczy, ktore wygladaja tak samo:
+  --
+  --    a) WLASNY PLECAK - przekladanie, nie lup. Ignorujemy.
+  --    b) POJEMNIK SWIATA (skrzynia, urna) - to JEST nabycie rzeczy, tylko
+  --       zrodlem nie jest mob. Musi trafic do bazy, ale NIE WOLNO go puscic
+  --       sciezka "ziemia", bo ta dopina rzeczy do swiezo pochowanego moba
+  --       (zbrojownia.lua, okno rytualu) i przypisalaby lup ze skrzyni
+  --       przypadkowemu trupowi.
+  --
+  --    Stary wzorzec znal wylacznie "z otwartego" (rodzaj meski/nijaki), wiec:
+  --      - "z otwartej masywnej skrzyni" spadalo do przypadku 4 ("ziemia"),
+  --      - "z ofiarnej poteznej urny" tez - i poniewaz nie ma tam przecinka
+  --        ani samodzielnego " i ", lup.rozdziel niczego nie odcinal, przez co
+  --        do katalogu szla nazwa "lodowa kunsztowna pawez otoczona delikatna
+  --        szara poswiata z ofiarnej poteznej urny" razem z nazwa urny.
+  --      W logu z 14.09 uratowaly nas monety (odsiewa je lup.czyMonety), ale
+  --      z urny wypadla pawez - czyli prawdziwy przedmiot.
+  local coP, pojemnik = l:match("^Bierzesz%s+(.+)%s+z%s+(.+)%.$")
   if coP then
-    return { rodzaj = "pojemnik", pojemnik = pojemnik, rzeczy = lup.rozdziel(coP) }
+    local rodzaj = lup.rodzajPojemnika(pojemnik)
+    if rodzaj then
+      -- "otwartego"/"otwartej" to stan pojemnika, nie czesc jego nazwy.
+      pojemnik = pojemnik:gsub("^otwarte[gj]o?%s+", "")
+      return { rodzaj = rodzaj, pojemnik = pojemnik, rzeczy = lup.rozdziel(coP) }
+    end
   end
 
   -- 4. Podniesione z ziemi. Zrodla nie znamy, ale lokacje owszem.

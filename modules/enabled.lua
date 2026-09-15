@@ -37,6 +37,21 @@ return {
   "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
   "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
 
+  -- Bramka najemnika. Serwer opisuje dzialania Gorzoma W DRUGIEJ OSOBIE,
+  -- slowo w slowo tak samo jak Twoje - w tresci linii nie ma ZADNEGO markera,
+  -- ktory by je odroznial (zmierzone: 106 wystapien w sesji z 14.09.2026).
+  -- Modul nic nie wysyla do gry; wystawia tylko flage wl.najemnik.teraz()
+  -- dla innych modulow, zeby jego pawez nie trafila do katalogu jako Twoja.
+  -- MUSI stac przed walka.lua, ktore z tej flagi korzysta. W grze: "wl najemnik".
+  "najemnik.lua",
+
+  -- Czym bije ktory mob. Czyta linie "<Mob> wyprowadza ciecie <bronia>"
+  -- i odklada pare (mob, bron) do katalogu znalezisk jako skad = "walka" -
+  -- dzieki temu "zb z [mob]" i podpowiedz po zabiciu wiedza o broni ZANIM
+  -- cialo sie rozlozy. Nic nie wysyla do gry. Stoi PO najemnik.lua (odsiewa
+  -- ciosy Gorzoma) i PO zbrojownia.lua (do niej pisze). W grze: "wl walka".
+  "walka.lua",
+
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",

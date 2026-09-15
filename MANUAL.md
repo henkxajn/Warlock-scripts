@@ -289,6 +289,37 @@ komendą, np. `wl alarmy agro`. Najczęstszy jest właśnie `agro` (66 razy
 w sesji z 11.09); reszta odzywa się od raz do kilkudziesięciu razy.
 Wyłączenie obowiązuje do najbliższego `reload`.
 
+### Zbrojownia — co z kogo wypada, zanim to wypadnie
+
+Zestaw uczy się sam, gdy grasz. Do bazy trafia:
+
+- to, co **wypadło z ciała** przy rozkładzie („Cialo … rozklada sie, … w postaci
+  A, B i C") — pełna lista tego, co mob nosił;
+- to, co zobaczysz przez **`ocen [mob]`** na żywym przeciwniku — broń i pancerz;
+- to, **czym mob bije** w walce („Wielki potezny minotaur wyprowadza uderzenie
+  ozdobnym starozytnym buzdyganem") — czyli jego broń, w każdej walce, bez
+  czekania na rozkład.
+
+Baza rozpoznaje moba **po gatunku** (ostatnie słowo nazwy): „Okrutny chudy
+hobgoblin" i „Dumny wladczy hobgoblin" noszą to samo, więc wiedza o jednym
+działa dla drugiego. Splugawione i bossowskie warianty są pokazywane osobno,
+bo noszą co innego.
+
+| komenda | co robi |
+|---|---|
+| `zb z [mob]` | co wypada z tego moba — także od innych okazów tego gatunku (oznaczone „ten sam gatunek") |
+| `wl walka` | czym biją moby, które dziś spotkałeś: ile par rozpoznano, ile odsiano, 10 ostatnich |
+| `wl najemnik` | czy zestaw rozpoznaje Twojego najemnika i ile jego rozkazów widział |
+
+Po zabiciu moba zestaw sam wypisze jedną linijkę, jeśli w bazie jest coś
+wartościowego — albo jeśli mob nosił broń, której **nigdy nie oceniłeś**.
+Ta druga podpowiedź gaśnie po jednym `ocen` tej broni.
+
+> **Najemnik.** Serwer opisuje to, co robi Gorzom, dokładnie tymi samymi
+> słowami co Twoje działania („Masz na sobie…", „Dobywasz…"). Zestaw wie,
+> że po `narozkaz …` kolejne linie do pustej dotyczą jego, a nie Ciebie —
+> dzięki temu jego pawęż nie trafi do bazy jako Twoja.
+
 ---
 
 ## 6. Kiedy coś nie działa

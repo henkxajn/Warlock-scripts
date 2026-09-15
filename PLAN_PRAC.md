@@ -18,6 +18,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2e** | **Alarmy: kolorowanie linii, które nie powinny umknąć** | ✔ **12.09.2026**, 14 wpisów, nic nie wysyła do gry |
 | **2f** | **Zioła: poza zbrojownię, naprawa zielnika w profilu** | ✔ **12.09.2026**, łatka wprowadzona i zweryfikowana |
 | **2g** | **Kolory czarów: gradient siły lancy + błękity leczenia** | ✔ **12.09.2026**, `modules/magia.lua`, trzy kolidujące triggery wyłączone |
+| **2h** | **Zbrojownia II: klucz gatunkowy, bramka najemnika, broń mobów z walki, `ocen [mob]` do bazy** | ✔ **14–15.09.2026**, 9 zestawów testów zielonych — patrz sekcja 2h |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -522,6 +523,72 @@ Kolejność od największego zysku. Nic z tego nie zaczynam bez Twojego „tak".
 6. **Darmowa pogoda dla Kalendarza** — 27 komunikatów o niebie plus jeden
    zachód słońca, za zero komend. Dziś Kalendarz dowiaduje się czegoś o niebie
    tylko po ręcznym `/kal sync`, który padł w całej sesji **raz**.
+
+## 2h. Zbrojownia II — ✔ zrobione 14–15.09.2026
+
+Trzy logi z 14.09 (25 469 linii logicznych) przeszły przez analizę ultracode
+(35 agentów, 26 wniosków potwierdzonych przez sceptyków, 2 obalone), a potem
+budowę. Sesja 14.09 urwała się na limicie tokenów w chwili, gdy dochodził
+ostatni moduł — dokończone 15.09 z transkryptu.
+
+**Co doszło** (wszystko czyta, nic nie wysyła do gry):
+
+- **Klucz gatunkowy** (`modules/wiedza/zbrojownia.lua`, pole `gatunek`
+  w znaleziskach, `wl.lup.gatunek`). 98 nazw mobów → 9 gatunków. Wyszukiwanie
+  idzie dokładne → szukane → gatunkowe, z trzema bezpiecznikami (tylko
+  `skad` z listy `GATUNKOWE`, tylko `pewne = 1`, licznik „nie oceniałem" tylko
+  z trafień dokładnych). Zmierzone na prawdziwej bazie: **rozpoznanie moba po
+  zabiciu 58 % → 96 %**, licznik „nie oceniałem" bez zmian. 521 starych wierszy
+  uzupełnia się samo przy pierwszym `reload`.
+  Pułapki, które trzeba było ominąć: `lup.rdzen` skraca do 3 znaków, więc
+  `hobgoblin`/`hobgobor` zlewały się (90 ze 162 zabić); `gobor` skrócone do
+  `gob` łapało `goblina`; przy zapytaniu wielowyrazowym pojedyncze słowo było
+  prefiksem całej frazy.
+- **Trzy usterki łupu** (`lup.lua`): urna wklejała nazwę pojemnika do nazwy
+  przedmiotu; skrzynia (rodzaj żeński) spadała do gałęzi „ziemia" i mogła
+  zostać przypisana pochowanemu mobowi; „pozostawiajac po sobie **tylko**
+  smetne resztki" (mob nic nie nosił, 9 zdarzeń) nie było rozpoznawane.
+- **`ocen [mob]` przestaje lecieć do kosza** (`ocen.lua`, `zbrojownia_ui.lua`):
+  broń i pancerz żywego przeciwnika trafiają do znalezisk jako `skad = "oglad"`.
+  Do tego `oburacz` jako trzecia wartość pola `reka` (7 z 9 bloków moba
+  z bronią) i pole slotów biżuterii urwane na kropce zdania (było: 400–2000
+  znaków ze śmieciem).
+- **`modules/najemnik.lua`** — bramka „to nie ja, to Gorzom". Serwer opisuje
+  najemnika **w drugiej osobie**, słowo w słowo jak Ciebie; jedyny marker to
+  poprzedzająca linia `Rozkazujesz <imie>: <rozkaz>.` Moduł otwiera okno na tej
+  linii i zamyka na pustej (67/67 odpowiedzi w logu, zero pustych w środku).
+  Wystawia `wl.najemnik.teraz()` i `wl.najemnik.imie`. W grze: `wl najemnik`.
+- **`modules/walka.lua`** — czym bije który mob. Czyta jedno zdanie
+  („`<Mob> wyprowadza ciecie <bronia>`" — 2865 linii, 103 moby na logach
+  z 14.09; 255 mobów, 75 broni na wszystkich 13 logach) i odkłada parę
+  (mob, broń) do znalezisk jako `skad = "walka"`. Zapis tylko przy pierwszym
+  spotkaniu pary (1864 linie → 167 zapisów). Odsiewa najemnika (po imieniu
+  **i** przez bramkę), Ciebie (druga osoba) i części ciała (łapa, paszcza,
+  pięść). Trzynaście ozdobników stylu („krecac mlynka drzewcem", „z szybkiego
+  wypadu") odcinane ze spisu; nieznany imiesłów na „-ac" odcina siatka
+  i zgłasza raz przez `wl.warn`. W grze: `wl walka`.
+  Mianownik podmiotu vs biernik reszty zestawu: `wl.lup.gatunek` dostał
+  reguły ruchomego „e" (`-rzel/-rzec`, `-iec`, `-ec`), zmierzone na parach
+  `karzel/karla` (31 zabić) i `ozywieniec/ozywienca` (11).
+- **Alarm `piesci`** naprawiony wąsko (Ty i najemnik): 0 → 2 trafienia na
+  70 190 liniach, zero fałszywych. Trzeci człon z pierwszej wersji (cios
+  najemnika okiem moba) **usunięty** po kontroli: forma niezaobserwowana,
+  a łapałaby obcych graczy (Mastah, Eoman).
+
+**Testy:** `tools/tests/najemnik.lua` (95 asercji), `tools/tests/walka.lua`
+(124), rozszerzone `lup` (113), `ocen` (182), `zbrojownia` (116). Wzorce
+z `?`/`{n,m}` sprawdza druga droga (`sprawdz_wzorce.py` na surowym logu):
+wszystkie łapią swoje próbki.
+
+**Uwaga o `zb z [mob]` i podpowiedzi po zabiciu:** wiersze z walki mają nazwę
+broni **w narzędniku** („bije zakrzywionym stalowym mieczem") — tak stoi
+w zdaniu. Z katalogiem `ocen` (mianownik) łączy je `lup.rdzen` + `lup.toSamo`,
+sprawdzone na wszystkich 75 broniach z logów. Podpowiedź „nie oceniałem" może
+teraz odzywać się częściej — dla każdego moba, którego broni nie oceniłeś ani
+razu; gaśnie po jednym `ocen` tej broni.
+
+**Czego dalej brak w materiale:** `ob cialo` / `Zauwazasz przy nim` — zero
+w logach z 14.09 (punkt 1 z listy poniżej). Zielarstwo i górnictwo — zero.
 
 ### Czego w logu NIE MA — i co zrobić w grze, żeby powstało
 

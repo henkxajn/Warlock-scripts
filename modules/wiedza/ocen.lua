@@ -478,6 +478,15 @@ function ocen.przedmiot(linie)
   -- gubila chwyt w wiekszosci przypadkow - i to po cichu, bo pole po prostu
   -- zostawalo puste.
   r.reka = tekst:match("przystosowan[ay] do chwytania w%s+(.-)%s+rece%.")
+  if not r.reka then
+    -- Drugi szyk zdania: "Zauwazasz, iz ten miecz jest przystosowany do
+    -- chwytania OBURACZ." - bez przyimka i bez slowa "rece", wiec wzorzec
+    -- wyzej nie pasowal i pole zostawalo puste PO CICHU. W logu z 14.09.2026
+    -- takich zdan jest 4 (na 8 zdan o chwycie w ogole).
+    if tekst:match("przystosowan[ay] do chwytania oburacz") then
+      r.reka = "oburacz"
+    end
+  end
   r.typZbroi, r.zakladaNa = tekst:match("Jest to%s+(.-)%s+i zaklada sie na%s+(.-)%.")
 
   -- Poziom ochrony bywa WIELOSLOWNY ("chroni wyjatkowo zle przed...",
@@ -524,8 +533,12 @@ function ocen.przedmiot(linie)
   local gatunek, lacina = (r.opis or ""):match("Rozpoznajesz, iz jest to%s+(.-)%s+czyli%s+'(.-)'")
   r.gatunek, r.lacina = gatunek, lacina
 
-  r.slotyBizuterii = tekst:match("mozna%s+g[oa]%s+zalozyc na%s+(.+)%.")
-                  or tekst:match("mozna%s+j[ae]%s+zalozyc na%s+(.+)%.")
+  -- Klasa "[^.]+", nie "(.+)": wzorzec czyta ze SKLEJONEGO ogona bloku, wiec
+  -- zachlanne ".+" dociagalo do ostatniej kropki w calym ogonie i do listy
+  -- slotow wpadala jeszcze linia o poswiacie ("...i na maly palec lewej dloni.
+  -- Jest otoczona nikla szara poswiata"). Kropka konczy zdanie o slotach.
+  r.slotyBizuterii = tekst:match("mozna%s+g[oa]%s+zalozyc na%s+([^.]+)%.")
+                  or tekst:match("mozna%s+j[ae]%s+zalozyc na%s+([^.]+)%.")
 
   if ileStatow > 0 or r.reka then
     r.rodzaj = "bron"
@@ -561,6 +574,60 @@ end
 -- goblinowi"), a w ostatniej w MIANOWNIKU ("garbaty dlugoreki goblin").
 -- Do klucza bierzemy mianownik - ten sam, ktorym gra nazywa moba w komunikacie
 -- o zabiciu i w opisie lokacji.
+
+-- --- pancerz przeciwnika ---------------------------------------------------
+-- Blok "ocen <mob>" wypisuje CALY pancerz. Gra robi to na kilka sposobow -
+-- oto wszystkie, ktore udalo sie zmierzyc na logach z 11 i 14.09.2026
+-- (razem dziesiec blokow "ocen <mob>"):
+--
+--   "Jego lewe przedramie oslania matowy niewielki puklerz."
+--   "Glowe ochrania mu ozdobny wytrzymaly helm."
+--   "Uda oraz golenie ochraniaja mu karmazynowe kunsztowne nogawice."  <- mnoga
+--   "Z szyi na ramiona, ... az po golenie splywa mu masywny starozytny plaszcz."
+--   "Z ramion na tulow, ... splywa ci postrzepiony upiorny plaszcz."   <- Ty sam
+--   "Na glowie zauwazasz czesciowo przysloniety starozytny kaptur kolczy."
+--
+-- W JEDNYM zdaniu potrafi stac kilka przedmiotow. Kolejne oddziela przecinek
+-- albo slowo "natomiast", a kazdy nastepny ma wlasne miejsce przed myslnikiem:
+--   "Glowe ochrania mu matowy solidny helm, tulow - matowy solidny kirys,
+--    ramiona - matowa wytrzymala para naramiennikow natomiast stopy - ..."
+--
+-- Pierwsza grupa wzorca to CZESC CIALA, druga - caly ogon zdania.
+--
+-- Uwaga na czasowniki: "oslania" i "splywa" bez %a* na koncu, bo inaczej
+-- lapia opisy przedmiotow ("oslaniajacy szyje kolnierz", "reke oslaniaja
+-- cztery palce") i komunikaty bojowe ("iskry splywaja z klingi" - 652 razy
+-- w logu z 14.09.2026). Zaimek "[mc][ui]" to "mu" (mob) albo "ci" (Ty sam).
+--
+-- Drugi wzorzec ("Twoje ... oslania ...") jest jedynym NIEPOTWIERDZONYM:
+-- w logach nie pada ani razu, bo postac walczy dwoma mieczami i przy "ocen
+-- siebie" nie miala tarczy. Dopisany przez symetrie - gra na pewno odmienia
+-- ten blok przez osobe ("splywa mu" / "splywa ci", "Trzyma" / "Trzymasz").
+-- Na 25 470 liniach logu nie zlapal nic, wiec nie moze niczego popsuc.
+local PANCERZ = {
+  "^Jego%s+(.-)%s+oslania%s+(.+)$",
+  "^Twoj%a*%s+(.-)%s+oslania%s+(.+)$",
+  "^(.-)%s+ochrania%a*%s+[mc][ui]%s+(.+)$",
+  "^(.-)%s+splywa%s+[mc][ui]%s+(.+)$",
+  "^Na%s+(.-)%s+zauwazasz%s+czesciowo%s+przyslonie%a*%s+(.+)$",
+}
+
+-- Tnie ogon zdania na pary "miejsce - przedmiot" i dopisuje je do 'out'.
+-- Pierwszy kawalek myslnika nie ma - to przedmiot dla miejsca z poczatku
+-- zdania. Dalsze kawalki bez myslnika nie maja skad wziac miejsca, wiec
+-- dostaja "" - lepiej puste niz zmyslone.
+local function pancerzZOgona(miejsce, ogon, out)
+  ogon = ogon:gsub("%s+natomiast%s+", ", ")
+  for _, kawalek in ipairs(wl.txt.split(ogon, ", ")) do
+    local gdzie, nazwa = kawalek:match("^(.-)%s+%-%s+(.+)$")
+    if nazwa then
+      out[#out + 1] = { nazwa = nazwa, miejsce = (gdzie:gsub("^na%s+", "")) }
+    else
+      out[#out + 1] = { nazwa = kawalek, miejsce = miejsce }
+      miejsce = ""
+    end
+  end
+end
 
 function ocen.mob(linie)
   local sek = ocen.sekcje(linie)
@@ -638,12 +705,38 @@ function ocen.mob(linie)
     for _, czesc in ipairs(wl.txt.split(zdanieBroni, " oraz ")) do
       czesc = czesc:gsub("^Trzyma%a*%s+", ""):gsub("%.%s*$", "")
       local nazwaBroni, ktora = czesc:match("^(.+)%s+w%s+(%a+)%s+rece$")
+      if not nazwaBroni then
+        -- Drugi szyk zdania, i to z odwrotna KOLEJNOSCIA SLOW: przy broni
+        -- dwureczna gra pisze "Trzyma OBURACZ dlugi widmowy miecz dwureczny."
+        -- - slowo chwytu stoi PRZED nazwa, a slowa "rece" w zdaniu nie ma.
+        -- Dlatego to musi byc osobny wzorzec, nie uogolniony tamten. W logu
+        -- z 14.09.2026: 7 zdan "Trzyma oburacz ..." i 7 "Trzymasz oburacz ...".
+        nazwaBroni = czesc:match("^oburacz%s+(.+)$")
+        if nazwaBroni then ktora = "oburacz" end
+      end
       if nazwaBroni then
         r.bronie[#r.bronie + 1] = { nazwa = nazwaBroni, reka = ktora }
       end
     end
   end
   r.bron = r.bronie[1] and r.bronie[1].nazwa or nil
+
+  -- Pancerz. Idziemy ZDANIAMI (kropka), a nie liniami: sklejony tekst sekcji
+  -- jest odporny na zawijanie, ale w jednej linii gry stoja po trzy zdania
+  -- o pancerzu naraz. Szykow zdania gra ma wiecej, niz zdazylismy zobaczyc,
+  -- wiec zdanie, ktorego nie rozumiemy, po prostu POMIJAMY - nieznana forma
+  -- nie ma prawa zepsuc wagi, zdrowia ani broni.
+  r.pancerz = {}
+  for zdanie in tekstTresci:gmatch("[^.]+") do
+    zdanie = wl.txt.trim(zdanie)
+    for _, wzorzec in ipairs(PANCERZ) do
+      local miejsce, ogon = zdanie:match(wzorzec)
+      if miejsce then
+        pancerzZOgona(miejsce, ogon, r.pancerz)
+        break
+      end
+    end
+  end
 
   -- Najemnik/gracz: dodatkowy ogon po ostatniej pustej linii.
   r.postepy = caly:match("poczynil%s+(.-)%s+%((%d+)/%d+%)%s+postepy")

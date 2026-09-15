@@ -165,6 +165,107 @@ ok(wl.lup.linia("Zabiles wyrosnietego pobliznionego goblina.") == nil,
 ok(wl.lup.linia("Wyprowadzasz ciecie mieczem.") == nil, "linia walki to nie lup")
 
 -- ===========================================================================
+print("\n-- pojemniki swiata: skrzynia i urna (log z 14.09.2026) --")
+-- ===========================================================================
+-- Stary wzorzec znal tylko "z otwartego" (rodzaj meski). Skrzynia jest zenska,
+-- a urna nie ma w nazwie slowa "otwarty" w ogole - obie spadaly do galezi
+-- "ziemia", ktora dopina rzeczy do swiezo pochowanego moba.
+
+local zeSkrzyni = wl.lup.linia(
+  "Bierzesz cztery zlote monety, 32 srebrne monety i wiele miedzianych monet z otwartej masywnej skrzyni.")
+ok(zeSkrzyni ~= nil, "skrzynia (rodzaj zenski) rozpoznana")
+if zeSkrzyni then
+  rowne(zeSkrzyni.rodzaj, "skrzynia", "wlasny rodzaj, NIE 'ziemia'")
+  rowne(zeSkrzyni.pojemnik, "masywnej skrzyni", "z czego wyjete")
+  rowne(#zeSkrzyni.rzeczy, 3, "trzy pozycje")
+end
+
+-- Tu chodzi o cos wiecej niz rodzaj: przy starym wzorcu nazwa urny wklejala sie
+-- do NAZWY PRZEDMIOTU i tak ladowala w katalogu.
+local zUrny = wl.lup.linia(
+  "Bierzesz lodowa kunsztowna pawez otoczona delikatna szara poswiata z ofiarnej poteznej urny.")
+ok(zUrny ~= nil, "urna rozpoznana")
+if zUrny then
+  rowne(zUrny.rodzaj, "skrzynia", "urna to pojemnik swiata, nie ziemia")
+  rowne(zUrny.rzeczy[1], "lodowa kunsztowna pawez otoczona delikatna szara poswiata",
+        "nazwa przedmiotu BEZ doklejonej nazwy urny")
+end
+
+-- Nierozpoznany pojemnik ma przepasc do "ziemia", a nie zgadywac.
+local zNiczego = wl.lup.linia("Bierzesz miedziany gwozdz z pordzewialej podkowy.")
+if zNiczego then
+  rowne(zNiczego.rodzaj, "ziemia", "nieznany rzeczownik nie udaje pojemnika")
+end
+
+-- ===========================================================================
+print("\n-- rozklad ciala bez lupu --")
+-- ===========================================================================
+-- Dziewiec zdarzen na 84 w calym profilu (11%) - same bestie bez ekwipunku.
+-- Wczesniej lup.linia zwracala tu nil i wiedza "ten gatunek nic nie nosi"
+-- przepadala.
+local pusty = wl.lup.linia(
+  "Cialo muskularnego czujnego piekielnego ogara rozklada sie, pozostawiajac po sobie tylko smetne resztki.")
+ok(pusty ~= nil, "rozklad bez rzeczy rozpoznany")
+if pusty then
+  rowne(pusty.rodzaj, "rozklad-pusty", "wlasny rodzaj")
+  rowne(pusty.zrodlo, "muskularnego czujnego piekielnego ogara", "czyje cialo")
+  rowne(#pusty.rzeczy, 0, "zadnych rzeczy")
+end
+
+-- ===========================================================================
+print("\n-- gatunek moba --")
+-- ===========================================================================
+-- 98 roznych nazw na 162 zabicia, a gatunkow dziewiec. Klucz MUSI rozdzielac
+-- hobgoblina od hobgobora: to 90 ze 162 zabic, a te gatunki nie maja ani jednej
+-- wspolnej czesci wyposazenia.
+ok(wl.lup.gatunek("czerwonookiego doswiadczonego hobgoblina")
+   ~= wl.lup.gatunek("silnego wladczego hobgobora"),
+   "hobgoblin =/= hobgobor (na tym wywracal sie lup.rdzen)")
+ok(wl.lup.gatunek("przygarbionego niedoswiadczonego ogra")
+   ~= wl.lup.gatunek("jaskiniowego wielkiego ogryliona"),
+   "ogr =/= ogrylion")
+ok(wl.lup.gatunek("muskularnego krwistookiego splugawionego piekielnego ogara")
+   ~= wl.lup.gatunek("przygarbionego niedoswiadczonego ogra"),
+   "ogar =/= ogr")
+
+-- Dla nieozywionych gra podaje mianownik przy "Zabiles", a dopelniacz
+-- przy opisach walki - to musi byc ten sam gatunek.
+rowne(wl.lup.gatunek("czerwonooki klekoczacy szkielet"),
+      wl.lup.gatunek("czerwonookiego klekoczacego szkieletu"),
+      "szkielet: mianownik == dopelniacz")
+rowne(wl.lup.gatunek("rozwiane migotliwe widmo"),
+      wl.lup.gatunek("rozwianego migotliwego widma"),
+      "widmo: mianownik == dopelniacz")
+rowne(wl.lup.gatunek("barczystego brzydkiego gobora"), "gobor", "gobor")
+rowne(wl.lup.gatunek("czerwonookiego doswiadczonego hobgoblina"), "hobgoblin", "hobgoblin")
+
+-- Bossowie nazwani z imienia sa jednoslowni - maja dostac wlasny klucz.
+rowne(wl.lup.gatunek("Mastaha"), "mastah", "boss z imienia ma wlasny klucz")
+rowne(wl.lup.gatunek(""), "", "pusta nazwa nie wywraca funkcji")
+
+-- MIANOWNIK z linii walki (modules/walka.lua) i z "ocen <mob>". Ruchome "e"
+-- w przyrostku -ec: "ozywieniec" / "ozywienca" (log 2026-09-14#21-34-36,
+-- 150 linii walki i 11 zabic). Bez tej reguly bron ozywienca z walki nie
+-- laczylaby sie z jego rozkladem.
+rowne(wl.lup.gatunek("Odrazajacy atletyczny ozywieniec"),
+      wl.lup.gatunek("odrazajacego atletycznego ozywienca"),
+      "mianownik -iec = biernik -ca (ozywieniec)")
+rowne(wl.lup.gatunek("odrazajacego atletycznego ozywienca"), "ozywienc", "klucz ozywienca")
+rowne(wl.lup.gatunek("Tajemniczy surowy medrzec"), wl.lup.gatunek("tajemniczego surowego medrca"),
+      "mianownik -rzec = biernik -rca (medrzec)")
+rowne(wl.lup.gatunek("samotny wisielec"), wl.lup.gatunek("samotnego wisielca"),
+      "mianownik -ec po l = biernik -ca (wisielec)")
+rowne(wl.lup.gatunek("Wielki potezny minotaur"), wl.lup.gatunek("wielkiego poteznego minotaura"),
+      "mianownik bez koncowki = biernik z -a (minotaur)")
+rowne(wl.lup.gatunek("Masywny dlugoreki karzel"), wl.lup.gatunek("masywnego dlugorekiego karla"),
+      "mianownik -rzel = biernik -rla (karzel; 31 zabic w logach)")
+rowne(wl.lup.gatunek("Masywny dlugoreki karzel"), "karl", "klucz karla")
+-- Koncowek bez regularnej odmiany NIE ruszamy:
+rowne(wl.lup.gatunek("stary przyjaciel"), "przyjaciel", "-iel zostaje (przyjaciel/przyjaciela)")
+rowne(wl.lup.gatunek("Rogaty koszmarny uruk"), "uruk", "-uk zostaje")
+rowne(wl.lup.gatunek("Widmowy niebezpieczny rycerz"), "rycerz", "-rz zostaje (rycerz/rycerza)")
+
+-- ===========================================================================
 print("\n-- liczebniki --")
 -- ===========================================================================
 local n, nazwa = wl.lup.ilosc("cztery splugawione symbole")

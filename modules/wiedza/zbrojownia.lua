@@ -80,10 +80,20 @@ local znaleziska = wl.baza.otworz{
     klucz = "", nazwa = "", rdzen = "", zrodlo = "", skad = "", ile = 0,
     -- pewne = 0 znaczy "dopiete na podstawie rytualu, nie z listy od gry"
     pewne = 1,
+    -- gatunek to ostatnie slowo nazwy moba (wl.lup.gatunek). Warlock
+    -- indywidualizuje moby przymiotnikami - w sesji z 14.09.2026 na 162 zabicia
+    -- przypadlo 98 ROZNYCH pelnych nazw przy dziewieciu gatunkach - wiec
+    -- szukanie po pelnej nazwie rozpoznawalo moba w 57% zabic, a po gatunku
+    -- rozpoznaje w 97%.
+    --
+    -- Liczymy je RAZ, przy zapisie, i trzymamy w polu - zamiast liczyc w locie.
+    -- Powod: zrodlo bywa zapisane w roznej formie (mianownik przy szkieletach),
+    -- a raz uzgodniony klucz nie ma sie zmieniac przy kolejnej poprawce funkcji.
+    gatunek = "",
     obszar = "", lokacja = "", idLokacji = "",
     kiedy = wl.baza.CZAS,
   },
-  indeks = { "klucz", "rdzen", "zrodlo" },
+  indeks = { "klucz", "rdzen", "zrodlo", "gatunek" },
 }
 
 zb.przedmioty = przedmioty
@@ -306,6 +316,7 @@ function zb.zapiszPrzedmiot(r)
       znaleziska:dodaj{
         klucz = r.klucz, nazwa = r.nazwa or "",
         rdzen = wl.lup.rdzen(r.nazwa or ""), skad = "ocen", ile = 1, pewne = 1,
+        gatunek = "",   -- wpis z "ocen" nie ma zrodla, wiec i gatunku
         obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
         idLokacji = gdzie.idLokacji or "",
       }
@@ -421,6 +432,22 @@ local function znanyZRozkladu(rdzen, idLokacji)
   return false
 end
 
+-- Ktore zrodla mowia o WYPOSAZENIU GATUNKU, a nie o jednym okazie.
+--
+-- Zmierzone na prawdziwej bazie (609 wierszy, 49 roznych przedmiotow
+-- z rozkladu): ZERO przedmiotow z rozkladu wystepuje u wiecej niz jednego
+-- gatunku. Hobgoblin ma te same trzy czesci stroju u 25 na 25 cial.
+-- Dla rzeczy branych Z CIALA jest odwrotnie - klejnoty i splugawione symbole
+-- chodza po 4-8 gatunkach naraz (18 przeciekow na 49). Dlatego tylko te
+-- rodzaje wolno uogolniac na gatunek.
+local GATUNKOWE = {
+  ["rozklad"] = true,        -- pelny spis tego, co mob NOSIL
+  ["rozklad-pusty"] = true,  -- ten gatunek nie nosi nic
+  ["oglad"] = true,          -- "ob cialo" / "ocen <mob>" - spis przed rozkladem
+  ["walka"] = true,          -- bron widziana w reku podczas walki
+}
+zb.GATUNKOWE = GATUNKOWE
+
 function zb.zapiszLup(rekord)
   if not rekord or not rekord.rzeczy then return 0 end
   if rekord.rodzaj == "pojemnik" then return 0 end       -- przekladanie, nie lup
@@ -430,6 +457,32 @@ function zb.zapiszLup(rekord)
   end
 
   local gdzie = zb.gdzieJestem()
+
+  -- Rozklad ciala, przy ktorym mob nie zostawil NICZEGO. To tez jest wiedza:
+  -- nastepnym razem nie ma na co czekac. Dziewiec zdarzen na 84 w profilu.
+  -- Zapisujemy jeden wiersz-znacznik, bez nazwy przedmiotu.
+  if rekord.rodzaj == "rozklad-pusty" then
+    local zrodlo = rekord.zrodlo or ""
+    if zrodlo == "" then return 0 end
+    local kryteria = {
+      rdzen = "", zrodlo = zrodlo,
+      idLokacji = gdzie.idLokacji or "", skad = "rozklad-pusty",
+    }
+    local byl = znaleziska:jeden(kryteria)
+    if byl then
+      byl.ile = (tonumber(byl.ile) or 0) + 1
+      znaleziska.silnik:aktualizuj(byl)
+    else
+      znaleziska:dodaj{
+        klucz = "", nazwa = "", rdzen = "",
+        zrodlo = zrodlo, skad = "rozklad-pusty", ile = 1, pewne = 1,
+        gatunek = wl.lup.gatunek(zrodlo),
+        obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
+        idLokacji = gdzie.idLokacji or "",
+      }
+    end
+    return 0
+  end
   local ile = 0
   for _, surowa in ipairs(rekord.rzeczy) do
     local _, nazwa = wl.lup.ilosc(surowa)
@@ -437,6 +490,9 @@ function zb.zapiszLup(rekord)
       local rdzen = wl.lup.rdzen(nazwa)
       local zrodlo, skad, pewne = rekord.zrodlo or "", rekord.rodzaj, 1
 
+      -- UWAGA: tylko "ziemia" wchodzi w okno rytualu. Rzeczy ze skrzyni albo
+      -- urny maja ZNANE zrodlo, ktorym nie jest mob - dopiecie ich do swiezo
+      -- pochowanego trupa byloby zmysleniem.
       if rekord.rodzaj == "ziemia" then
         local r = zb.ostatniRytual
         local swieze = r and (terazSek() - r.czas) <= OKNO_RYTUALU
@@ -460,6 +516,7 @@ function zb.zapiszLup(rekord)
         znaleziska:dodaj{
           klucz = "", nazwa = nazwa, rdzen = rdzen,
           zrodlo = zrodlo, skad = skad, ile = 1, pewne = pewne,
+          gatunek = wl.lup.gatunek(zrodlo),
           obszar = gdzie.obszar or "", lokacja = gdzie.lokacja or "",
           idLokacji = gdzie.idLokacji or "",
         }
@@ -508,20 +565,27 @@ function zb.warteUwagi(w)
   return false
 end
 
--- Zwraca { warte = {...}, znane = n, nieocenione = n }.
+-- Zwraca { warte = {...}, znane = n, nieocenione = n, nazwy = {...}, gatunkowe = n }.
 --
 -- "warte" to wpisy z katalogu, ktore przeszly prog. "nieocenione" to rzeczy,
--- ktore widzielismy u tego moba, ale nie mamy ich jeszcze w katalogu - o nich
--- nie da sie nic powiedziec, wiec tylko je liczymy.
+-- ktore widzielismy u tego moba, ale nie mamy ich jeszcze w katalogu.
+-- "nazwy" to ich nazwy - zeby dalo sie powiedziec CZEGO nie wiemy, a nie tylko
+-- ile tego jest; sam licznik nie dawal sie na nic zamienic.
+--
+-- TRZECI BEZPIECZNIK klucza gatunkowego siedzi tutaj: licznik nieocenionych
+-- podbijaja WYLACZNIE trafienia dokladne. Bez tego komunikat "nic wartego
+-- uwagi; N rzeczy jeszcze nie ocenialem" wyskakiwalby przy 210 z 218 zabic,
+-- czyli po kazdym zabitym goblinie - a wlasnie temu mialy zapobiec progi.
 function zb.wartoZabrac(mob)
-  local widziane, warte = {}, {}
-  local znane, nieocenione = 0, 0
+  local widziane, warte, nazwy = {}, {}, {}
+  local znane, nieocenione, gatunkowe = 0, 0, 0
 
   -- Katalog czytamy RAZ, nie raz na przedmiot: to odczyt calej tabeli z bazy.
   local katalog = przedmioty:wszystko()
 
   for _, z in ipairs(zb.coWypadaZ(mob)) do
-    if not widziane[z.rdzen] then
+    -- wiersz-znacznik "ten mob nic nie nosil" nie jest przedmiotem
+    if z.skad ~= "rozklad-pusty" and not widziane[z.rdzen] then
       widziane[z.rdzen] = true
       znane = znane + 1
 
@@ -535,11 +599,23 @@ function zb.wartoZabrac(mob)
         end
       end
 
+      local zGatunku = (z.trafienie == "gatunkowe")
+      if zGatunku then gatunkowe = gatunkowe + 1 end
+
       if wpis then
         local tak, powod = zb.warteUwagi(wpis)
-        if tak then warte[#warte + 1] = { wpis = wpis, powod = powod, skad = z.skad } end
-      else
+        if tak then
+          warte[#warte + 1] = {
+            wpis = wpis, powod = powod, skad = z.skad,
+            trafienie = z.trafienie or "dokladne",
+            -- u ktorego okazu to widziano; przy trafieniu gatunkowym gracz
+            -- ma widziec, ze to byl INNY mob tego samego gatunku
+            uMoba = z.zrodlo or "",
+          }
+        end
+      elseif not zGatunku then
         nieocenione = nieocenione + 1
+        nazwy[#nazwy + 1] = z.nazwa or ""
       end
     end
   end
@@ -547,7 +623,10 @@ function zb.wartoZabrac(mob)
   table.sort(warte, function(a, b)
     return (tonumber(a.wpis.wartosc) or 0) > (tonumber(b.wpis.wartosc) or 0)
   end)
-  return { warte = warte, znane = znane, nieocenione = nieocenione }
+  return {
+    warte = warte, znane = znane, nieocenione = nieocenione,
+    nazwy = nazwy, gatunkowe = gatunkowe,
+  }
 end
 
 -- Co wypada z danego moba.
@@ -557,21 +636,119 @@ end
 --   "cuchnacy dlugoreki ork"  - cala nazwa w MIANOWNIKU, a w bazie siedzi
 --                               dopelniacz z komunikatu gry -> wl.lup.toSamo()
 -- pasuje() radzi sobie z odmiana jednego slowa, ale nie calej frazy naraz.
+-- Czy zapytanie trafia w NAZWE moba na granicy slowa?
+--
+-- Nie uzywamy tu pasuje(), bo ono szuka zwyklym podciagiem - a "gobor" jest
+-- podciagiem "hobgobora". W tej sesji gobor ma 56 zabic, a hobgobor 28, i sa
+-- to gatunki o ZUPELNIE innym wyposazeniu, wiec mieszanie ich psuje odpowiedz.
+-- Tutaj zapytanie musi zaczynac slowo. Koncowke odmiany scinamy tak samo jak
+-- pasuje() - o jeden albo dwa znaki, nie ponizej trzech.
+local function trafiaWZrodlo(zrodlo, zapytanie)
+  local q = wl.txt.norm(zapytanie)
+  if q == "" then return false end
+  local z = wl.txt.norm(zrodlo)
+
+  -- Zapytanie WIELOWYRAZOWE to cala nazwa moba - tu porownanie slowo po slowie
+  -- nie ma sensu i jest wrecz szkodliwe: "cuchnacego" jest przedrostkiem frazy
+  -- "cuchnacego dlugorekiego orka", wiec KAZDY mob zaczynajacy sie tym slowem
+  -- trafialby w kazde zapytanie zaczynajace sie tak samo. Dla fraz zostaje
+  -- zwykly podciag; przypadek "ta sama nazwa, inny przypadek" i tak obsluguje
+  -- wczesniej wl.lup.toSamo.
+  if q:find(" ", 1, true) then return z:find(q, 1, true) ~= nil end
+
+  for slowo in z:gmatch("%S+") do
+    -- Wspolny przedrostek musi siegac niemal konca krotszego z dwoch slow:
+    -- dopuszczamy roznice JEDNEGO znaku, czyli tyle, ile robi odmiana
+    -- ("gobor"/"gobora", "szkielet"/"szkieletu").
+    --
+    -- Skracanie zapytania o dwa-trzy znaki, jak robi pasuje(), jest tu za
+    -- luzne: "gobor" skrocone do "gob" lapie "goblina" - a to inny gatunek
+    -- o innym wyposazeniu. Ten sam ksztalt bledu co kolizja rdzenia
+    -- hobgoblin/hobgobor, tylko o jedno pietro wyzej.
+    local wspolne = 0
+    for i = 1, math.min(#q, #slowo) do
+      if q:sub(i, i) ~= slowo:sub(i, i) then break end
+      wspolne = i
+    end
+    local prog = math.max(3, math.min(#q, #slowo) - 1)
+    if wspolne >= prog then return true end
+  end
+  return false
+end
+
+-- Co wypada z danego moba.
+--
+-- Kazdy wiersz dostaje pole `trafienie`:
+--   "dokladne"  - ten sam okaz (cala nazwa, z dokladnoscia do przypadka)
+--   "szukane"   - zapytanie jest slowem z nazwy ("zb z gobor")
+--   "gatunkowe" - inny okaz TEGO SAMEGO gatunku
+--
+-- Gatunkowe idzie WYLACZNIE z rodzajow opisujacych wyposazenie gatunku
+-- (GATUNKOWE wyzej) i nigdy z wpisow niepewnych. To nie jest ostroznosc na
+-- zapas: bez tych dwoch warunkow podpowiedz po zabiciu wyskakiwala w symulacji
+-- 118 razy na 218 zabic, z czego 110 to byly dwa jednorazowe przedmioty
+-- jednego moba-wariantu, rozlane na caly gatunek.
 function zb.coWypadaZ(zapytanie)
   local out = {}
+  local gatunekQ = wl.lup.gatunek(zapytanie)
   for _, z in ipairs(znaleziska:wszystko()) do
-    if z.zrodlo ~= "" and (pasuje(z.zrodlo, zapytanie) or wl.lup.toSamo(z.zrodlo, zapytanie)) then
-      out[#out + 1] = z
+    if z.zrodlo ~= "" then
+      local trafienie = nil
+      if wl.lup.toSamo(z.zrodlo, zapytanie) then
+        trafienie = "dokladne"
+      elseif trafiaWZrodlo(z.zrodlo, zapytanie) then
+        trafienie = "szukane"
+      elseif gatunekQ ~= "" and GATUNKOWE[z.skad]
+             and (tonumber(z.pewne) or 1) == 1
+             and (z.gatunek or "") == gatunekQ then
+        trafienie = "gatunkowe"
+      end
+      if trafienie then
+        z.trafienie = trafienie
+        out[#out + 1] = z
+      end
     end
   end
-  -- Najpierw po zrodle, zeby lup jednego moba trzymal sie razem; dopiero
-  -- w obrebie moba wedlug tego, co wypada najczesciej.
+  -- Dokladne przed szukanym, szukane przed gatunkowym - a dopiero w obrebie
+  -- jednej klasy jak dotad: po zrodle, potem po czestosci.
+  local waga = { dokladne = 1, szukane = 2, gatunkowe = 3 }
   table.sort(out, function(a, b)
+    local wa, wb = waga[a.trafienie] or 9, waga[b.trafienie] or 9
+    if wa ~= wb then return wa < wb end
     if a.zrodlo ~= b.zrodlo then return a.zrodlo < b.zrodlo end
     return (tonumber(a.ile) or 0) > (tonumber(b.ile) or 0)
   end)
   return out
 end
+
+-- ===========================================================================
+-- Uzupelnienie gatunku w wierszach sprzed tej zmiany
+-- ===========================================================================
+-- db:create dolozy kolumne do istniejacej tabeli, ale jej NIE wypelni - stare
+-- wiersze maja tam pustke albo NULL (co dokladnie, zalezy od sqlite; dlatego
+-- sprawdzamy oba). W prawdziwej bazie uzytkownika to 521 wierszy z niepustym
+-- zrodlem. Bez tego przebiegu klucz gatunkowy dzialalby wylacznie dla rzeczy
+-- znalezionych PO wdrozeniu, a cala dotychczasowa wiedza zostalaby niewidoczna.
+--
+-- Przebieg jest leniwy i samoczynnie cichnie: po pierwszym razie nie ma juz
+-- czego uzupelniac, wiec kolejne przeladowania tylko przegladaja tabele.
+
+function zb.uzupelnijGatunki()
+  local ile = 0
+  for _, z in ipairs(znaleziska:wszystko()) do
+    local ma = z.gatunek
+    if (ma == nil or ma == "") and (z.zrodlo or "") ~= "" then
+      z.gatunek = wl.lup.gatunek(z.zrodlo)
+      if z.gatunek ~= "" then
+        znaleziska.silnik:aktualizuj(z)
+        ile = ile + 1
+      end
+    end
+  end
+  return ile
+end
+
+zb.gatunkiUzupelnione = zb.uzupelnijGatunki()
 
 function zb.podsumowanie()
   local out = { razem = 0, wg = {} }

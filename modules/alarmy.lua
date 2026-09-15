@@ -97,16 +97,59 @@ A.lista = {
   },
   {
     nazwa = "piesci", poziom = "krytyczne",
-    -- 2 zapalenia. Powtarzalne potwierdzenie rozbrojenia - pojedyncza linia
-    -- o pekniecu pada raz, a ta wraca przy kazdym ciosie bez broni.
+    -- 1 zapalenie na 25 467 liniach z 14.09 - i to jest CALE zjawisko w tej
+    -- sesji. Poprzednia wersja dala zero, bo znala tylko JEDEN ksztalt
+    -- komunikatu ("X nie udaje sie trafic Y piescia"), a gra opowiedziala ten
+    -- jeden przypadek z drugiej strony - okiem moba, ktory unik wykonal.
+    -- Kontekst z logu (sesja 21-10, linie 1062-1076): "opusc miecze", potem
+    -- wyjmowanie miecza z plecaka - i przez te rundy cios poszedl piescia.
+    --
+    -- Dwa czlony, bo ten sam cios gra opisuje z dwu stron:
+    --   1. pudlo postaci nazwanej: "<Imie>owi nie udaje sie trafic <mob> prawa
+    --      piescia." - 2 trafienia w logu z 11.09 (najemnik po rozbrojeniu),
+    --      0 w logu z 14.09;
+    --   2. unik moba przed TWOIM ciosem: "... unika twojego uderzenia lewa
+    --      piescia." - 1 trafienie, to wlasnie probka ponizej.
+    -- Trzeciego czlonu ("unika uderzenia lewa piescia <Imie>." - cios
+    -- najemnika okiem moba) celowo NIE MA: to forma, ktorej gra nie pokazala
+    -- ani razu na 70 190 liniach z 12 logow, a slowo z wielkiej litery na
+    -- koncu takiego zdania to nie tylko najemnik - w starszych logach stoja
+    -- tam tez Mastah i Eoman, czyli PRZECIWNICY. Alarm "reka jest pusta"
+    -- zapalalby sie wiec, gdy piescia bije obcy. Gdy gra pokaze pudlo
+    -- najemnika piescia w tej formie - dopisac z probka.
+    --
+    -- DLACZEGO WASKO (tylko ty i najemnik): piescmi bija tez moby - 6 takich
+    -- linii w tej sesji i 33 w sesji 21-34 (ozywience "swa piescia", szkielety
+    -- "koscista piescia"). Alarm na nie bylby czystym tlem. Rozdziela ich
+    -- GRAMATYKA, nie lista imion - imie najemnika nie jest wpisane na sztywno,
+    -- bo zmiana najemnika zgasilaby alarm po cichu:
+    --   * podmiot jednowyrazowy z wielkiej litery = imie postaci; nazwa moba
+    --     to zawsze fraza ("Staremu niskiemu splugawionemu goborowi"), wiec
+    --     "^[A-Z]\S* nie udaje sie trafic" ma na calym logu 0 trafien mobow;
+    --   * "twojego uderzenia" moze byc tylko twoje - 1 wystapienie na 25 467
+    --     linii.
+    -- Zmierzone na wszystkich 12 logach gry w profilu (70 190 linii
+    -- logicznych): 64 linie ze slowem "piesc", z czego wzorzec lapie 2 - obie
+    -- prawdziwe, zero falszywych.
+    --
+    -- Kotwica "^[> ]*" stoi na poczatku CALEJ alternatywy, a nie tylko
+    -- pierwszego czlonu - tools/tests/wzorce.lua sprawdza tolerancje na prompt
+    -- wylacznie we wzorcach zaczynajacych sie od "^", i tak ma byc, zeby
+    -- ta asercja obejmowala rowniez ten wpis.
+    --
     -- UWAGA: aktywny trigger paczki (walka/bez_obrazen/pudlo) juz maluje fraze
     -- "nie udaje sie trafic" - na zloto, gdy pudluje najemnik, na PaleGreen,
     -- gdy pudlo idzie w ciebie. Tak czy tak wyglada to jak zwykle spudlowanie.
     -- My kolorujemy CALA linie, wiec zostanie czytelna niezaleznie od tego,
     -- ktory trigger odpali sie ostatni.
-    wzorzec = "^[> ]*(?:\\[\\d+\\] )?\\S+ nie udaje sie trafic .+? (?:lewa|prawa) piescia\\.",
-    probka = "Gorzomowi nie udaje sie trafic dumnego wladczego hobgoblina prawa piescia.",
-    opis = "ktos bije golymi piescmi - reka jest pusta",
+    wzorzec = "^[> ]*(?:\\[[^\\]]{1,12}\\] )*"
+              .. "(?:[A-Z]\\S* nie udaje sie trafic .+? (?:lewa|prawa) piescia\\."
+              .. "|.*? tw(?:ojego|oim|oje) uderzeni(?:a|em|e) (?:lewa|prawa) piescia)",
+    -- DOSLOWNIE z logu 2026-09-14#21-10-36, linia logiczna 1076. Stara probka
+    -- byla przepisana z czlonu 1 i przez to test samospojnosci swiecil na
+    -- zielono, choc wzorzec nie lapal z tej sesji ani jednej linii.
+    probka = "Kudlaty czarnooki piekielny ogar niemrawo unika twojego uderzenia lewa piescia.",
+    opis = "ty albo najemnik bijecie piescia - czyjas reka jest pusta",
   },
   {
     nazwa = "agro", poziom = "krytyczne",

@@ -192,12 +192,20 @@ gramatyczne muszą łapać wzorce.
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
 | `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
+| `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów (`modules/najemnik.lua`) |
+| `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
 moba wypada coś wartościowego, i wypisuje jedną podpowiedź (`(zb) warto wziąć
 z ciała ...`). Gdy nie ma o czym mówić — milczy. Progi: suma ≥ 15, ochrona ≥ 9,
 wartość ≥ 100 000 (`wl.zbrojownia.progi`); UNIKAT przechodzi zawsze.
+Szuka **dokładnie → po słowie → po gatunku** (ostatnie słowo nazwy,
+`wl.lup.gatunek`): Warlock indywidualizuje moby przymiotnikami (98 nazw
+na 9 gatunków w jednej sesji), a wyposażenie **noszone** jest gatunkowe
+w 100 %. Gatunkowo uogólniane są tylko `skad` z listy `zb.GATUNKOWE`
+(`rozklad`, `rozklad-pusty`, `oglad`, `walka`) — rzeczy **przy sobie**
+(klejnoty, symbole) chodzą po wielu gatunkach i nie są.
 
 **Uwaga:** `/reload` **z ukośnikiem** to alias paczki `warlock_scripts`
 (`load_scripts(true)`) — co innego niż nasz `reload`.
@@ -206,12 +214,14 @@ wartość ≥ 100 000 (`wl.zbrojownia.progi`); UNIKAT przechodzi zawsze.
 
 ```bash
 lua5.1 tools/tests/unit.lua              # 32 asercje na rdzeniu
-lua5.1 tools/tests/wspolne.lua           # 127 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 128 asercji na tekscie Z EKRANU
+lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
+lua5.1 tools/tests/ocen.lua              # 182 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 94 asercje: log -> baza -> wyszukiwarka
-lua5.1 tools/tests/lup.lua               # 82 asercje na komunikatach o łupie
-lua5.1 tools/tests/wzorce.lua            # 74 asercje na SAMYCH WZORCACH triggerów
+lua5.1 tools/tests/zbrojownia.lua        # 116 asercji: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/lup.lua               # 113 asercji na komunikatach o łupie i kluczu gatunkowym
+lua5.1 tools/tests/wzorce.lua            # 205 asercji na SAMYCH WZORCACH triggerów
+lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
+lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a

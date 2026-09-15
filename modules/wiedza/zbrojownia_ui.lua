@@ -70,6 +70,15 @@ end
 
 local ZNANE_STATY = { "Wywazenie", "Skutecznosc", "Parowanie", "Obrazenia krytyczne", "Szybkosc" }
 
+-- "prawej" -> "w prawej rece", ale "oburacz" -> "oburacz": od 14.09.2026
+-- wl.ocen zwraca w polu reka takze "oburacz" (miecze dwureczne; 7 z 9 blokow
+-- moba z bronia w logu), a doklejenie "w ... rece" dawalo "w oburacz rece".
+local function chwyt(reka)
+  reka = tostring(reka or "")
+  if reka == "oburacz" then return "oburacz" end
+  return "w " .. reka .. " rece"
+end
+
 local function cena(miedz)
   miedz = tonumber(miedz) or 0
   if miedz == 0 then return "-" end
@@ -228,7 +237,7 @@ local function kartaPrzedmiotu(x)
     W.wiersz("waga", string.format("%d g   /   %d ml", x.waga, x.objetosc or 0))
   end
   W.wiersz("wartosc", cena(x.wartosc), "yellow")
-  if (x.reka or "") ~= "" then W.wiersz("chwyt", "w " .. x.reka .. " rece") end
+  if (x.reka or "") ~= "" then W.wiersz("chwyt", chwyt(x.reka)) end
   if (x.poswiata or "") ~= "" then W.wiersz("poswiata", x.poswiata, "green_yellow") end
 
   -- --- efekty -------------------------------------------------------------
@@ -295,7 +304,7 @@ local function pokazRozbior(r)
   if r.waga then W.wiersz("waga", string.format("%d g / %d ml", r.waga, r.objetosc or 0)) end
   W.wiersz("wartosc", r.wartosc and wl.ocen.miedzNaTekst(r.wartosc) or (r.wartoscOpis or "?"))
   if r.okresZakres then W.wiersz("wytrzyma", r.okresZakres) end
-  if r.reka then W.wiersz("chwyt", "w " .. r.reka .. " rece") end
+  if r.reka then W.wiersz("chwyt", chwyt(r.reka)) end
   if r.typZbroi then W.wiersz("zbroja", r.typZbroi .. " -> " .. (r.zakladaNa or "?")) end
   if r.ochrona then W.wiersz("chroni", r.ochrona .. (r.ochronaWartosc and ("  " .. r.ochronaWartosc .. "/14") or "")) end
   if r.suma then
@@ -398,14 +407,44 @@ wl.blok.nasluchuj{
   probka = "Przygladasz sie z bliska garbatemu dlugorekiemu goblinowi.",
   koniec = koniecNaPrompcie, restart = true, bezczynnoscMs = CISZA_MS, limit = 80,
   gotowe = function(linie)
-    if not podglad.wlaczony then return end
     local r = wl.ocen.mob(linie)
     if not r then return end
+
+    -- Zapis idzie ZAWSZE, niezaleznie od podgladu. Do 14.09.2026 caly rozbior
+    -- konczyl sie tutaj wczesnym returnem, gdy podglad byl wylaczony - a jest
+    -- wylaczony domyslnie. Wynik wl.ocen.mob byl wiec wyrzucany: gra wypisuje,
+    -- co mob TRZYMA i czym jest okryty, a my nie zapisywalismy z tego nic.
+    --
+    -- To jest odpowiedz na "co z niego wypadnie" JESZCZE PRZED zabiciem,
+    -- i nie kosztuje ani jednego nowego triggera - blok juz byl lapany.
+    --
+    -- pewne = 1 dla broni w reku (gra ja wymienia wprost). Nazwa moba przychodzi
+    -- tu w CELOWNIKU ("Przygladasz sie z bliska <komu>"), a przy zabiciu
+    -- w bierniku - laczy je wl.lup.gatunek i wl.lup.rdzen, tak jak reszte.
+    if r.nazwa and r.nazwa ~= "" and not r.najemnik then
+      local rzeczy = {}
+      for _, b in ipairs(r.bronie or {}) do
+        if b.nazwa and b.nazwa ~= "" then rzeczy[#rzeczy + 1] = b.nazwa end
+      end
+      -- Pancerz przeciwnika - pole dokladane przez wl.ocen.mob. Sprawdzamy
+      -- jego obecnosc, bo modul ma dzialac takze bez tej czesci rozbioru.
+      for _, c in ipairs(r.pancerz or {}) do
+        if c.nazwa and c.nazwa ~= "" then rzeczy[#rzeczy + 1] = c.nazwa end
+      end
+      if #rzeczy > 0 then
+        pcall(zb.zapiszLup, { rodzaj = "oglad", zrodlo = r.nazwa, rzeczy = rzeczy })
+      end
+    end
+
+    if not podglad.wlaczony then return end
     W.naglowek(W.skroc(r.nazwa or "?", 60), "postac")
     if r.waga then W.wiersz("waga", string.format("%.0f kg / %.0f l", r.waga / 1000, (r.objetosc or 0) / 1000)) end
     if r.zdrowie then W.wiersz("zdrowie", r.zdrowie) end
     if r.szereg then W.wiersz("szereg", r.szereg) end
     for _, b in ipairs(r.bronie or {}) do W.wiersz("bron", b.nazwa .. "  (" .. b.reka .. ")") end
+    for _, c in ipairs(r.pancerz or {}) do
+      W.wiersz("pancerz", c.nazwa .. ((c.miejsce or "") ~= "" and ("  (" .. c.miejsce .. ")") or ""))
+    end
     if r.splugawiony then W.wiersz("splugawiony", "tak", "dark_orange") end
     if r.najemnik then
       W.wierszOceny("postepy", r.postepy or "", r.postepyWartosc or 0, r.postepyMax or 17)
@@ -535,10 +574,18 @@ local specZabicia = {
       for _, x in ipairs(wynik.warte) do
         cecho(string.format("\n      <spring_green>%s<reset>  <grey>%s  %s<reset>",
           W.pole(x.wpis.nazwa, 50), W.pole(x.powod, 14), cena(x.wpis.wartosc)))
+        -- Trafienie gatunkowe znaczy "widzialem to u INNEGO okazu tego samego
+        -- gatunku". Gracz musi to widziec, bo splugawione i bossowskie warianty
+        -- nosza co innego niz reszta gatunku - inaczej podpowiedz wprowadzalaby
+        -- w blad, zamiast pomagac.
+        if x.trafienie == "gatunkowe" then
+          cecho(string.format("\n        <grey>^ u innego %s: %s<reset>",
+            wl.lup.gatunek(mob), W.skroc(x.uMoba, 46)))
+        end
       end
       if wynik.nieocenione > 0 then
-        cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem)<reset>",
-                            wynik.nieocenione))
+        cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem: %s)<reset>",
+                            wynik.nieocenione, W.skroc(table.concat(wynik.nazwy, ", "), 70)))
       end
       cecho("\n")
 
@@ -547,9 +594,12 @@ local specZabicia = {
     -- ocenialem". Ta druga odpowiedz stala w kodzie pod warunkiem, ktory
     -- konczyl funkcje linie wyzej - nie miala prawa sie pokazac ani razu.
     elseif wynik.nieocenione >= zb.progi.nieocenione then
+      -- Sam licznik nie dawal sie na nic zamienic - gracz wiedzial, ZE czegos
+      -- nie wiemy, ale nie CZEGO, wiec nie mial jak tego nadrobic. Teraz
+      -- komunikat jest lista zadan: widac nazwy i wiadomo, co oplaca sie ocenic.
       cecho(string.format(
-        "\n<DeepSkyBlue>(zb)<reset> <grey>nic wartego uwagi; %d rzeczy jeszcze nie ocenialem  (%s)<reset>\n",
-        wynik.nieocenione, W.skroc(mob, 40)))
+        "\n<DeepSkyBlue>(zb)<reset> <grey>nic wartego uwagi; nie ocenialem jeszcze: %s  (%s)<reset>\n",
+        W.skroc(table.concat(wynik.nazwy, ", "), 70), W.skroc(mob, 40)))
     end
   end,
 }
@@ -656,7 +706,12 @@ local function komendaZb(arg)
     for _, z in ipairs(lista) do
       if z.zrodlo ~= poprzednieZrodlo then
         if poprzednieZrodlo then W.przegroda() end
-        W.linia("<cyan>" .. W.skroc(z.zrodlo, 60) .. "<reset>", #W.skroc(z.zrodlo, 60))
+        -- Przy trafieniu gatunkowym to jest INNY okaz niz ten, o ktory pytasz -
+        -- inaczej gracz uznalby splugawiony wariant za regule gatunku.
+        local naglowekZrodla = W.skroc(z.zrodlo, 60)
+        local znacznik = (z.trafienie == "gatunkowe") and "  (ten sam gatunek)" or ""
+        W.linia("<cyan>" .. naglowekZrodla .. "<reset><grey>" .. znacznik .. "<reset>",
+                #naglowekZrodla + #znacznik)
         poprzednieZrodlo = z.zrodlo
       end
       local ile = (tonumber(z.ile) or 0) > 1 and ("  x" .. z.ile) or ""
@@ -671,6 +726,15 @@ local function komendaZb(arg)
       "rozklad  cialo rozlozylo sie samo; gra wypisala PELNY spis, co mob nosil",
       "rytual   podniesione z ziemi po rytuale. (?) znaczy, ze to domysl",
       "ziemia   podniesione z ziemi, zrodla nie da sie ustalic",
+      "skrzynia wyjete ze skrzyni albo urny - zrodlem nie jest mob",
+      "oglad    z 'ocen [mob]' na zywym przeciwniku - co ma na sobie i w reku",
+      "walka    bron, ktora mob machal w walce (nazwa tak, jak w zdaniu: 'bije ...')",
+      "",
+      "Naglowek 'ten sam gatunek' znaczy, ze to INNY okaz tego gatunku.",
+      "Gra indywidualizuje moby przymiotnikami - w jednej sesji 98 roznych",
+      "nazw przy dziewieciu gatunkach - wiec bez tego wiekszosc pytan",
+      "zostawalaby bez odpowiedzi. Ale splugawione i bossowskie warianty",
+      "nosza co innego niz reszta gatunku, dlatego to widac osobno.",
     }
     -- Szerokosc liczymy W.dlugosc, nie #: w tekscie moglyby sie trafic polskie
     -- znaki, a te maja po dwa bajty i zepsulyby wyrownanie ramki.
