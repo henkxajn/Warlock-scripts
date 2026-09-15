@@ -331,6 +331,7 @@ linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzec
 | gra mówi „Brama prowadzaca na … jest zamknieta" (albo GMCP widzi zamknięte drzwi) | otwiera bramę. Za pierwszym razem w danym miejscu **serią** jak Twój `/brama`; gdy któryś sposób zadziała, **zapamiętuje go dla tej lokacji** — potem jedna komenda (Erebor: `przyloz dlon do bramy`, Impur-kir: `zastukaj w brame`) |
 | brama właśnie się otworzyła, kierunek znany | idzie przez nią |
 | „…balon laduje" / „…zeppelin nadlatuje" | `zz;wmzp;kup bilet;wejdz na [to, co przyleciało];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
+| na pokładzie, kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
 | woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy", najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
 | tablica ogłoszeń w lokacji | `przejrzyj` |
 | wyjście nazwane („brama", „schody", „pomost", „kuznia") | wchodzi w nie (o tym klawisz **nie** przypomina — w miastach byłoby to w co drugiej lokacji) |

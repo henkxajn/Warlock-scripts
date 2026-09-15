@@ -219,7 +219,7 @@ gramatyczne muszą łapać wzorce.
 | `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
 | `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów (`modules/najemnik.lua`) |
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
-| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
+| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 

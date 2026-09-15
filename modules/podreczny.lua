@@ -34,6 +34,12 @@
 --                              w bazie; nastepnym razem wysyla jedna komende.
 --                              Bez wiedzy - seria jak w /brama.
 --   2. brama wlasnie otwarta -> idzie w jej kierunku (gdy go znamy).
+--   0. przylot na miejsce   -> "/y" (Twoj alias wysiadania) - gdy kapitan
+--                              krzyknie "Dolecielismy ..." a my jestesmy na
+--                              pokladzie (wsiedlismy klawiszem albo lokacja
+--                              to "Kosz"). Linia z gry 15.09: "Jednooki
+--                              niezrownowazony karzel krzyczy: Dolecielismy do
+--                              Orchii. Ziemie te sa mi obce, zatem czas wracac."
 --   3. balon / zeppelin      -> zz;wmzp;kup bilet;wejdz na <to, co przylecialo>;
 --                              nawezwij;wmdp  (bez "wejdz na zeppelin" przy
 --                              balonie - to dawalo "Wejdz gdzie ?")
@@ -116,6 +122,12 @@ P.BALON_STOI_S = 150
 -- Po ilu sekundach komunikat "brama zamknieta" przestaje obowiazywac, gdy nie
 -- zmienilismy lokacji (bez GMCP nie wiemy, ze gracz odszedl).
 P.BRAMA_PAMIEC_S = 180
+-- Ile sekund po "Dolecielismy" klawisz jeszcze znaczy "wysiadamy".
+P.PRZYLOT_S = 120
+-- Komenda wysiadania - alias gracza ("wyjdz z zeppelina;zejdz z balonu;").
+P.WYSIADKA = "/y"
+-- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
+P.NA_POKLADZIE = { "kosz" }
 
 -- ===========================================================================
 -- Stan
@@ -128,10 +140,12 @@ P.stan = {
   balon = nil,      -- { rodzaj = "balon"|"zeppelin", czas = t }
   picie = nil,      -- { czas = t, dopowiedziano = false }  po nacisnieciu klawisza przy wodzie
   strzelanie = nil, -- { czas = t }  po serii komend do bramy - czekamy na sukces
+  pojazd = nil,     -- { rodzaj = "balon"|"zeppelin", czas = t }  wsiedlismy klawiszem
+  przylot = nil,    -- { czas = t }  kapitan krzyknal "Dolecielismy"
   ostatniaPodpowiedz = nil,
 }
-P.licznik = { nacisniec = 0, bram = 0, picia = 0, balonow = 0, tablic = 0, wyjsc = 0, pustych = 0,
-              nauczonoBram = 0, nauczonoWody = 0 }
+P.licznik = { nacisniec = 0, bram = 0, picia = 0, balonow = 0, wysiadek = 0, tablic = 0, wyjsc = 0,
+              pustych = 0, nauczonoBram = 0, nauczonoWody = 0 }
 
 local function teraz()
   return os.time()
@@ -181,9 +195,18 @@ function P.lokacjaZ(glance)
   if noweId ~= L.id then
     -- nowa lokacja: kontekst poprzedniej nie obowiazuje
     P.stan.brama, P.stan.otwarta, P.stan.balon, P.stan.picie, P.stan.strzelanie = nil, nil, nil, nil, nil
+    P.stan.przylot = nil
   end
+  local nowa = noweId ~= L.id
   L.id = noweId
   L.nazwa = tostring(glance.nazwa or L.nazwa or "")
+  -- Pamiec o pojezdzie przezywa JEDNA zmiane lokacji (wsiadanie: balon daje
+  -- "Kosz.", gondoli zeppelina nie znamy) - druga zmiana to wysiadanie,
+  -- choćby reczne. Lokacja o nazwie kosza nie liczy sie jako zmiana.
+  if nowa and noweId ~= "" and P.stan.pojazd and not P.koszNazwa(L.nazwa) then
+    P.stan.pojazd.przesiadki = (P.stan.pojazd.przesiadki or 0) + 1
+    if P.stan.pojazd.przesiadki >= 2 then P.stan.pojazd = nil end
+  end
   if glance.wyjscia ~= nil then L.wyjscia = tabela(glance.wyjscia) end
   if glance.drzwi ~= nil then L.drzwi = tabela(glance.drzwi) end
   if glance.usluga ~= nil then L.usluga = tonumber(glance.usluga) or 0 end
@@ -217,6 +240,26 @@ function P.wodaTutaj()
   return false
 end
 
+-- Czy ta nazwa lokacji to poklad ("Kosz.").
+function P.koszNazwa(nazwa)
+  local n = wl.txt.norm(nazwa)
+  for _, s in ipairs(P.NA_POKLADZIE) do
+    if n == s or n:find("^" .. s .. "%f[%W]") then return true end
+  end
+  return false
+end
+
+-- Czy jestesmy na pokladzie: wsiedlismy klawiszem albo lokacja to kosz balonu.
+function P.naPokladzie()
+  return P.stan.pojazd ~= nil or P.koszNazwa(P.stan.lokacja.nazwa)
+end
+
+-- "Jednooki niezrownowazony karzel krzyczy: Dolecielismy do Orchii. ..."
+function P.przylecielismy()
+  P.stan.przylot = { czas = teraz() }
+  return P.stan.przylot
+end
+
 -- ===========================================================================
 -- Wybor akcji - czysta funkcja, zwraca { co, opis, komendy = {...} } albo nil
 -- ===========================================================================
@@ -226,6 +269,14 @@ function P.akcja()
   local t = teraz()
 
   if S.brama and (t - S.brama.czas) > P.BRAMA_PAMIEC_S then S.brama = nil end
+  if S.przylot and (t - S.przylot.czas) > P.PRZYLOT_S then S.przylot = nil end
+
+  -- 0. dolecielismy - wysiadamy (tylko gdy jestesmy na pokladzie; kapitan
+  --    krzyczy tak samo, gdy balon przylatuje do nas z zewnatrz)
+  if S.przylot and P.naPokladzie() then
+    return { co = "wysiadka", komendy = { P.WYSIADKA },
+             opis = "wysiadamy (" .. P.WYSIADKA .. ")" }
+  end
 
   -- 1. brama zamknieta (komunikat gry albo GMCP)
   local kierunek = S.brama and S.brama.kierunek or nil
@@ -333,6 +384,10 @@ function P.nacisnij()
     P.stan.otwarta = nil
   elseif a.co == "balon" then
     P.licznik.balonow = P.licznik.balonow + 1
+    P.stan.pojazd = { rodzaj = a.rodzaj, czas = t }
+  elseif a.co == "wysiadka" then
+    P.licznik.wysiadek = P.licznik.wysiadek + 1
+    P.stan.przylot, P.stan.pojazd = nil, nil
   elseif a.co == "woda" then
     P.licznik.picia = P.licznik.picia + 1
     -- okno na dopowiedzenie rozkazu najemnikowi, gdy zrodla jeszcze nie znamy
@@ -553,6 +608,21 @@ trigger{
   end,
 }
 
+trigger{
+  path = "/nowe/podreczny/przylot", name = "podreczny-przylot", active = true,
+  obserwator = true,
+  -- Stala czesc to "krzyczy: Dolecielismy" - reszta zdania zalezy od miejsca
+  -- ("w okolice Pol Pelennoru i ogromnej cytadeli Minas-Tirith!", "do Orchii.
+  -- Ziemie te sa mi obce, zatem czas wracac."). Kapitana zeppelina w logach
+  -- nie ma, wiec podmiot jest dowolny.
+  patterns = { { "regex", "^[> ]*[A-Z].* krzyczy: Dolecielismy" } },
+  sample = "Jednooki niezrownowazony karzel krzyczy: Dolecielismy do Orchii. Ziemie te sa mi obce, zatem czas wracac.",
+  code = function()
+    P.przylecielismy()
+    P.odswiezPodpowiedz()
+  end,
+}
+
 -- Picie: jedyny trigger, ktory moze cos WYSLAC (rozkaz najemnikowi) - wiec
 -- bez flagi obserwatora, z bramka najemnika i oknem czasowym.
 trigger{
@@ -608,13 +678,15 @@ wl.komenda{
     W.wiersz("brama", S.brama and ("ZAMKNIETA" .. (S.brama.kierunek and (" na " .. S.brama.kierunek) or "")) or "-")
     W.wiersz("otwarta", S.otwarta and (S.otwarta.kierunek or "tak") or "-")
     W.wiersz("balon", S.balon and (S.balon.rodzaj .. " (" .. (teraz() - S.balon.czas) .. " s temu)") or "-")
+    W.wiersz("na pokladzie", P.naPokladzie() and ((S.pojazd and S.pojazd.rodzaj or "kosz")
+             .. (S.przylot and "  - DOLECIELISMY, klawisz wysiada" or "")) or "-")
     W.wiersz("woda", P.wodaTutaj() and ("tak" .. (P.znane("woda") and ("  " .. P.znane("woda")) or "  (zrodlo nieznane)")) or "-")
     W.wiersz("brama tutaj", P.znane("brama") or "-")
     W.przegroda()
     local Lc = P.licznik
     W.wiersz("nacisniec", tostring(Lc.nacisniec))
-    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d, tablice %d, wyjscia %d, pustych %d",
-      Lc.bram, Lc.picia, Lc.balonow, Lc.tablic, Lc.wyjsc, Lc.pustych))
+    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d/%d, tablice %d, wyjscia %d, pustych %d",
+      Lc.bram, Lc.picia, Lc.balonow, Lc.wysiadek, Lc.tablic, Lc.wyjsc, Lc.pustych))
     W.wiersz("nauczone dzis", string.format("bram %d, zrodel wody %d", Lc.nauczonoBram, Lc.nauczonoWody))
     local wszystkie = pamiec:wszystko()
     if #wszystkie > 0 then

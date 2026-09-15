@@ -97,7 +97,8 @@ ok(type(handlery["gmcp.Room.Info"]) == "function", "nasluch na gmcp.Room.Info")
 ok(aliasy["^wl podreczny$"] ~= nil, "komenda 'wl podreczny' zarejestrowana")
 for _, n in ipairs({ "podreczny-brama-zamknieta", "podreczny-brama-otworz", "podreczny-brama-dlon",
                      "podreczny-brama-stukanie", "podreczny-brama-lomot", "podreczny-brama-zostala-otwarta",
-                     "podreczny-balon-laduje", "podreczny-balon-odlatuje", "podreczny-picie" }) do
+                     "podreczny-balon-laduje", "podreczny-balon-odlatuje", "podreczny-przylot",
+                     "podreczny-picie" }) do
   ok(znajdz(n) ~= nil, "trigger " .. n)
 end
 ok(znajdz("podreczny-picie").obserwator ~= true, "trigger picia NIE jest obserwatorem (wysyla rozkaz)")
@@ -243,6 +244,48 @@ linia("Kolorowy zeppelin majestatycznie wzbija sie w powietrze.")
 ok(P.akcja() == nil, "odlot zeppelina gasi kontekst")
 
 -- ===========================================================================
+print("\n-- przylot: wysiadka tylko na pokladzie --")
+-- ===========================================================================
+-- Po poprzednim bloku pamietamy jeszcze wsiadanie klawiszem (pojazd). Dwie
+-- zmiany lokacji bez kosza = wysiedlismy recznie -> pamiec gasnie.
+ok(P.stan.pojazd ~= nil, "po wsiadaniu klawiszem w poprzednim bloku pojazd jest pamietany")
+P.lokacjaZ({ id = "gdzies1", nazwa = "Gondola.", wyjscia = {}, drzwi = {}, usluga = 0 })
+ok(P.stan.pojazd ~= nil, "pierwsza zmiana lokacji (wsiadanie, nieznana nazwa) nie gasi pojazdu")
+P.lokacjaZ({ id = "gdzies2", nazwa = "Laka.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+ok(P.stan.pojazd == nil, "druga zmiana lokacji (wysiadanie) gasi pojazd")
+-- Na ziemi: kapitan krzyczy "Dolecielismy", bo balon przylecial DO NAS.
+P.lokacjaZ({ id = "rozdroza", nazwa = "Rozdroza.", wyjscia = { "wschod" }, drzwi = {}, usluga = 0 })
+linia("Jednooki niezrownowazony karzel krzyczy: Dolecielismy w okolice Pol Pelennoru i ogromnej cytadeli Minas-Tirith!")
+ok(P.akcja() == nil, "'Dolecielismy' na ziemi (nie na pokladzie) nie robi wysiadki")
+
+-- Wsiadamy klawiszem -> lokacja Kosz -> przylot -> klawisz = /y
+linia("Czerwony ogromny balon laduje nieopodal.")
+wyczysc(); P.nacisnij()
+ok(P.stan.pojazd and P.stan.pojazd.rodzaj == "balon", "po wsiadaniu klawiszem pamietamy pojazd")
+P.lokacjaZ({ id = "kosz", nazwa = "Kosz.", wyjscia = {}, drzwi = {}, usluga = 0 })
+ok(P.stan.pojazd ~= nil, "lokacja 'Kosz.' nie gasi pojazdu")
+ok(P.akcja() == nil, "w locie, przed przylotem, klawisz nie ma co robic")
+linia("Kapitan opuszcza worki z piaskiem, unieruchamiajac balon.")
+linia("Jednooki niezrownowazony karzel krzyczy: Dolecielismy do Orchii. Ziemie te sa mi obce, zatem czas wracac.")
+a = P.akcja()
+ok(a and a.co == "wysiadka", "po 'Dolecielismy' na pokladzie akcja = wysiadka")
+rowne(a and a.komendy[1], "/y", "klawisz wysyla /y (alias gracza)")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "/y", "wyslane /y")
+ok(P.stan.przylot == nil and P.stan.pojazd == nil, "po wysiadce przylot i pojazd wygaszone")
+-- na ziemi po wysiadce
+P.lokacjaZ({ id = "rozdroza", nazwa = "Rozdroza.", wyjscia = { "wschod" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "po wyjsciu nic (balon stoi, ale 'laduje' juz bylo przed lotem)")
+
+-- Wsiedlismy RECZNIE (/t), ale lokacja to Kosz -> tez wysiadka
+P.lokacjaZ({ id = "kosz2", nazwa = "Kosz.", wyjscia = {}, drzwi = {}, usluga = 0 })
+linia("Jednooki niezrownowazony karzel krzyczy: Dolecielismy w okolice Pol Pelennoru i ogromnej cytadeli Minas-Tirith!")
+ok(P.akcja() and P.akcja().co == "wysiadka", "w Koszu bez pamieci pojazdu 'Dolecielismy' tez = wysiadka")
+-- wysiadamy recznie: zmiana lokacji gasi przylot
+P.lokacjaZ({ id = "ziemia", nazwa = "Rozdroza.", wyjscia = { "wschod" }, drzwi = {}, usluga = 0 })
+ok(P.stan.przylot == nil, "reczne wyjscie (nowa lokacja) gasi przylot")
+
+-- ===========================================================================
 print("\n-- priorytety i zmiana lokacji --")
 -- ===========================================================================
 P.lokacjaZ({ id = "brama-i-woda", nazwa = "Przy studni.", wyjscia = { "polnoc", "brama" }, drzwi = { { "brama", 0 } }, usluga = 6 })
@@ -308,6 +351,10 @@ ok(lapie("podreczny-picie", "Pijesz wode z jeziorka."), "pijesz z jeziorka")
 ok(lapie("podreczny-picie", "Pijesz troche wody z niewielkiego buklaka, oprozniajac go zupelnie."), "pijesz z buklaka (lapie, odsiew w kodzie)")
 ok(not lapie("podreczny-picie", "Wypiles juz tak duzo, ze nie masz ochoty ani na krople wiecej!"), "'Wypiles juz' NIE lapie")
 ok(not lapie("podreczny-picie", "Nie chce ci sie pic i jestes najedzony."), "'Nie chce ci sie pic' NIE lapie")
+ok(lapie("podreczny-przylot", "Jednooki niezrownowazony karzel krzyczy: Dolecielismy do Orchii. Ziemie te sa mi obce, zatem czas wracac."), "przylot: Orchia")
+ok(lapie("podreczny-przylot", "> Jednooki niezrownowazony karzel krzyczy: Dolecielismy w okolice Pol Pelennoru i ogromnej cytadeli Minas-Tirith!"), "przylot: Pelennor, z promptem")
+ok(not lapie("podreczny-przylot", "Jednooki niezrownowazony karzel mowi: Za kilkanascie sekund wyruszamy w dalsza podroz."), "'wyruszamy' NIE lapie")
+ok(not lapie("podreczny-przylot", "Mastah krzyczy: Do broni! Atakuja!! Oslaniac"), "inny krzyk NIE lapie")
 
 -- ===========================================================================
 print("\n-- komenda 'wl podreczny' --")

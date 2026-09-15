@@ -619,11 +619,13 @@ nie ma, więc tekstu poza tymi liniami nie ma z czego czytać.
   `przejdz za gorzoma` 29/89 („Alez Gorzom stoi przed toba") — ten ostatni
   użytkownik kazał zostawić.
 
-**Moduł `podreczny.lua`.** Klawisz wybiera pierwszą pasującą akcję: brama
-(uczy się czasownika per lokacja po komunikacie sukcesu; bez wiedzy — seria)
-→ przejście przez otwartą bramę → balon/zeppelin (właściwa maszyna z linii
-lądowania) → woda (`f`; po „Pijesz wode z X" rozkaz `narozkaz napij sie X`
-i zapamiętanie X per lokacja) → tablica (`przejrzyj`) → wyjście nazwane.
+**Moduł `podreczny.lua`.** Klawisz wybiera pierwszą pasującą akcję:
+wysiadka (`/y` po „krzyczy: Dolecielismy", tylko na pokładzie — wsiadanie
+klawiszem albo lokacja „Kosz.") → brama (uczy się czasownika per lokacja po
+komunikacie sukcesu; bez wiedzy — seria) → przejście przez otwartą bramę →
+balon/zeppelin (właściwa maszyna z linii lądowania) → woda (`f`; po „Pijesz
+wode z X" rozkaz `narozkaz napij sie X` i zapamiętanie X per lokacja) →
+tablica (`przejrzyj`) → wyjście nazwane.
 Pamięć per lokacja w `Database_wlpodreczny.db` (klucz: id lokacji z GMCP).
 Podpowiedź `[ctrl+\] …` przy zmianie kontekstu, cicha dla wyjść nazwanych.
 
