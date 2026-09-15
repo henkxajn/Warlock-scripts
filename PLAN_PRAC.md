@@ -19,6 +19,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2f** | **Zioła: poza zbrojownię, naprawa zielnika w profilu** | ✔ **12.09.2026**, łatka wprowadzona i zweryfikowana |
 | **2g** | **Kolory czarów: gradient siły lancy + błękity leczenia** | ✔ **12.09.2026**, `modules/magia.lua`, trzy kolidujące triggery wyłączone |
 | **2h** | **Zbrojownia II: klucz gatunkowy, bramka najemnika, broń mobów z walki, `ocen [mob]` do bazy** | ✔ **14–15.09.2026**, 9 zestawów testów zielonych — patrz sekcja 2h |
+| **2i** | **Podręczny klawisz `ctrl+\`: brama / woda / balon / tablica z kontekstu GMCP** | ✔ **15.09.2026**, `modules/podreczny.lua`, 91 asercji — patrz sekcja 2i |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -589,6 +590,55 @@ razu; gaśnie po jednym `ocen` tej broni.
 
 **Czego dalej brak w materiale:** `ob cialo` / `Zauwazasz przy nim` — zero
 w logach z 14.09 (punkt 1 z listy poniżej). Zielarstwo i górnictwo — zero.
+
+## 2i. Podręczny klawisz `ctrl+\` — ✔ zrobione 15.09.2026
+
+Zamówienie: „tymczasowy bind, który aktywuje się, gdy dojdę w jakieś miejsce:
+na bramie otwiera bramę, przy studni piję ja i najemnik, przy balonie kupuje
+bilet i wchodzi". Trzy logi (14–15.09, 32 808 linii) pokazały, skąd brać
+kontekst i ile dziś idzie w próżnię.
+
+**Skąd kontekst.** Paczka `warlock_scripts` dostaje z serwera `gmcp.Room.Glance`
+z polami `drzwi` (kierunek + zamknięte/otwarte), `usluga` (6 = woda,
+5 = tablica, 7 = karczma) i `wyjscia` (także nazwane). Do tego linie gry:
+„Brama prowadzaca na X jest zamknieta.", „…balon laduje nieopodal.",
+„Pijesz wode z misy.". Gracz gra w trybie krótkim — opisów lokacji w logu
+nie ma, więc tekstu poza tymi liniami nie ma z czego czytać.
+
+**Co pokazały logi.**
+- Każda brama ma **inny czasownik**: zwykła `otworz brame` (3×), Erebor
+  `przyloz dlon do bramy` (4×), Impur-kir `zastukaj w brame` (3×, otwiera się
+  po chwili: „Brama zostala otwarta."), twierdza `uderz w brame` (2×). Alias
+  `/brama` strzela siedmioma — 5 z nich dostaje „Erm... Slucham?".
+- `/t` (balon) też strzela: `wejdz na zeppelin` przy balonie daje „Wejdz gdzie ?".
+- Picie: `f` (seria serwerowa gracza) → „Pijesz wode z misy/jeziorka",
+  „…wyciagasz ze studni wiadro"; potem osobno `narozkaz napij sie z …`
+  (raz z literówką „zjezioka").
+- W próżnię: `przejrzyj` 19/22 (brak tablicy), `trenuj` 62/104 (brak trenera),
+  `przejdz za gorzoma` 29/89 („Alez Gorzom stoi przed toba") — ten ostatni
+  użytkownik kazał zostawić.
+
+**Moduł `podreczny.lua`.** Klawisz wybiera pierwszą pasującą akcję: brama
+(uczy się czasownika per lokacja po komunikacie sukcesu; bez wiedzy — seria)
+→ przejście przez otwartą bramę → balon/zeppelin (właściwa maszyna z linii
+lądowania) → woda (`f`; po „Pijesz wode z X" rozkaz `narozkaz napij sie X`
+i zapamiętanie X per lokacja) → tablica (`przejrzyj`) → wyjście nazwane.
+Pamięć per lokacja w `Database_wlpodreczny.db` (klucz: id lokacji z GMCP).
+Podpowiedź `[ctrl+\] …` przy zmianie kontekstu, cicha dla wyjść nazwanych.
+
+**Bezpieczniki.** Jedyne wysyłanie bez klawisza to rozkaz picia dla najemnika:
+okno 8 s po naciśnięciu, raz na naciśnięcie, i **nie** z linii należącej do
+najemnika (bramka `wl.najemnik.teraz()` — bez niej „Pijesz wode z misy"
+o Gorzomie wywołałoby kolejny rozkaz, i tak w kółko). Drzwi z GMCP po sukcesie
+oznaczane jako otwarte (inaczej klawisz otwierałby bez końca). Zmiana lokacji
+(id z GMCP) gasi bramę/balon/picie; bez GMCP — po czasie.
+
+**Czego nie zweryfikowałem:** samych pól GMCP w grze (struktura odczytana
+z kodu paczki, nie z podsłuchu). Pierwsze `wl podreczny` w lokacji z wodą
+i przy bramie pokaże, czy `usluga` i `drzwi` przychodzą tak, jak zakłada
+moduł. Test: `tools/tests/podreczny.lua` (91 asercji, wszystkie linie gry
+z logów); `sprawdz_wzorce.py` na 16 sesjach: 9 wzorców łapie swoje próbki,
+liczby trafień zgodne z analizą.
 
 ### Czego w logu NIE MA — i co zrobić w grze, żeby powstało
 

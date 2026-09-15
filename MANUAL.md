@@ -320,6 +320,28 @@ Ta druga podpowiedź gaśnie po jednym `ocen` tej broni.
 > że po `narozkaz …` kolejne linie do pustej dotyczą jego, a nie Ciebie —
 > dzięki temu jego pawęż nie trafi do bazy jako Twoja.
 
+### Podręczny klawisz — `ctrl+\`
+
+Jeden klawisz, który robi to, co pasuje do miejsca, w którym stoisz.
+Gdy wejdziesz gdzieś, gdzie ma coś do roboty, dostaniesz jedną cichą
+linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzeczy:
+
+| sytuacja | co robi `ctrl+\` |
+|---|---|
+| gra mówi „Brama prowadzaca na … jest zamknieta" (albo GMCP widzi zamknięte drzwi) | otwiera bramę. Za pierwszym razem w danym miejscu **serią** jak Twój `/brama`; gdy któryś sposób zadziała, **zapamiętuje go dla tej lokacji** — potem jedna komenda (Erebor: `przyloz dlon do bramy`, Impur-kir: `zastukaj w brame`) |
+| brama właśnie się otworzyła, kierunek znany | idzie przez nią |
+| „…balon laduje" / „…zeppelin nadlatuje" | `zz;wmzp;kup bilet;wejdz na [to, co przyleciało];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
+| woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy", najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
+| tablica ogłoszeń w lokacji | `przejrzyj` |
+| wyjście nazwane („brama", „schody", „pomost", „kuznia") | wchodzi w nie (o tym klawisz **nie** przypomina — w miastach byłoby to w co drugiej lokacji) |
+
+Klawisz **nic nie robi sam**. Jedyny wyjątek: rozkaz picia dla najemnika
+kilka sekund po Twoim `f` — i tylko raz na naciśnięcie.
+
+`wl podreczny` pokazuje, co klawisz zrobi tutaj, co serwer podał o lokacji
+i czego zestaw się już nauczył. Gdy klawisz zrobi coś dziwnego — wklej to,
+co wypisał `wl podreczny`, razem z linią gry.
+
 ---
 
 ## 6. Kiedy coś nie działa

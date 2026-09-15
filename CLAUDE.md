@@ -182,6 +182,18 @@ gramatyczne muszą łapać wzorce.
   auto-updater (`/aktualizuj_skrypty`). **Nie forkuj jej.** Dostarcza m.in.
   GMCP, mapper, liczniki, okienka — warto sprawdzić, czy czegoś już nie robi,
   zanim napiszesz to od nowa.
+  **GMCP o lokacji** (odczytane z `mapper.lua` paczki, 15.09.2026):
+  `gmcp.Room.Info { id, nazwa, obszar, komenda }` i `gmcp.Room.Glance { id,
+  nazwa, wyjscia = {...}, drzwi = {{kierunek, stan}}, usluga = n }` — `stan`
+  0 = zamknięte; `usluga`: 1 poczta, 2 kowal, 3 sklep, 4 bank, 5 tablica,
+  6 **woda**, 7 karczma, 8 fryzjer (`scripts.mapper.service`). Wyjścia nazwane
+  („brama", „kuznia") są w `wyjscia` obok kierunków. Zanim parsujesz opis
+  lokacji z tekstu — sprawdź, czy GMCP tego nie daje. Uwaga: gracz gra
+  w trybie krótkim, opisów lokacji w logu **nie ma**.
+  **Aliasy po stronie serwera**: `f` (seria picia), `zz` (otwórz plecak),
+  `wmzp`/`wmdp` (monety z/do plecaka), `nawezwij` (wezwij najemnika) to
+  komendy rozwijane **przez grę**, nie przez Mudleta — w profilu ich nie ma,
+  a w logu widać tylko echo i skutek.
 
 ## Komendy w grze
 
@@ -200,6 +212,8 @@ gramatyczne muszą łapać wzorce.
 | `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
 | `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów (`modules/najemnik.lua`) |
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
+| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
+| `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
@@ -228,6 +242,7 @@ lua5.1 tools/tests/lup.lua               # 113 asercji na komunikatach o łupie 
 lua5.1 tools/tests/wzorce.lua            # 205 asercji na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
 lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
+lua5.1 tools/tests/podreczny.lua         # 91 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon)
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a

@@ -1,0 +1,327 @@
+-- Test klawisza kontekstowego (modules/podreczny.lua) na zaslepkach.
+--
+-- CO SPRAWDZA
+--   1. wybor akcji z kontekstu (GMCP + linie gry), w kolejnosci priorytetow;
+--   2. brame: seria bez wiedzy -> nauka czasownika po sukcesie -> nastepnym
+--      razem jedna komenda; kierunek z komunikatu -> po otwarciu klawisz idzie;
+--      drzwi z GMCP oznaczane jako otwarte po sukcesie (bez tego klawisz
+--      otwieralby w kolko);
+--   3. wode: "f" -> "Pijesz wode z misy." -> nauka zrodla + rozkaz dla
+--      najemnika DOKLADNIE RAZ, i NIE z linii nalezacej do najemnika (petla);
+--      buklak (z plecaka) nie jest zapamietywany dla lokacji;
+--   4. balon vs zeppelin: "wejdz na" to, co przylecialo; odlot gasi kontekst;
+--   5. zmiana lokacji (GMCP id) gasi brame/balon/picie;
+--   6. wzorce triggerow na liniach z logu (przez zaslepke rex);
+--   7. klawisz zarejestrowany jako ctrl+\ (92 / 67108864), komenda w spisie.
+-- Linie z gry przepisane doslownie z logow 11-15.09.2026.
+
+local BASE = "e:/programy/Warlock-scripts"
+local failures = {}
+local function ok(cond, msg)
+  if not cond then failures[#failures + 1] = msg else print("  ok: " .. msg) end
+end
+local function rowne(a, b, msg)
+  ok(a == b, msg .. "  (dostalem: " .. string.format("%q", tostring(a)) .. ")")
+end
+
+-- --- zaslepki ---------------------------------------------------------------
+local wypisane = {}
+function cecho(s) wypisane[#wypisane + 1] = tostring(s) end
+function echo(s) wypisane[#wypisane + 1] = tostring(s) end
+local wyslane = {}
+function expandAlias(c) wyslane[#wyslane + 1] = tostring(c) end
+function send(c) wyslane[#wyslane + 1] = tostring(c) end
+local nid = 0
+local function newId() nid = nid + 1 return nid end
+for _, n in ipairs({ "tempRegexTrigger", "tempTrigger", "tempBeginOfLineTrigger",
+                     "tempExactMatchTrigger", "tempComplexRegexTrigger", "tempTimer" }) do _G[n] = newId end
+local aliasy = {}
+function tempAlias(regex, kod) aliasy[regex] = kod return newId() end
+local klawisze = {}
+function tempKey(mod, code, fn) klawisze[#klawisze + 1] = { mod = mod, code = code, fn = fn } return newId() end
+local handlery = {}
+function registerAnonymousEventHandler(ev, fn) handlery[ev] = fn return newId() end
+for _, n in ipairs({ "killTrigger", "killAlias", "killKey", "killTimer",
+                     "killAnonymousEventHandler", "disableTrigger" }) do _G[n] = function() return true end end
+
+assert(loadfile(BASE .. "/tools/tests/zaslepka_rex.lua"))()()
+assert(loadfile(BASE .. "/tools/tests/zaslepka_db.lua"))()()
+
+local wl = {}
+_G.wl = wl
+wl.base = BASE
+wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
+wl.stats = {}; wl.problems = {}; wl.loadId = 1
+assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
+local zarejestrowane = {}
+local prawdziwyTrigger = wl.trigger
+wl.trigger = function(spec) zarejestrowane[#zarejestrowane + 1] = spec return prawdziwyTrigger(spec) end
+assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wspolne/baza.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/widok.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/najemnik.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/podreczny.lua"))()(wl)
+
+local P = wl.podreczny
+ok(P ~= nil, "modul wystawia wl.podreczny")
+
+local function znajdz(nazwa)
+  for _, t in ipairs(zarejestrowane) do if t.name == nazwa then return t end end
+end
+local function linia(tekst)
+  -- podaje linie WSZYSTKIM zarejestrowanym triggerom, ktorych wzorzec pasuje
+  -- (przez zaslepke rex) - jak Mudlet. Trigger najemnika tez, bo od niego
+  -- zalezy bramka "to Gorzom pije".
+  _G.line = tekst
+  for _, t in ipairs(zarejestrowane) do
+    for _, p in ipairs(t.patterns or {}) do
+      if wl.pasuje("regex", p[2], tekst) == true then
+        local m = rex_pcre.new(p[2]):match(tekst) or {}
+        _G.matches = { tekst, unpack(m) }
+        t.code()
+        break
+      end
+    end
+  end
+end
+local function ostatnie() return wyslane[#wyslane] end
+local function wyczysc() wyslane = {} wypisane = {} end
+
+-- ===========================================================================
+print("\n-- rejestracja --")
+-- ===========================================================================
+ok(#klawisze == 1 and klawisze[1].code == 92 and klawisze[1].mod == 67108864,
+   "klawisz zarejestrowany jako ctrl+\\ (92 / 67108864)")
+ok(type(handlery["gmcp.Room.Glance"]) == "function", "nasluch na gmcp.Room.Glance")
+ok(type(handlery["gmcp.Room.Info"]) == "function", "nasluch na gmcp.Room.Info")
+ok(aliasy["^wl podreczny$"] ~= nil, "komenda 'wl podreczny' zarejestrowana")
+for _, n in ipairs({ "podreczny-brama-zamknieta", "podreczny-brama-otworz", "podreczny-brama-dlon",
+                     "podreczny-brama-stukanie", "podreczny-brama-lomot", "podreczny-brama-zostala-otwarta",
+                     "podreczny-balon-laduje", "podreczny-balon-odlatuje", "podreczny-picie" }) do
+  ok(znajdz(n) ~= nil, "trigger " .. n)
+end
+ok(znajdz("podreczny-picie").obserwator ~= true, "trigger picia NIE jest obserwatorem (wysyla rozkaz)")
+for _, t in ipairs(zarejestrowane) do
+  if t.name and t.name:match("^podreczny") and t.name ~= "podreczny-picie" then
+    ok(t.obserwator == true, t.name .. " jest obserwatorem")
+  end
+end
+
+-- ===========================================================================
+print("\n-- pusto: nic podrecznego --")
+-- ===========================================================================
+P.lokacjaZ({ id = "r1", nazwa = "Trakt.", wyjscia = { "polnoc", "poludnie" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "zwykla droga: brak akcji")
+wyczysc()
+P.nacisnij()
+ok(#wyslane == 0, "klawisz w pustym miejscu nic nie wysyla")
+ok(#wypisane > 0 and table.concat(wypisane):find("nic podrecznego", 1, true), "...i mowi, ze nie ma co robic")
+
+-- ===========================================================================
+print("\n-- brama z komunikatu gry: seria -> nauka -> jedna komenda -> przejscie --")
+-- ===========================================================================
+P.lokacjaZ({ id = "r2", nazwa = "Przed wieza.", wyjscia = { "wschod", "zachod" }, drzwi = {}, usluga = 0 })
+linia("Brama prowadzaca na polnocny-wschod jest zamknieta.")
+local a = P.akcja()
+ok(a and a.co == "brama", "po 'jest zamknieta' akcja = brama")
+rowne(a and a.kierunek, "polnocny-wschod", "kierunek z komunikatu")
+ok(a and #a.komendy == #P.BRAMY, "lokacja nieznana -> seria wszystkich czasownikow (" .. (a and #a.komendy or 0) .. ")")
+wyczysc()
+P.nacisnij()
+ok(ostatnie() and ostatnie():find("otworz brame", 1, true) and ostatnie():find("przyloz dlon do bramy", 1, true),
+   "seria wyslana jednym ciagiem z ';'")
+linia("Otwierasz brame prowadzaca na polnocny-wschod.")
+rowne(P.znane("brama"), "otworz brame", "po sukcesie zapamietany czasownik dla lokacji r2")
+a = P.akcja()
+ok(a and a.co == "przejscie", "po otwarciu klawisz = przejscie")
+rowne(a and a.komendy[1], "ne", "...w kierunku z komunikatu, skrotem gry")
+wyczysc()
+P.nacisnij()
+rowne(ostatnie(), "ne", "klawisz idzie przez brame")
+ok(P.akcja() == nil, "po przejsciu nic wiecej")
+
+-- wracamy: ta sama lokacja, brama znowu zamknieta -> tylko nauczony czasownik
+linia("Brama prowadzaca na polnocny-wschod jest zamknieta.")
+a = P.akcja()
+ok(a and #a.komendy == 1 and a.komendy[1] == "otworz brame", "nastepnym razem JEDNA komenda: otworz brame")
+
+-- ===========================================================================
+print("\n-- brama Ereboru: sukces innego czasownika, bez kierunku --")
+-- ===========================================================================
+P.lokacjaZ({ id = "erebor", nazwa = "U podnoza Samotnej Gory.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "sama nazwa lokacji nie robi bramy")
+linia("Brama prowadzaca do wnetrza twierdzy jest zamknieta.")
+a = P.akcja()
+ok(a and a.co == "brama" and a.kierunek == nil, "'do wnetrza twierdzy' -> brama bez kierunku")
+wyczysc(); P.nacisnij()
+linia("Przykladasz dlon do kamiennej bramy, a chwile pozniej wrota Ereboru rozstepuja sie przed toba niemal bezszelestnie.")
+rowne(P.znane("brama"), "przyloz dlon do bramy", "Erebor: nauczono 'przyloz dlon do bramy'")
+ok(P.akcja() == nil, "bez kierunku nie ma przejscia do zaproponowania")
+ok(P.znane("brama") ~= nil and pamiec == nil, "pamiec jest w bazie, nie w zmiennej testu")
+
+-- ===========================================================================
+print("\n-- brama z GMCP (drzwi zamkniete) - po sukcesie oznaczone jako otwarte --")
+-- ===========================================================================
+P.lokacjaZ({ id = "r3", nazwa = "Straznica.", wyjscia = { "poludnie" }, drzwi = { { "polnoc", 0 } }, usluga = 0 })
+a = P.akcja()
+ok(a and a.co == "brama" and a.kierunek == "polnoc", "zamkniete drzwi z GMCP -> brama na polnoc")
+wyczysc(); P.nacisnij()
+linia("Otwierasz brame prowadzaca na polnoc.")
+a = P.akcja()
+ok(a and a.co == "przejscie", "po otwarciu GMCP-drzwi klawisz proponuje przejscie, nie znowu otwieranie")
+P.nacisnij()
+ok(P.akcja() == nil, "...i po przejsciu drzwi z GMCP nie wracaja jako zamkniete")
+
+-- ===========================================================================
+print("\n-- stukanie: czasownik przyjety, otwarcie przychodzi pozniej --")
+-- ===========================================================================
+P.lokacjaZ({ id = "impur", nazwa = "Przed wioska Impur-kir.", wyjscia = { "polnoc", "zachod" }, drzwi = {}, usluga = 0 })
+linia("Brama prowadzaca do wioski jest zamknieta.")
+wyczysc(); P.nacisnij()
+linia("Energicznie stukasz w brame.")
+rowne(P.znane("brama"), "zastukaj w brame", "Impur-kir: nauczono 'zastukaj w brame' juz po przyjeciu stukania")
+ok(P.akcja() and P.akcja().co == "brama", "brama nadal zamknieta - czekamy")
+linia("Zgrzyty i trzaski zaklocily cisze panujaca w tym miejscu. Brama zostala otwarta.")
+ok(P.stan.brama == nil, "'Brama zostala otwarta' gasi stan zamknietej bramy")
+
+-- ===========================================================================
+print("\n-- woda: f -> nauka zrodla -> rozkaz dla najemnika RAZ; nie z linii Gorzoma --")
+-- ===========================================================================
+P.lokacjaZ({ id = "plac", nazwa = "Plac przed srebrna brama palacu.", wyjscia = { "wschod", "zachod", "poludnie", "polnoc" }, drzwi = {}, usluga = 6 })
+a = P.akcja()
+ok(a and a.co == "woda", "usluga 6 (WATER) -> woda")
+rowne(a and #a.komendy, 1, "zrodlo nieznane -> tylko 'f'")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f", "klawisz wysyla f")
+linia("Pijesz wode z misy.")
+rowne(P.znane("woda"), "z misy", "zrodlo zapamietane dla lokacji")
+rowne(ostatnie(), "narozkaz napij sie z misy", "po 'Pijesz wode z misy' rozkaz dla najemnika")
+local ile = #wyslane
+-- odpowiedz gry na rozkaz: linia najemnika w drugiej osobie
+linia("Rozkazujesz Gorzomowi: napij sie z misy.")
+linia("Pijesz wode z misy.")
+rowne(#wyslane, ile, "'Pijesz' NALEZACE DO NAJEMNIKA nie wysyla nic (bramka najemnika - bez petli)")
+linia("")
+linia("Pijesz wode z misy.")
+rowne(#wyslane, ile, "drugie wlasne 'Pijesz' po tym samym nacisnieciu tez nic (raz na nacisniecie)")
+
+-- nastepne nacisniecie: zrodlo znane -> oba od razu
+wyczysc(); P.nacisnij()
+ok(ostatnie() == "f;narozkaz napij sie z misy", "zrodlo znane -> f i rozkaz w jednym  (" .. tostring(ostatnie()) .. ")")
+
+-- studnia: inna forma komunikatu
+P.lokacjaZ({ id = "studnia", nazwa = "Przy studni.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+a = P.akcja()
+ok(a and a.co == "woda", "'Przy studni.' bez GMCP-uslugi -> woda z nazwy lokacji")
+wyczysc(); P.nacisnij()
+linia("Nachylasz sie i za pomoca liny wyciagasz ze studni wiadro z woda. Przykladasz je do ust i nasycasz swe pragnienie zimna woda.")
+rowne(P.znane("woda"), "ze studni", "studnia -> 'ze studni'")
+rowne(ostatnie(), "narozkaz napij sie ze studni", "rozkaz: napij sie ze studni")
+
+-- buklak jest w plecaku, nie w lokacji
+P.lokacjaZ({ id = "las", nazwa = "Las.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 6 })
+wyczysc(); P.nacisnij()
+linia("Pijesz troche wody z niewielkiego buklaka.")
+ok(P.znane("woda") == nil, "buklak nie jest zapamietywany jako zrodlo lokacji")
+rowne(ostatnie(), "f", "...i nie rozkazuje najemnikowi pic z mojego buklaka")
+
+-- ===========================================================================
+print("\n-- balon / zeppelin --")
+-- ===========================================================================
+P.lokacjaZ({ id = "targ", nazwa = "Na targu.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+linia("Czerwony ogromny balon laduje nieopodal.")
+a = P.akcja()
+ok(a and a.co == "balon" and a.rodzaj == "balon", "balon wyladowal -> akcja balon")
+wyczysc(); P.nacisnij()
+ok(ostatnie() == "zz;wmzp;kup bilet;wejdz na balon;nawezwij;wmdp", "sekwencja z 'wejdz na balon'  (" .. tostring(ostatnie()) .. ")")
+linia("Czerwony ogromny balon odlatuje.")
+ok(P.akcja() == nil, "odlot gasi kontekst")
+linia("Kolorowy zeppelin nadlatuje i zgrabnie laduje na ziemi.")
+a = P.akcja()
+ok(a and a.rodzaj == "zeppelin" and a.komendy[4] == "wejdz na zeppelin", "zeppelin -> 'wejdz na zeppelin'")
+linia("Kolorowy zeppelin majestatycznie wzbija sie w powietrze.")
+ok(P.akcja() == nil, "odlot zeppelina gasi kontekst")
+
+-- ===========================================================================
+print("\n-- priorytety i zmiana lokacji --")
+-- ===========================================================================
+P.lokacjaZ({ id = "brama-i-woda", nazwa = "Przy studni.", wyjscia = { "polnoc", "brama" }, drzwi = { { "brama", 0 } }, usluga = 6 })
+a = P.akcja()
+ok(a and a.co == "brama", "brama przed woda")
+linia("Czerwony ogromny balon laduje nieopodal.")
+ok(P.akcja().co == "brama", "brama przed balonem")
+P.stan.brama = nil; P.stan.lokacja.drzwi = {}
+ok(P.akcja().co == "balon", "balon przed woda")
+P.balonOdlecial()
+ok(P.akcja().co == "woda", "woda przed wyjsciem nazwanym")
+P.stan.lokacja.usluga = 5
+P.lokacjaZ({ id = "brama-i-woda", nazwa = "Rynek.", wyjscia = { "polnoc", "brama" }, drzwi = {}, usluga = 5 })
+ok(P.akcja().co == "tablica" and P.akcja().komendy[1] == "przejrzyj", "usluga 5 -> przejrzyj")
+P.lokacjaZ({ id = "brama-i-woda", nazwa = "Rynek.", wyjscia = { "polnoc", "kuznia" }, drzwi = {}, usluga = 0 })
+ok(P.akcja().co == "wyjscie" and P.akcja().komendy[1] == "kuznia", "wyjscie nazwane 'kuznia'")
+
+-- zmiana lokacji gasi kontekst
+linia("Brama prowadzaca na polnoc jest zamknieta.")
+linia("Czerwony ogromny balon laduje nieopodal.")
+P.lokacjaZ({ id = "inna", nazwa = "Droga.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+ok(P.stan.brama == nil and P.stan.balon == nil, "nowe id lokacji gasi brame i balon")
+ok(P.akcja() == nil, "...i klawisz nie ma co robic")
+
+-- podpowiedz: pokazuje sie przy zmianie kontekstu, nie dla wyjsc nazwanych
+wyczysc()
+P.stan.ostatniaPodpowiedz = nil
+P.lokacjaZ({ id = "w1", nazwa = "Przy studni.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 6 })
+P.odswiezPodpowiedz()
+ok(table.concat(wypisane):find("ctrl", 1, true) ~= nil, "podpowiedz przy wodzie")
+wyczysc()
+P.odswiezPodpowiedz()
+ok(#wypisane == 0, "ta sama akcja drugi raz -> cicho")
+wyczysc()
+P.lokacjaZ({ id = "w2", nazwa = "Ulica.", wyjscia = { "polnoc", "sklep" }, drzwi = {}, usluga = 0 })
+P.odswiezPodpowiedz()
+ok(#wypisane == 0, "wyjscie nazwane nie robi podpowiedzi (szum w miastach)")
+
+-- ===========================================================================
+print("\n-- wzorce triggerow na liniach z logu --")
+-- ===========================================================================
+local function lapie(nazwa, tekst)
+  local t = znajdz(nazwa)
+  for _, p in ipairs(t.patterns) do
+    local r = wl.pasuje("regex", p[2], tekst)
+    if r == true then return true end
+  end
+  return false
+end
+ok(lapie("podreczny-brama-zamknieta", "Brama prowadzaca do wioski jest zamknieta."), "zamknieta 'do wioski'")
+ok(lapie("podreczny-brama-zamknieta", "> Brama prowadzaca na poludnie jest zamknieta."), "zamknieta z promptem")
+ok(not lapie("podreczny-brama-zamknieta", "Brama Ereboru."), "nazwa lokacji 'Brama Ereboru.' NIE jest komunikatem")
+ok(lapie("podreczny-brama-otworz", "Otwierasz brame prowadzaca na polnocny-zachod."), "otwierasz brame")
+ok(not lapie("podreczny-brama-otworz", "Otwierasz dlonie i slowami zaklecia przywolujesz na ich powierzchnie zlociste, lsniace symbole."),
+   "'Otwierasz dlonie' (czar) NIE lapie")
+ok(not lapie("podreczny-brama-otworz", "Otwierasz duza skrzynie."), "'Otwierasz duza skrzynie' NIE lapie")
+ok(lapie("podreczny-balon-laduje", "Kolorowy zeppelin nadlatuje i zgrabnie laduje na ziemi."), "zeppelin nadlatuje")
+ok(not lapie("podreczny-balon-laduje", "Balon wlatuje w chmure. Momentalnie przestajesz widziec cokolwiek i przemakasz do suchej nitki."),
+   "'Balon wlatuje w chmure' NIE lapie")
+ok(not lapie("podreczny-balon-laduje", "Czujesz jak silny podmuch wiatru uderza w balon. Wszystko zaczyna sie trzasc."),
+   "'uderza w balon' NIE lapie")
+ok(lapie("podreczny-picie", "Pijesz wode z jeziorka."), "pijesz z jeziorka")
+ok(lapie("podreczny-picie", "Pijesz troche wody z niewielkiego buklaka, oprozniajac go zupelnie."), "pijesz z buklaka (lapie, odsiew w kodzie)")
+ok(not lapie("podreczny-picie", "Wypiles juz tak duzo, ze nie masz ochoty ani na krople wiecej!"), "'Wypiles juz' NIE lapie")
+ok(not lapie("podreczny-picie", "Nie chce ci sie pic i jestes najedzony."), "'Nie chce ci sie pic' NIE lapie")
+
+-- ===========================================================================
+print("\n-- komenda 'wl podreczny' --")
+-- ===========================================================================
+wyczysc()
+local okk, err = pcall(aliasy["^wl podreczny$"])
+ok(okk, "komenda wykonuje sie bez bledu  " .. tostring(err or ""))
+ok(table.concat(wypisane):find("PODRECZNY", 1, true) ~= nil or table.concat(wypisane):find("P O D R E C Z N Y", 1, true) ~= nil,
+   "wypis ma naglowek")
+
+print("")
+if #failures > 0 then
+  print("BLEDY (" .. #failures .. "):")
+  for _, f in ipairs(failures) do print("  ZLE: " .. f) end
+  os.exit(1)
+end
+print("WSZYSTKIE TESTY PODRECZNEGO ZALICZONE")

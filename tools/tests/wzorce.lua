@@ -38,7 +38,7 @@ function setFgColor() end
 function resetFormat() end
 local nid = 0
 local function newId() nid = nid + 1 return nid end
-for _, n in ipairs({ "tempAlias", "tempRegexTrigger", "tempTrigger", "tempBeginOfLineTrigger",
+for _, n in ipairs({ "tempAlias", "tempKey", "tempRegexTrigger", "tempTrigger", "tempBeginOfLineTrigger",
                      "tempExactMatchTrigger", "tempComplexRegexTrigger", "tempTimer",
                      "registerAnonymousEventHandler" }) do _G[n] = newId end
 for _, n in ipairs({ "killTrigger", "killAlias", "killKey", "killTimer",

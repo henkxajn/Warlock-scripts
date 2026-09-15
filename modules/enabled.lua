@@ -52,6 +52,16 @@ return {
   -- ciosy Gorzoma) i PO zbrojownia.lua (do niej pisze). W grze: "wl walka".
   "walka.lua",
 
+  -- Jeden klawisz (ctrl+\) robi to, co pasuje do lokacji: otwiera brame
+  -- (i uczy sie, ktorym czasownikiem), poi Ciebie i najemnika, kupuje bilet
+  -- na balon, ktory wlasnie wyladowal, czyta tablice, wchodzi w wyjscie
+  -- nazwane. Kontekst z GMCP paczki (Room.Glance: drzwi, usluga, wyjscia)
+  -- i z linii gry. WYSYLA komendy - ale tylko po nacisnieciu klawisza
+  -- (wyjatek: rozkaz picia dla najemnika tuz po Twoim "f"). Stoi PO
+  -- najemnik.lua (bramka odroznia "Pijesz" Twoje od Gorzoma).
+  -- W grze: ctrl+\ , "wl podreczny".
+  "podreczny.lua",
+
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",

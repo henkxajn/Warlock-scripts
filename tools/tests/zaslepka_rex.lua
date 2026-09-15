@@ -154,6 +154,22 @@ return function()
     return nil
   end
 
+  -- Przechwycenia (od 15.09.2026): jak :find, ale zwraca grupy z pierwszego
+  -- pasujacego wariantu - tablica jak matches[2..] w Mudlecie. Bez grup we
+  -- wzorcu zwraca pusta tablice (string.match dalby wtedy caly dopasowany
+  -- tekst, a to nie jest grupa). Sluzy testom, ktore karmia kod triggera.
+  function Obiekt:match(tekst)
+    tekst = tekst or ""
+    for _, wz in ipairs(self.warianty) do
+      if string.find(tekst, wz) then
+        local bezEsc = wz:gsub("%%.", "")
+        if not bezEsc:find("(", 1, true) then return {} end
+        return { string.match(tekst, wz) }
+      end
+    end
+    return nil
+  end
+
   _G.rex_pcre = {
     new = function(wzorzec)
       local warianty = {}
