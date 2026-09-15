@@ -40,10 +40,38 @@ function wl.remember(kind, id)
   return nil
 end
 
+-- Wylacza i kasuje trigger PO NAZWIE. Dwa kroki, bo (TriggerUnit.cpp 4.19.1):
+--   * disableTrigger(nazwa) wylacza WSZYSTKIE obiekty o tej nazwie od razu;
+--   * killTrigger(nazwa) tylko oznacza JEDEN (najnowszy) do skasowania -
+--     kasuje go doCleanup() po zakonczeniu biezacego przebiegu, a kolejne
+--     wywolanie w tej samej chwili trafia w ten sam obiekt.
+-- Sam killTrigger zostawialby wiec zywe duplikaty nazwy do nastepnej linii
+-- z gry. Zwraca true, gdy cokolwiek zostalo oznaczone do skasowania.
+function wl.uciszIZabij(nazwa)
+  nazwa = tostring(nazwa)
+  local dis = rawget(_G, "disableTrigger")
+  if type(dis) == "function" then pcall(dis, nazwa) end
+  local ok, zabity = pcall(killTrigger, nazwa)
+  return ok and zabity == true
+end
+
+-- Sprzata obiekty zlozone ze STAREGO nazewnictwa ("wl#<k>:<sciezka>", bez
+-- numeru wzorca) z tego i wszystkich poprzednich zaladowan w tej sesji
+-- Mudleta. Patrz komentarz w wl.trigger.
+function wl.uciszNazwane(sciezka)
+  local ile = 0
+  for k = 1, wl.loadId do
+    if wl.uciszIZabij(string.format("wl#%d:%s", k, sciezka)) then ile = ile + 1 end
+  end
+  return ile
+end
+
 function wl.cleanup()
   local killed = { triggers = 0, aliases = 0, keys = 0, handlers = 0, timers = 0 }
   for _, id in ipairs(wl.ids.triggers or {}) do
-    if pcall(killTrigger, tostring(id)) then killed.triggers = killed.triggers + 1 end
+    -- id to liczba (zwykly temp*) albo nazwa (trigger zlozony) - killTrigger
+    -- i tak szuka po nazwie, a zwykle temp* nazywaja sie numerem ID.
+    if wl.uciszIZabij(id) then killed.triggers = killed.triggers + 1 end
   end
   for _, id in ipairs(wl.ids.aliases or {}) do
     if pcall(killAlias, tostring(id)) then killed.aliases = killed.aliases + 1 end
@@ -299,18 +327,19 @@ function wl.trigger(spec)
   end
 
   -- Sprzatanie po wersjach sprzed tej poprawki: obiekty nazwane bez "#<nr>"
-  -- z tego i poprzednich zaladowan tej sesji Mudleta. Kazde killTrigger ubija
-  -- jeden obiekt o tej nazwie; petla idzie, poki cos ginie. Po restarcie
-  -- Mudleta nie ma czego sprzatac i petla konczy sie na pierwszym false.
-  for k = 1, wl.loadId do
-    local stara = string.format("wl#%d:%s", k, spec.path)
-    local n = 0
-    while n < 20 do
-      local ok, zabity = pcall(killTrigger, stara)
-      if not (ok and zabity) then break end
-      n = n + 1
-    end
-  end
+  -- z tego i poprzednich zaladowan tej sesji Mudleta (po restarcie Mudleta
+  -- nie ma czego sprzatac). Kolejnosc jest istotna i wynika ze zrodel:
+  --   * killTrigger tylko OZNACZA obiekt do skasowania (TriggerUnit::
+  --     markCleanup); kasuje dopiero doCleanup() po zakonczeniu biezacego
+  --     przebiegu. Drugie wywolanie w tej samej chwili trafia w ten sam, juz
+  --     oznaczony obiekt i zwraca true - petla "poki cos ginie" ubijala wiec
+  --     JEDEN obiekt na nazwe (zmierzone 15.09: po reload zostaly 3 kopie
+  --     zamiast 1).
+  --   * disableTrigger przechodzi po WSZYSTKICH obiektach o tej nazwie
+  --     i wylacza je od razu.
+  -- Wiec: najpierw wylaczyc wszystkie (milkna natychmiast), potem skasowac,
+  -- co sie da; reszta jest niema i zniknie przy kolejnych przeladowaniach.
+  wl.uciszNazwane(spec.path)
 
   -- Trigger multiline to koniunkcja wzorcow w oknie lineDelta linii - osobne
   -- obiekty daja alternatywe, czyli co innego. W legacy nie ma ani jednego

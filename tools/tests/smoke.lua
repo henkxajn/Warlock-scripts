@@ -19,8 +19,19 @@ local function newId(kind, info, name)
   nextId = nextId + 1
   name = name or tostring(nextId)
   reg[kind][#reg[kind] + 1] = { id = nextId, info = info, name = name }
-  live[kind][tostring(nextId)] = { info = info, name = name }
+  live[kind][tostring(nextId)] = { info = info, name = name, active = true, marked = false }
   return nextId
+end
+
+-- killTrigger w Mudlecie tylko OZNACZA obiekt (TriggerUnit::markCleanup);
+-- fizycznie kasuje go doCleanup() po zakonczeniu biezacego przebiegu. Test
+-- wola doCleanup po kazdym zaladowaniu - tak jak Mudlet po obsludze komendy.
+local function doCleanup()
+  for kind, objs in pairs(live) do
+    for k, obj in pairs(objs) do
+      if obj.marked then objs[k] = nil end
+    end
+  end
 end
 
 local function fail(msg)
@@ -125,9 +136,12 @@ local foreignKills = 0
 local function killer(kind)
   return function(id)
     local name = tostring(id)
-    -- Kontrakt Mudleta: argument to NAZWA. Zabijany jest jeden zywy obiekt
-    -- tymczasowy o tej nazwie - w Qt5 QMultiMap::constFind daje NAJNOWSZY
-    -- wpis pod kluczem, wiec przy duplikatach nazwy ginie ostatnio stworzony.
+    -- Kontrakt Mudleta: argument to NAZWA. Oznaczany do skasowania jest jeden
+    -- obiekt tymczasowy o tej nazwie - w Qt5 QMultiMap::constFind daje
+    -- NAJNOWSZY wpis pod kluczem, wiec przy duplikatach nazwy trafia sie
+    -- w ostatnio stworzony - TAKZE gdy jest juz oznaczony (Mudlet tego nie
+    -- sprawdza; markCleanup tylko nie dubluje wpisu na liscie). Dlatego
+    -- petla "killTrigger poki zwraca true" NIE ubija duplikatow nazwy.
     local najnowszy, klucz = nil, nil
     for k, obj in pairs(live[kind]) do
       if obj.name == name and (najnowszy == nil or tonumber(k) > najnowszy) then
@@ -146,13 +160,32 @@ local function killer(kind)
            .. " | SKAD: " .. (debug.traceback("", 2):gsub("%s+", " "):sub(1, 200)))
       return false
     end
-    live[kind][klucz] = nil
+    live[kind][klucz].marked = true
     return true
   end
 end
 killTrigger = killer("triggers")
 killAlias = killer("aliases")
 killKey = killer("keys")
+
+-- disableTrigger(nazwa) przechodzi po WSZYSTKICH obiektach o tej nazwie
+-- i wylacza je od razu (TriggerUnit::disableTrigger). Zwraca false, gdy brak.
+function disableTrigger(name)
+  name = tostring(name)
+  local found = false
+  for _, obj in pairs(live.triggers) do
+    if obj.name == name then obj.active = false found = true end
+  end
+  return found
+end
+function enableTrigger(name)
+  name = tostring(name)
+  local found = false
+  for _, obj in pairs(live.triggers) do
+    if obj.name == name then obj.active = true found = true end
+  end
+  return found
+end
 
 function registerAnonymousEventHandler(event, fn)
   return newId("handlers", "event " .. tostring(event))
@@ -195,6 +228,7 @@ local function run(label)
   if not f then fail("loadfile init.lua: " .. tostring(err)) return end
   local ok, err2 = pcall(f)
   if not ok then fail("wykonanie init.lua: " .. tostring(err2)) end
+  doCleanup()   -- Mudlet kasuje oznaczone obiekty po zakonczeniu komendy
   print(("\nZYWE PO ZALADOWANIU: triggery=%d aliasy=%d keybindy=%d handlery=%d")
         :format(countLive("triggers"), countLive("aliases"), countLive("keys"), countLive("handlers")))
   return before
@@ -230,7 +264,10 @@ end
 do
   local poNazwie = {}
   for _, obj in pairs(live.triggers) do
-    poNazwie[obj.name] = (poNazwie[obj.name] or 0) + 1
+    -- liczymy obiekty, ktore moga odpalic: aktywne i nieoznaczone
+    if obj.active and not obj.marked then
+      poNazwie[obj.name] = (poNazwie[obj.name] or 0) + 1
+    end
   end
   local podwojne = {}
   for name, n in pairs(poNazwie) do

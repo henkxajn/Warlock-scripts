@@ -22,9 +22,11 @@ function expandAlias(c) sent[#sent + 1] = c end
 -- w grze dawal podwojny wpis "(zb)" po kazdym "Zabiles".
 local function newId(info, name)
   nextId = nextId + 1
-  live[nextId] = { info = info, name = name or tostring(nextId) }
+  live[nextId] = { info = info, name = name or tostring(nextId), active = true, marked = false }
   return nextId
 end
+-- killTrigger: oznacza NAJNOWSZY obiekt o tej nazwie (takze juz oznaczony -
+-- Mudlet tego nie sprawdza); kasuje dopiero doCleanup().
 local function killByName(name)
   name = tostring(name)
   local best = nil
@@ -32,8 +34,20 @@ local function killByName(name)
     if obj.name == name and (best == nil or id > best) then best = id end
   end
   if best == nil then return false end
-  live[best] = nil
+  live[best].marked = true
   return true
+end
+local function doCleanup()
+  for id, obj in pairs(live) do if obj.marked then live[id] = nil end end
+end
+-- disableTrigger: wylacza WSZYSTKIE obiekty o tej nazwie od razu.
+function disableTrigger(name)
+  name = tostring(name)
+  local found = false
+  for _, obj in pairs(live) do
+    if obj.name == name then obj.active = false found = true end
+  end
+  return found
 end
 function tempRegexTrigger(p, c) log[#log+1]={"regex",p,c} return newId("R:"..p) end
 function tempTrigger(p, c) log[#log+1]={"sub",p} return newId("S:"..p) end
@@ -57,10 +71,17 @@ function tempComplexRegexTrigger(name, pat, code, ml, fg, bg, fil, ma, hf, hb, s
   log[#log+1] = {"complex", name, pat, ml, fil, ma, hf, hb, snd, fl, ld}
   return newId("C:" .. name .. ":" .. #pats, name)
 end
-local function zywych() local n = 0 for _ in pairs(live) do n = n + 1 end return n end
+-- "zywy" = moze odpalic: aktywny i nieoznaczony do skasowania
+local function zywych()
+  local n = 0
+  for _, obj in pairs(live) do if obj.active and not obj.marked then n = n + 1 end end
+  return n
+end
 local function zywychONazwie(name)
   local n = 0
-  for _, obj in pairs(live) do if obj.name == name then n = n + 1 end end
+  for _, obj in pairs(live) do
+    if obj.name == name and obj.active and not obj.marked then n = n + 1 end
+  end
   return n
 end
 
@@ -118,14 +139,24 @@ ok(odpalen == 3, "bez getLineNumber (poza Mudletem) bramka przepuszcza")
 print("\n-- sprzatanie osieroconych obiektow ze starej wersji (jedna nazwa, bez #nr) --")
 -- Symulujemy stan Mudleta uzytkownika z 15.09: dwa obiekty "wl#1:/nowe/x"
 -- (akumulacja) z poprzedniego zaladowania, ktorych wl.cleanup po ID nie ubil.
+-- Pulapka, ktora wyszla w grze: killTrigger tylko OZNACZA najnowszy obiekt
+-- o danej nazwie i kolejne wywolanie trafia w ten sam - wiec sama petla
+-- killTrigger ubijala jeden z dwu i po reload zostawaly 3 kopie zamiast 1.
+-- Ratuje disableTrigger, ktory wylacza wszystkie o tej nazwie od razu.
 tempComplexRegexTrigger("wl#1:/t/stare", "^p$", function() end, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 tempComplexRegexTrigger("wl#1:/t/stare", "^q$", function() end, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 ok(zywychONazwie("wl#1:/t/stare") == 2, "przed: dwa osierocone obiekty o tej samej nazwie")
 wl.trigger{ path="/t/stare", name="stare", active=true,
   patterns={ {"regex","^p$"}, {"regex","^q$"} }, code=function() end }
-ok(zywychONazwie("wl#1:/t/stare") == 0, "rejestracja nowej wersji ubija osierocone obiekty o starej nazwie")
+ok(zywychONazwie("wl#1:/t/stare") == 0,
+   "rejestracja nowej wersji ucisza OBA osierocone obiekty o starej nazwie (zostalo zywych: "
+   .. zywychONazwie("wl#1:/t/stare") .. ")")
 ok(zywychONazwie("wl#1:/t/stare#1") == 1 and zywychONazwie("wl#1:/t/stare#2") == 1,
    "...i zostawia dokladnie po jednym nowym")
+doCleanup()
+local pozostale = 0
+for _, obj in pairs(live) do if obj.name == "wl#1:/t/stare" then pozostale = pozostale + 1 end end
+ok(pozostale <= 1, "po doCleanup zostaje co najwyzej jeden NIEMY obiekt (Mudlet kasuje po jednym na przebieg)")
 
 print("\n-- konwersja typow wzorcow na PCRE w sciezce zlozonej --")
 complex, log = {}, {}
@@ -280,8 +311,12 @@ local leftIds = 0
 for _, id in ipairs(wl.ids.triggers) do leftIds = leftIds + 1 end
 ok(leftIds == 0, "rejestr wyczyszczony")
 local zlozonePo = 0
-for _, obj in pairs(live) do if obj.info:sub(1, 2) == "C:" then zlozonePo = zlozonePo + 1 end end
-ok(zlozonePo == 0, "zaden obiekt zlozony nie przezyl sprzatania (zostalo " .. zlozonePo .. ")")
+for _, obj in pairs(live) do
+  if obj.info:sub(1, 2) == "C:" and obj.active and not obj.marked then zlozonePo = zlozonePo + 1 end
+end
+ok(zlozonePo == 0, "zaden obiekt zlozony nie przezyl sprzatania (zostalo zywych " .. zlozonePo .. ")")
+doCleanup()
+ok(zywych() == 0, "po doCleanup nie zyje nic (jest " .. zywych() .. ")")
 
 print("")
 if #failures > 0 then

@@ -219,7 +219,7 @@ w 100 %. Gatunkowo uogólniane są tylko `skad` z listy `zb.GATUNKOWE`
 ## Testy
 
 ```bash
-lua5.1 tools/tests/unit.lua              # 44 asercje na rdzeniu (w tym wyciek triggerow zlozonych)
+lua5.1 tools/tests/unit.lua              # 46 asercji na rdzeniu (w tym wyciek triggerow zlozonych)
 lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 182 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
