@@ -75,11 +75,21 @@ end
 -- UWAGA na cecho: "<cokolwiek>" to dla Mudleta ZNACZNIK KOLORU. Dlatego
 -- argumenty komend pisze sie tu w nawiasach KWADRATOWYCH ("zb [slowo]"),
 -- nigdy ostrych - te drugie zniknelyby z ekranu bez sladu.
+-- Wiersz idzie PRZEZ W.linia, czyli do srodka zwoju - nie obok ramki.
 local function wiersz(komenda, opis, kolorKomendy)
   local odstep = math.max(1, 22 - W.dlugosc(komenda))
-  cecho(string.format("\n    %s%s<reset>%s<grey>%s<reset>",
-                      kolorKomendy or "<cyan>", komenda,
-                      string.rep(" ", odstep + 1), opis))
+  opis = W.skroc(opis, W.WNETRZE - 2 - W.dlugosc(komenda) - odstep - 1)
+  W.linia(string.format("  %s%s<reset>%s%s%s<reset>",
+                        kolorKomendy or W.k("komenda"), komenda,
+                        string.rep(" ", odstep + 1), W.k("drugoplan"), opis),
+          2 + W.dlugosc(komenda) + odstep + 1 + W.dlugosc(opis))
+end
+
+-- Naglowek grupy w spisie: rozstrzelony, w kolorze akcentu.
+local function grupaWiersz(nazwa)
+  local t = W.rozstrzel(nazwa:upper())
+  W.pusta()
+  W.linia(W.k("akcent") .. t .. "<reset>", W.dlugosc(t))
 end
 
 -- W.linia chce znac SZEROKOSC WIDOCZNA, zeby domknac ramke. Liczenie jej
@@ -99,7 +109,8 @@ local function spis()
 
   if #komendy == 0 then
     W.pusta()
-    W.linia("<grey>Nic sie nie zarejestrowalo. Sprawdz <cyan>wl<reset><grey>.<reset>", 46)
+    liniaRamki(W.k("drugoplan") .. "Nic sie nie zarejestrowalo. Sprawdz " .. W.k("komenda") .. "wl<reset>"
+               .. W.k("drugoplan") .. ".<reset>", "Nic sie nie zarejestrowalo. Sprawdz wl.")
     W.stopka()
     return
   end
@@ -108,22 +119,21 @@ local function spis()
   for _, grupa in ipairs(grupyPoKolei()) do
     local lista = wg[grupa]
     if lista then
-      cecho("\n\n  <yellow>" .. grupa:upper() .. "<reset>")
+      grupaWiersz(grupa)
       for _, k in ipairs(lista) do
         wiersz(k.komenda, k.opis)
         for _, p in ipairs(k.podkomendy or {}) do
-          wiersz("  " .. p[1], p[2], "<DeepSkyBlue>")
+          wiersz("  " .. p[1], p[2], W.k("podpis"))
         end
       end
     end
   end
 
-  cecho("\n")
   W.przegroda()
-  liniaRamki("<grey>Komendy paczki: <cyan>/pomoc<reset><grey>."
-             .. "   Twoje wlasne, stare: <cyan>indra-pomoc stare<reset><grey>.<reset>",
+  local d, c = W.k("drugoplan"), W.k("komenda")
+  liniaRamki(d .. "Komendy paczki: " .. c .. "/pomoc<reset>" .. d .. "."
+             .. "   Twoje wlasne, stare: " .. c .. "indra-pomoc stare<reset>" .. d .. ".<reset>",
              "Komendy paczki: /pomoc.   Twoje wlasne, stare: indra-pomoc stare.")
-  cecho("\n")
   W.stopka()
 end
 
@@ -137,24 +147,23 @@ local function szukaj(slowo)
   for _, k in ipairs(wl.komendy or {}) do
     local gdzie = wl.txt.norm(k.komenda .. " " .. k.opis .. " " .. k.grupa)
     if gdzie:find(igla, 1, true) then
-      trafienia[#trafienia + 1] = { k.komenda, k.opis, "<cyan>" }
+      trafienia[#trafienia + 1] = { k.komenda, k.opis, W.k("komenda") }
     end
     for _, p in ipairs(k.podkomendy or {}) do
       if wl.txt.norm(p[1] .. " " .. p[2]):find(igla, 1, true) then
-        trafienia[#trafienia + 1] = { p[1], p[2], "<DeepSkyBlue>" }
+        trafienia[#trafienia + 1] = { p[1], p[2], W.k("podpis") }
       end
     end
   end
 
   W.naglowek("KOMENDY  " .. W.Z.romb .. "  " .. wl.txt.trim(slowo), #trafienia .. " trafien")
+  W.pusta()
   if #trafienia == 0 then
-    W.pusta()
-    liniaRamki("<grey>Nic takiego nie znalazlem. <cyan>indra-pomoc<reset><grey> pokaze wszystko.<reset>",
+    liniaRamki(W.k("drugoplan") .. "Nic takiego nie znalazlem. " .. W.k("komenda") .. "indra-pomoc<reset>"
+               .. W.k("drugoplan") .. " pokaze wszystko.<reset>",
                "Nic takiego nie znalazlem. indra-pomoc pokaze wszystko.")
   else
-    cecho("\n")
     for _, t in ipairs(trafienia) do wiersz(t[1], t[2], t[3]) end
-    cecho("\n")
   end
   W.stopka()
 end
@@ -221,27 +230,25 @@ local function stare()
 
   W.naglowek("STARY ZESTAW", #moje .. " wlaczonych komend")
   W.pusta()
-  liniaRamki("<grey>Twoje wlasne komendy sprzed migracji. Opisow nie mam - zestaw<reset>",
+  local d, c = W.k("drugoplan"), W.k("komenda")
+  liniaRamki(d .. "Twoje wlasne komendy sprzed migracji. Opisow nie mam - zestaw<reset>",
              "Twoje wlasne komendy sprzed migracji. Opisow nie mam - zestaw")
-  liniaRamki("<grey>ich nie przechowuje, wiec po prawej stoi nazwa z edytora.<reset>",
+  liniaRamki(d .. "ich nie przechowuje, wiec po prawej stoi nazwa z edytora.<reset>",
              "ich nie przechowuje, wiec po prawej stoi nazwa z edytora.")
-  cecho("\n")
-  for _, x in ipairs(moje) do wiersz(x[1], x[2], "<cyan>") end
+  W.pusta()
+  for _, x in ipairs(moje) do wiersz(x[1], x[2], c) end
 
   if #mudlet > 0 then
-    cecho("\n")
     W.przegroda()
-    liniaRamki("<grey>Ponizsze przyszly z samym Mudletem, nie od Ciebie:<reset>",
+    liniaRamki(d .. "Ponizsze przyszly z samym Mudletem, nie od Ciebie:<reset>",
                "Ponizsze przyszly z samym Mudletem, nie od Ciebie:")
-    cecho("\n")
-    for _, x in ipairs(mudlet) do wiersz(x[1], x[2], "<grey>") end
+    W.pusta()
+    for _, x in ipairs(mudlet) do wiersz(x[1], x[2], d) end
   end
 
-  cecho("\n")
   W.przegroda()
-  liniaRamki("<grey>Komendy paczki warlock_scripts: wpisz <cyan>/pomoc<reset><grey>.<reset>",
+  liniaRamki(d .. "Komendy paczki warlock_scripts: wpisz " .. c .. "/pomoc<reset>" .. d .. ".<reset>",
              "Komendy paczki warlock_scripts: wpisz /pomoc.")
-  cecho("\n")
   W.stopka()
 end
 

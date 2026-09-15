@@ -268,26 +268,38 @@ wl.komenda{
     for _, v in pairs(M.licznik) do razem = razem + v end
     W.naglowek("MAGIA", razem .. " pokolorowanych linii")
     W.pusta()
-    cecho("\n  <yellow>OFENSYWA<reset> <grey>(im mocniej, tym czerwieniej)<reset>")
+    -- Wszystko wewnatrz zwoju: W.linia z dlugoscia widoczna liczona ze
+    -- skladnikow (w tresci sa znaczniki koloru, takze <r,g,b>).
+    local szary, akcent = W.k("drugoplan"), W.k("akcent")
+    local function sekcja(tytul, dopisek)
+      local t = W.rozstrzel(tytul)
+      W.linia(akcent .. t .. "<reset>" .. (dopisek and ("   " .. szary .. dopisek .. "<reset>") or ""),
+              W.dlugosc(t) + (dopisek and (3 + W.dlugosc(dopisek)) or 0))
+    end
+    sekcja("OFENSYWA", "(im mocniej, tym czerwieniej)")
     for _, s in ipairs(M.stopnie) do
       local ile = M.licznik["stopien" .. s.stopien] or 0
-      cecho(string.format("\n    <%d,%d,%d>%d. %-34s<reset> <grey>%s%d x<reset>",
-        s.rgb[1], s.rgb[2], s.rgb[3], s.stopien, s.fraza,
-        s.zabojstwo and "ZABICIE   " or "          ", ile))
+      local lewa = string.format("%d. %s", s.stopien, s.fraza)
+      local prawa = string.format("%s%d x", s.zabojstwo and "ZABICIE   " or "          ", ile)
+      W.linia(string.format("  <%d,%d,%d>%s<reset> %s%s<reset>",
+                s.rgb[1], s.rgb[2], s.rgb[3], W.pole(lewa, 36), szary, prawa),
+              2 + 36 + 1 + W.dlugosc(prawa))
     end
-    cecho("\n\n  <yellow>LECZENIE<reset> <grey>(blekit = ty, turkus = Gorzom)<reset>")
-    cecho(string.format("\n    <205,245,255>siebie<reset>                    <grey>%d x<reset>",
-                        M.licznik["leczenie-ja"] or 0))
-    cecho(string.format("\n    <80,200,200>Gorzoma<reset>                   <grey>%d x<reset>",
-                        M.licznik["leczenie-gorzom"] or 0))
-    cecho("\n\n  <yellow>RESZTA<reset>")
+    W.pusta()
+    sekcja("LECZENIE", "(blekit = ty, turkus = Gorzom)")
+    local ja = string.format("%d x", M.licznik["leczenie-ja"] or 0)
+    local on = string.format("%d x", M.licznik["leczenie-gorzom"] or 0)
+    W.linia("  <205,245,255>" .. W.pole("siebie", 36) .. "<reset> " .. szary .. ja .. "<reset>", 2 + 36 + 1 + #ja)
+    W.linia("  <80,200,200>" .. W.pole("Gorzoma", 36) .. "<reset> " .. szary .. on .. "<reset>", 2 + 36 + 1 + #on)
+    W.pusta()
+    sekcja("RESZTA")
     for _, x in ipairs({ { "wystrzal", "wystrzal lancy" }, { "lot", "lanca leci" },
                          { "unik", "mob uskoczyl" }, { "celZniknal", "cel zniknal" },
                          { "skupienie", "przygotowanie (przygaszone)" },
                          { "nieznany", "stopien spoza drabiny" } }) do
-      cecho(string.format("\n    <grey>%-28s %d x<reset>", x[2], M.licznik[x[1]] or 0))
+      local n = string.format("%d x", M.licznik[x[1]] or 0)
+      W.linia("  " .. szary .. W.pole(x[2], 36) .. " " .. n .. "<reset>", 2 + 36 + 1 + #n)
     end
-    cecho("\n")
     W.stopka()
   end,
 }

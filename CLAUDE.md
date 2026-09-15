@@ -340,8 +340,12 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
 - `wl.skale` — słowa Warlocka na liczby (wyważenie, skuteczność, parowanie,
   krytyki, szybkość, stan, okres użytkowania, siła efektów). Ta sama
   14-stopniowa drabina przysłówków obsługuje też ochronę zbroi.
-- `wl.widok` — ramki, paski jakości, akapity. **Szerokość licz przez
-  `wl.widok.dlugosc()`, nigdy przez `#`** — ramki i paski to po 3 bajty UTF-8.
+- `wl.widok` — **zwój** (pergamin z rolkami; od 15.09.2026), paski jakości,
+  akapity, paleta kolorów `W.K` / `W.k("etykieta")`. **Szerokość licz przez
+  `wl.widok.dlugosc()`, nigdy przez `#`** — paski to po 3 bajty UTF-8.
+  Kolumny licz od `W.WNETRZE`, nie `W.SZEROKOSC`. **Treść tylko przez
+  `W.linia`** — gołe `cecho` między `naglowek` a `stopka` wyjeżdża poza zwój.
+  Nazwy kolorów tylko z `color_table` Mudleta (`dark_red` nie istnieje).
 - `wl.ocen.przedmiot(linie)` / `wl.ocen.mob(linie)` — rozbiór wyniku `ocen`.
   Czyste funkcje, zero triggerów i zero zapisu — testowane na `tools/tests/logi/`
   (fragmenty prawdziwego logu). Zapis robi `wl.zbrojownia`, a `wl ocen` tylko

@@ -434,37 +434,60 @@ wl.komenda{
     for _ in pairs(W.znane) do ile = ile + 1 end
 
     naglowek("WALKA", ile .. " par (mob + bron)")
-    cecho(string.format("\n  <yellow>LINIE<reset>  zlapane wzorcem: <white>%d<reset>", L.linii))
-    cecho(string.format("\n    <grey>%-30s %d<reset>", "to najemnik albo Ty", L.najemnik))
-    cecho(string.format("\n    <grey>%-30s %d<reset>", "lapa/paszcza zamiast broni", L.zwierze))
-    cecho(string.format("\n    <grey>%-30s %d<reset>", "wzorzec zlapal, rozbior nie", L.nierozpoznane))
-    cecho(string.format("\n\n  <yellow>KATALOG<reset>"))
-    cecho(string.format("\n    <grey>%-30s %d<reset>", "zapisanych par", L.zapisow))
-    cecho(string.format("\n    <grey>%-30s %d<reset>", "powtorek (bez zapisu)", L.powtorek))
+    -- Tresc wewnatrz zwoju. Poza Mudletem/bez wl.widok - gole cecho.
+    local V = wl.widok
+    local function linia(tresc, dl)
+      if V then V.linia(tresc, dl) else cecho("\n  " .. tresc) end
+    end
+    local function sekcja(tytul, dopisek)
+      if V then V.pusta() end
+      local t = V and V.rozstrzel(tytul) or tytul
+      local kolor = V and V.k("akcent") or "<yellow>"
+      local szary = V and V.k("drugoplan") or "<grey>"
+      linia(kolor .. t .. "<reset>" .. (dopisek and ("   " .. szary .. dopisek .. "<reset>") or ""),
+            #t + (dopisek and (3 + #dopisek) or 0))
+    end
+    local function licznik(etykieta, n, kolor)
+      local szary = V and V.k("drugoplan") or "<grey>"
+      local pole = V and V.pole(etykieta, 32) or string.format("%-32s", etykieta)
+      linia("  " .. (kolor or szary) .. pole .. " " .. tostring(n) .. "<reset>", 2 + 32 + 1 + #tostring(n))
+    end
+    sekcja("LINIE", "zlapane wzorcem: " .. L.linii)
+    licznik("to najemnik albo Ty", L.najemnik)
+    licznik("lapa/paszcza zamiast broni", L.zwierze)
+    licznik("wzorzec zlapal, rozbior nie", L.nierozpoznane)
+    sekcja("KATALOG")
+    licznik("zapisanych par", L.zapisow)
+    licznik("powtorek (bez zapisu)", L.powtorek)
     if L.bezBazy > 0 then
-      cecho(string.format("\n    <orange>%-30s %d<reset>", "przepadlo (brak zbrojowni)", L.bezBazy))
+      licznik("przepadlo (brak zbrojowni)", L.bezBazy, V and V.k("zle") or "<orange>")
     end
 
     if #W.pary == 0 then
-      cecho("\n\n  <grey>Jeszcze nikt niczym nie machnal.<reset>\n")
+      if V then V.pusta() end
+      local t = "Jeszcze nikt niczym nie machnal."
+      linia((V and V.k("drugoplan") or "<grey>") .. t .. "<reset>", #t)
       stopka()
       return
     end
 
-    cecho("\n\n  <yellow>OSTATNIE PARY<reset>")
+    sekcja("OSTATNIE PARY")
     local od = math.max(1, #W.pary - 9)
     for i = od, #W.pary do
-      cecho(string.format("\n    <white>%-34s<reset> <cyan>%s<reset>",
-        skroc(W.pary[i].mob, 34), skroc(W.pary[i].bron, 44)))
+      local mob, bron = skroc(W.pary[i].mob, 34), skroc(W.pary[i].bron, 42)
+      local pole = V and V.pole(mob, 34) or string.format("%-34s", mob)
+      linia("  " .. (V and V.k("wartosc") or "<white>") .. pole .. "<reset> "
+            .. (V and V.k("akcent") or "<cyan>") .. bron .. "<reset>",
+            2 + 34 + 1 + (V and V.dlugosc(bron) or #bron))
     end
 
     if next(W.nieznaneOzdoby) then
-      cecho("\n\n  <orange>NIEZNANE OZDOBNIKI<reset> <grey>(dopisz je do W.ozdoby)<reset>")
+      sekcja("NIEZNANE OZDOBNIKI", "(dopisz je do W.ozdoby)")
       for ogon in pairs(W.nieznaneOzdoby) do
-        cecho("\n    <grey>" .. ogon .. "<reset>")
+        local t = skroc(ogon, 70)
+        linia("  " .. (V and V.k("drugoplan") or "<grey>") .. t .. "<reset>", 2 + (V and V.dlugosc(t) or #t))
       end
     end
-    cecho("\n")
     stopka()
   end,
 }

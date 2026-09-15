@@ -92,7 +92,8 @@ end
 -- Pasek jest tu najwazniejszy - po nim widac od razu, co jest warte uwagi,
 -- bez czytania liczb.
 
-local NAZWA_W_LISCIE = W.SZEROKOSC - 4 - 3 - 3 - 16 - 13
+-- Szerokosc tresci w linii zwoju daje W.WNETRZE (nie SZEROKOSC - ta liczy rolki).
+local NAZWA_W_LISCIE = W.WNETRZE - 3 - 3 - 16 - 13
 
 local function ocenaPozycji(wiersz)
   if wiersz.rodzaj == "bron" then
@@ -108,7 +109,7 @@ local function pozycjaListy(wiersz)
   local wartosc, maks = ocenaPozycji(wiersz)
   local nazwa = W.pole(wiersz.nazwa, NAZWA_W_LISCIE)
   local wart = string.format("%13s", cena(wiersz.wartosc))
-  local kolorNazwy = (tonumber(wiersz.splugawiony) == 1) and "<dark_orange>" or "<white>"
+  local kolorNazwy = (tonumber(wiersz.splugawiony) == 1) and W.k("uwaga") or W.k("wartosc")
 
   -- Bizuteria i "pozostale" nie maja oceny jakosci - gra jej dla nich nie
   -- podaje. Pusty pasek wygladalby jak "najgorsze z mozliwych", wiec w tym
@@ -120,11 +121,11 @@ local function pozycjaListy(wiersz)
     dlLewej = 3 + 1 + 14
   else
     local efekty = tostring(wiersz.efekty or ""):gsub("^%u+:%s*", ""):gsub("%s*|%s*", "  ")
-    lewa = "<grey>" .. W.pole(efekty ~= "" and efekty or "-", 18) .. "<reset>"
+    lewa = W.k("drugoplan") .. W.pole(efekty ~= "" and efekty or "-", 18) .. "<reset>"
     dlLewej = 18
   end
 
-  W.linia(lewa .. "  " .. kolorNazwy .. nazwa .. "<reset><grey>" .. wart .. "<reset>",
+  W.linia(lewa .. "  " .. kolorNazwy .. nazwa .. "<reset>" .. W.k("drugoplan") .. wart .. "<reset>",
           dlLewej + 2 + NAZWA_W_LISCIE + 13)
 end
 
@@ -145,8 +146,8 @@ local function wypiszListe(lista, tytul)
   W.naglowek(tytul, #lista .. (#lista == 1 and " pozycja" or " pozycji"))
   for i, rodzaj in ipairs(kolejnosc) do
     if i > 1 then W.przegroda() end
-    W.linia("<cyan>" .. (NAGLOWKI[rodzaj] or rodzaj:upper()) .. "<reset>",
-            #(NAGLOWKI[rodzaj] or rodzaj))
+    W.linia(W.k("akcent") .. W.rozstrzel(NAGLOWKI[rodzaj] or rodzaj:upper()) .. "<reset>",
+            W.dlugosc(W.rozstrzel(NAGLOWKI[rodzaj] or rodzaj:upper())))
     for _, x in ipairs(grupy[rodzaj]) do pozycjaListy(x) end
   end
   W.stopka()
@@ -161,12 +162,12 @@ local function kartaPrzedmiotu(x)
   if tonumber(x.splugawiony) == 1 then znaczniki[#znaczniki + 1] = "splugawiony" end
   if tonumber(x.unikalny) == 1 then znaczniki[#znaczniki + 1] = "UNIKAT" end
 
-  W.naglowek(W.skroc(x.nazwa, 60), x.rodzaj)
+  W.naglowek(W.skroc(x.nazwa, 64), x.rodzaj)
   W.pusta()
 
   if #znaczniki > 0 then
     W.wiersz("cechy", table.concat(znaczniki, "   "),
-             tonumber(x.splugawiony) == 1 and "dark_orange" or "yellow")
+             tonumber(x.splugawiony) == 1 and W.K.uwaga or W.K.tytul)
     W.przegroda()
   end
 
@@ -199,8 +200,7 @@ local function kartaPrzedmiotu(x)
         W.wierszOceny(nazwa, opisy[nazwa] or "", tonumber(k[1]), k[2])
       end
     end
-    W.linia("<grey>" .. W.pole("", 20) .. "<reset><yellow>"
-            .. W.pole("SUMA " .. x.suma, 28) .. "<reset>", 48)
+    W.ozdobnik("suma " .. x.suma, W.K.tytul)
     W.przegroda()
   end
 
@@ -236,7 +236,7 @@ local function kartaPrzedmiotu(x)
   if (tonumber(x.waga) or 0) > 0 then
     W.wiersz("waga", string.format("%d g   /   %d ml", x.waga, x.objetosc or 0))
   end
-  W.wiersz("wartosc", cena(x.wartosc), "yellow")
+  W.wiersz("wartosc", cena(x.wartosc), W.K.tytul)
   if (x.reka or "") ~= "" then W.wiersz("chwyt", chwyt(x.reka)) end
   if (x.poswiata or "") ~= "" then W.wiersz("poswiata", x.poswiata, "green_yellow") end
 
@@ -245,13 +245,13 @@ local function kartaPrzedmiotu(x)
   if efekty ~= "" then
     W.przegroda()
     local rodzaj, lista = efekty:match("^(%u+):%s*(.+)$")
-    W.linia("<cyan>EFEKTY " .. (rodzaj or "") .. "<reset>", 7 + #(rodzaj or ""))
+    W.linia(W.k("akcent") .. "EFEKTY " .. (rodzaj or "") .. "<reset>", 7 + #(rodzaj or ""))
     for kawalek in (lista or efekty):gmatch("[^|]+") do
       local znak, co = wl.txt.trim(kawalek):match("^(%S+)%s+(.+)$")
       if znak then
-        local kolor = znak:sub(1, 1) == "+" and "spring_green"
-                      or (znak:sub(1, 1) == "-" and "red" or "yellow")
-        W.linia("  <" .. kolor .. ">" .. W.pole(znak, 5) .. "<reset><white>"
+        local kolor = znak:sub(1, 1) == "+" and W.K.dobrze
+                      or (znak:sub(1, 1) == "-" and W.K.zle or W.K.tytul)
+        W.linia("  <" .. kolor .. ">" .. W.pole(znak, 5) .. "<reset>" .. W.k("wartosc")
                 .. W.skroc(co, 60) .. "<reset>", 2 + 5 + #W.skroc(co, 60))
       end
     end
@@ -338,7 +338,7 @@ wl.blok.nasluchuj{
     local r, err = wl.ocen.przedmiot(linie)
 
     if podglad.surowe then
-      cecho(string.format("\n<DeepSkyBlue>(ocen)<reset> <grey>surowe linie (%d), zamkniete przez: %s<reset>",
+      cecho(string.format("\n" .. W.k("ozdoba") .. "(ocen)<reset> " .. W.k("drugoplan") .. "surowe linie (%d), zamkniete przez: %s<reset>",
                           #linie, powod))
       for i, l in ipairs(linie) do
         cecho(string.format("\n      %2d| %s", i, l == "" and "<grey>(PUSTA)<reset>" or l))
@@ -379,8 +379,8 @@ wl.blok.nasluchuj{
       elseif (tonumber(r.ochronaWartosc) or 0) > 0 then
         liczba = "  ochrona " .. r.ochronaWartosc .. "/14"
       end
-      cecho("\n<DeepSkyBlue>(zb)<reset> <spring_green>nowy<reset> " .. r.nazwa
-            .. "  <grey>" .. r.rodzaj .. liczba .. "<reset>\n")
+      cecho("\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("dobrze") .. "nowy<reset> " .. r.nazwa
+            .. "  " .. W.k("drugoplan") .. r.rodzaj .. liczba .. "<reset>\n")
     end
 
     if podglad.wlaczony then pokazRozbior(r) end
@@ -569,22 +569,22 @@ local specZabicia = {
     if not ok2 or not wynik then return end
 
     if #wynik.warte > 0 then
-      cecho("\n<DeepSkyBlue>(zb)<reset> <yellow>warto wziac z ciala<reset><grey>  ("
+      cecho("\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("tytul") .. "warto wziac z ciala<reset>" .. W.k("drugoplan") .. "  ("
             .. W.skroc(mob, 40) .. ")<reset>")
       for _, x in ipairs(wynik.warte) do
-        cecho(string.format("\n      <spring_green>%s<reset>  <grey>%s  %s<reset>",
+        cecho(string.format("\n      " .. W.k("dobrze") .. "%s<reset>  " .. W.k("drugoplan") .. "%s  %s<reset>",
           W.pole(x.wpis.nazwa, 50), W.pole(x.powod, 14), cena(x.wpis.wartosc)))
         -- Trafienie gatunkowe znaczy "widzialem to u INNEGO okazu tego samego
         -- gatunku". Gracz musi to widziec, bo splugawione i bossowskie warianty
         -- nosza co innego niz reszta gatunku - inaczej podpowiedz wprowadzalaby
         -- w blad, zamiast pomagac.
         if x.trafienie == "gatunkowe" then
-          cecho(string.format("\n        <grey>^ u innego %s: %s<reset>",
+          cecho(string.format("\n        " .. W.k("drugoplan") .. "^ u innego %s: %s<reset>",
             wl.lup.gatunek(mob), W.skroc(x.uMoba, 46)))
         end
       end
       if wynik.nieocenione > 0 then
-        cecho(string.format("\n      <grey>(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem: %s)<reset>",
+        cecho(string.format("\n      " .. W.k("drugoplan") .. "(nosi tez %d rzeczy, ktorych jeszcze nie ocenialem: %s)<reset>",
                             wynik.nieocenione, W.skroc(table.concat(wynik.nazwy, ", "), 70)))
       end
       cecho("\n")
@@ -598,7 +598,7 @@ local specZabicia = {
       -- nie wiemy, ale nie CZEGO, wiec nie mial jak tego nadrobic. Teraz
       -- komunikat jest lista zadan: widac nazwy i wiadomo, co oplaca sie ocenic.
       cecho(string.format(
-        "\n<DeepSkyBlue>(zb)<reset> <grey>nic wartego uwagi; nie ocenialem jeszcze: %s  (%s)<reset>\n",
+        "\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("drugoplan") .. "nic wartego uwagi; nie ocenialem jeszcze: %s  (%s)<reset>\n",
         W.skroc(table.concat(wynik.nazwy, ", "), 70), W.skroc(mob, 40)))
     end
   end,
@@ -626,10 +626,10 @@ local function podsumowanie()
   W.naglowek("ZBROJOWNIA", p.razem .. (p.razem == 1 and " przedmiot" or " przedmiotow"))
   W.pusta()
   if p.razem == 0 then
-    W.linia("<grey>Baza jest pusta. Ocen cokolwiek w grze - katalog napelni sie sam.<reset>", 62)
+    W.linia(W.k("drugoplan") .. "Baza jest pusta. Ocen cokolwiek w grze - katalog napelni sie sam.<reset>", 62)
   else
     for rodzaj, ile in pairs(p.wg) do
-      W.linia("  <white>" .. W.pole(NAGLOWKI[rodzaj] or rodzaj, 24) .. "<reset><grey>"
+      W.linia("  " .. W.k("wartosc") .. W.pole(NAGLOWKI[rodzaj] or rodzaj, 24) .. "<reset>" .. W.k("drugoplan")
               .. ile .. "<reset>", 2 + 24 + #tostring(ile))
     end
   end
@@ -641,7 +641,7 @@ local function podsumowanie()
     "zb usun [slowo] wyjmuje pojedyncze wpisy (pyta o zgode)",
     "zb wyczysc      kasuje baze (pyta o potwierdzenie)",
   }
-  for _, l in ipairs(pomoc) do W.linia("<grey>" .. l .. "<reset>", #l) end
+  for _, l in ipairs(pomoc) do W.linia(W.k("drugoplan") .. l .. "<reset>", #l) end
   W.stopka()
 end
 
@@ -668,9 +668,9 @@ local function komendaZb(arg)
     if not potwierdzone then
       wl.info("do usuniecia (" .. trafienia(#lista) .. "):")
       for _, x in ipairs(lista) do
-        cecho("\n    <white>" .. W.skroc(x.nazwa, 60) .. "<reset> <grey>" .. x.rodzaj .. "<reset>")
+        cecho("\n    " .. W.k("wartosc") .. W.skroc(x.nazwa, 60) .. "<reset> " .. W.k("drugoplan") .. x.rodzaj .. "<reset>")
       end
-      cecho("\n\n    potwierdz: <cyan>zb usun " .. szukane .. " tak<reset>\n")
+      cecho("\n\n    potwierdz: " .. W.k("komenda") .. "zb usun " .. szukane .. " tak<reset>\n")
       return
     end
     local ile = 0
@@ -684,7 +684,7 @@ local function komendaZb(arg)
   if wl.txt.norm(arg) == "wyczysc" then
     local p = zb.podsumowanie()
     wl.info("to skasuje " .. p.razem .. " przedmiotow i wszystkie znaleziska.")
-    cecho("\n    potwierdz: <cyan>zb wyczysc tak<reset>\n")
+    cecho("\n    potwierdz: " .. W.k("komenda") .. "zb wyczysc tak<reset>\n")
     return
   end
   if wl.txt.norm(arg) == "wyczysc tak" then
@@ -710,13 +710,13 @@ local function komendaZb(arg)
         -- inaczej gracz uznalby splugawiony wariant za regule gatunku.
         local naglowekZrodla = W.skroc(z.zrodlo, 60)
         local znacznik = (z.trafienie == "gatunkowe") and "  (ten sam gatunek)" or ""
-        W.linia("<cyan>" .. naglowekZrodla .. "<reset><grey>" .. znacznik .. "<reset>",
+        W.linia(W.k("akcent") .. naglowekZrodla .. "<reset>" .. W.k("drugoplan") .. znacznik .. "<reset>",
                 #naglowekZrodla + #znacznik)
         poprzednieZrodlo = z.zrodlo
       end
       local ile = (tonumber(z.ile) or 0) > 1 and ("  x" .. z.ile) or ""
       local skad = z.skad .. ((tonumber(z.pewne) or 1) == 0 and " (?)" or "")
-      W.linia("  <white>" .. W.pole(z.nazwa, 50) .. "<reset><grey>"
+      W.linia("  " .. W.k("wartosc") .. W.pole(z.nazwa, 50) .. "<reset>" .. W.k("drugoplan")
               .. W.pole(skad, 14) .. ile .. "<reset>",
               2 + 50 + 14 + #ile)
     end
@@ -738,7 +738,7 @@ local function komendaZb(arg)
     }
     -- Szerokosc liczymy W.dlugosc, nie #: w tekscie moglyby sie trafic polskie
     -- znaki, a te maja po dwa bajty i zepsulyby wyrownanie ramki.
-    for _, l in ipairs(legenda) do W.linia("<grey>" .. l .. "<reset>", W.dlugosc(l)) end
+    for _, l in ipairs(legenda) do W.linia(W.k("drugoplan") .. l .. "<reset>", W.dlugosc(l)) end
     W.stopka()
     return
   end
@@ -752,8 +752,8 @@ local function komendaZb(arg)
     end
     kartaPrzedmiotu(lista[1])
     if #lista > 1 then
-      cecho("  <grey>pasowalo takze " .. (#lista - 1) .. " innych - <cyan>zb " .. szczegoly
-            .. "<grey> pokaze liste<reset>\n")
+      cecho("  " .. W.k("drugoplan") .. "pasowalo takze " .. (#lista - 1) .. " innych - " .. W.k("komenda") .. "zb " .. szczegoly
+            .. W.k("drugoplan") .. " pokaze liste<reset>\n")
     end
     return
   end
@@ -806,8 +806,8 @@ wl.komenda{
     -- muli". Jesli tu stoi kilka milisekund, a w grze czujesz sekunde, to
     -- opoznienie bierze sie spoza tego zestawu.
     if podglad.ostatniMs and podglad.ostatniMs > 0 then
-      cecho(string.format("\n    ostatni rozbior zajal <cyan>%d ms<reset>"
-            .. " <grey>(prog ostrzegania: %d ms)<reset>\n",
+      cecho(string.format("\n    ostatni rozbior zajal " .. W.k("akcent") .. "%d ms<reset>"
+            .. " " .. W.k("drugoplan") .. "(prog ostrzegania: %d ms)<reset>\n",
             math.floor(podglad.ostatniMs), PROG_WOLNO_MS))
     end
   end,

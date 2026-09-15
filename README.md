@@ -353,6 +353,50 @@ trigger startowy i na czas bloku dokłada tymczasowy trigger łapiący każdą l
 Blok, który się nie domknie, zamyka się sam po `limit` liniach z powodem
 `"limit"` — zamiast zbierać bez końca.
 
+### `wl.widok` — zwój (`wiedza/widok.lua`)
+
+Wszystko, co zestaw rysuje w oknie gry (karta przedmiotu, listy `zb`,
+`indra-pomoc`, `wl alarmy`, `wl magia`, `wl najemnik`, `wl walka`), przechodzi
+przez te klocki. Od 15.09.2026 ramka to **zwój**: pergamin z zawiniętymi
+końcami w czystym ASCII, kropkowane przegrody, złote tytuły rozstrzelone
+literami:
+
+```
+  ____________________________________________________________________
+(__)                                                                (__)
+  |   ~  Z B R O J O W N I A  ~                        6 przedmiotow   |
+  |   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   |
+  |   Wywazenie           przyzwoicie wywazony     6/14   ██████░░░░   |
+  |                            ~  suma 11  ~                            |
+(__)________________________________________________________________(__)
+```
+
+```lua
+local W = wl.widok
+W.naglowek("TYTUL", "podpis po prawej")   -- krawędź, rolka, tytuł, kropki
+W.wiersz("etykieta", "wartosc", kolor)    -- 16 znaków etykiety + wartość
+W.wierszOceny("stan", "dobry", 7, 10)     -- słowo gry, liczba, pasek
+W.ozdobnik("suma 11")                     -- wyśrodkowane  ~  suma 11  ~
+W.przegroda()  W.pusta()  W.akapit(tekst)
+W.linia(trescZKolorami, dlugoscWidoczna)  -- gdy składasz wiersz sam
+W.stopka()                                -- dolna rolka
+```
+
+Zasady, których trzeba się trzymać:
+
+- **Treść zawsze przez `W.linia`**, nie gołym `cecho` między nagłówkiem
+  a stopką — inaczej wyjeżdża poza boki zwoju.
+- **Szerokość kolumn licz od `W.WNETRZE`** (treść), nie od `W.SZEROKOSC`
+  (cały rysunek z rolkami). Długości mierz `W.dlugosc()`, nie `#`.
+- **Kolory z palety `W.K`** (`W.k("etykieta")` daje `"<dark_khaki>"`):
+  `rama`, `atrament`, `tytul`, `ozdoba`, `podpis`, `etykieta`, `wartosc`,
+  `drugoplan`, `akcent`, `komenda`, `dobrze`, `zle`, `uwaga`. Zmiana klimatu
+  to zmiana tej tabeli. Kolory **oceny** (czerwień→zieleń) są poza paletą,
+  bo niosą znaczenie. Nazwy kolorów muszą istnieć w `color_table` Mudleta
+  (`GUIUtils.lua`) — `dark_red` tam nie ma, krwista czerwień to `firebrick`.
+- `W.rozstrzel("WALKA")` → `W A L K A` tylko dla krótkich tytułów
+  WERSALIKAMI; nazwy przedmiotów i mobów zostają jak są.
+
 ---
 
 ## Regeneracja modułów z XML-a

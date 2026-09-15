@@ -334,20 +334,31 @@ local function wypisz()
     cecho("\n<DeepSkyBlue>(alarmy)<reset>\n")
   end
 
+  -- Wszystko wewnatrz zwoju (W.linia), nie gole cecho obok ramki. Dlugosc
+  -- widoczna podajemy ze skladnikow, bo w tresci sa znaczniki koloru.
+  local function linia(tresc, dl)
+    if W then W.linia(tresc, dl) else cecho("\n  " .. tresc) end
+  end
+  local szary = W and W.k("drugoplan") or "<grey>"
   local poprzedni = nil
   for _, w in ipairs(A.lista) do
     if w.poziom ~= poprzedni then
+      if poprzedni and W then W.pusta() end
       poprzedni = w.poziom
-      cecho(string.format("\n  %s%s<reset>", A.znaczniki[w.poziom] or "<white>", w.poziom:upper()))
+      local naz = W and W.rozstrzel(w.poziom:upper()) or w.poziom:upper()
+      linia((A.znaczniki[w.poziom] or "<white>") .. naz .. "<reset>", #naz)
     end
     local ile = A.licznik[w.nazwa] or 0
-    cecho(string.format("\n    %s%-20s<reset> <grey>%-46s %s<reset>",
-      A.wylaczone[w.nazwa] and "<grey>" or (A.znaczniki[w.poziom] or "<white>"),
-      w.nazwa,
-      w.opis,
-      A.wylaczone[w.nazwa] and "WYLACZONY" or (ile .. "x")))
+    local stan = A.wylaczone[w.nazwa] and "WYLACZONY" or (ile .. "x")
+    local kolorN = A.wylaczone[w.nazwa] and szary or (A.znaczniki[w.poziom] or "<white>")
+    local opis = W and W.pole(w.opis, 44) or string.format("%-44s", w.opis)
+    linia(string.format("  %s%-20s<reset> %s%s %9s<reset>", kolorN, w.nazwa, szary, opis, stan),
+          2 + 20 + 1 + 44 + 1 + 9)
   end
-  cecho("\n\n  <grey>wl alarmy <nazwa><reset><grey>  wlacza/wylacza pojedynczy wpis<reset>\n")
+  if W then W.przegroda() end
+  -- "[nazwa]" w nawiasach kwadratowych: "<nazwa>" cecho wzieloby za kolor.
+  local pomoc = "wl alarmy [nazwa]  wlacza/wylacza pojedynczy wpis"
+  linia(szary .. pomoc .. "<reset>", #pomoc)
   if W then W.stopka() end
 end
 
