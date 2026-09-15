@@ -1,34 +1,51 @@
 # -*- coding: utf-8 -*-
 """
-Wylaczenie skryptu "Zielnik nowy" w profilu Mudleta (isActive="no", BEZ kasowania).
+Wylaczenie w profilu Mudleta elementow PRZEJETYCH przez moduly w plikach
+(isActive="no", BEZ kasowania).
 
-Po co
------
-Od 15.09.2026 zielnik jest modulem w plikach (modules/zielnik.lua). Stary
-skrypt w profilu przy KAZDYM starcie Mudleta zaklada wlasne triggery na
-"Znajdujesz <ziolo>" i sam wysyla "ocen ziolo" - dwa zielniki naraz to dwie
-oceny kazdego ziola i dwa komunikaty. Modul usypia go przy ladowaniu
-(Herb.disable() - jego wlasna funkcja), ale to dziala do konca sesji; przy
-nastepnym starcie Mudleta stary skrypt znowu sie zglasza. Trwale zalatwia
-to dopiero flaga w profilu.
+Co i dlaczego
+-------------
+1. Script "Zielnik nowy" - od 15.09.2026 zielnik to modules/zielnik.lua.
+   Stary skrypt przy KAZDYM starcie Mudleta zaklada wlasne triggery na
+   "Znajdujesz <ziolo>" i sam wysyla "ocen ziolo" - dwa zielniki naraz to
+   dwie oceny kazdego ziola. Modul usypia go przy ladowaniu (Herb.disable()),
+   ale to dziala do konca sesji; trwale zalatwia to dopiero flaga w profilu.
+
+2. Script "Pojemniki" - jego /oslo i /owor (sloik, woreczek z nazwami ziol
+   ze STAREJ bazy Herb.db) zastepuje modules/plecak.lua, ktory rysuje kazdy
+   pojemnik i bierze gatunki z nowego zielnika. Modul zdejmuje jego aliasy
+   przy ladowaniu; trwale - tutaj.
+
+3. Trigger "plecaki" (paczka warlock_scripts, triggers/ekwipunek.lua,
+   wyswietlZawartoscPlecaka) - jednokolumnowa ramka "P O J E M N I K"
+   z klasyfikatorem, ktory wrzucal partyzane z obsydianu do klejnotow,
+   a kukri i kolczuge do "inne". Zastepuje ja modules/plecak.lua. Modul wola
+   disableTrigger("plecaki") przy ladowaniu; trwale - tutaj. W profilu sa
+   DWIE kopie tego triggera (druga w wylaczonym folderze
+   /2026-02-21#20-32-00/warlock_scripts) - wylaczamy obie, zeby zadna nie
+   ozyla po wlaczeniu folderu.
 
 Wylaczamy, nie kasujemy: pomylke widac od razu i cofa sie ja jednym
-przestawieniem flagi. Kod skryptu zostaje w profilu nietkniety.
+przestawieniem flagi. Kod zostaje w profilu nietkniety. Paczki
+warlock_scripts NIE forkujemy - to jedna flaga na jednym jej triggerze;
+po aktualizacji paczki (/aktualizuj_skrypty) trzeba to sprawdzic ponownie
+(modul i tak wylacza trigger przy kazdym ladowaniu).
 
 Skryptu "Lazik zielarz 2B" NIE ruszamy - to bot zbierajacy (wlaczany
-/lazik), ktory ocen nie wysyla; z nowym zielnikiem nie koliduje.
+/lazik), ktory ocen nie wysyla; z nowymi modulami nie koliduje.
 
 Uruchomienie
 ------------
-    python tools/profil_zielnik_wylacz.py plan     - tylko wypisuje, co by zrobil
-    python tools/profil_zielnik_wylacz.py zapisz   - wykonuje
+    python tools/profil_wylacz_przejete.py plan     - tylko wypisuje, co by zrobil
+    python tools/profil_wylacz_przejete.py zapisz   - wykonuje
 
 MUDLET MUSI BYC ZAMKNIETY. Inaczej nadpisze zmiane wlasnym zapisem przy wyjsciu.
 
 Procedura jak w tools/profil_wylacz.py: kopia zapasowa zrodla, podmiana
 SAMYCH BAJTOW atrybutu (bez przepisywania XML-a), zapis jako nowy plik
 current/RRRR-MM-DD#GG-MM-SS.xml ORAZ autosave.xml, weryfikacja element po
-elemencie (liczba elementow, zmienione atrybuty, zmienione pola tekstowe).
+elemencie (liczba elementow, zmienione atrybuty, zmienione pola tekstowe),
+kontrola w druga strone (co mialo zostac wlaczone, jest wlaczone).
 
 Po zapisie odswiez indeks kolizji: python tools/odswiez_kolizje.py zapisz
 """
@@ -43,16 +60,23 @@ from profil_zielnik import zbuduj_indeks, mudlet_dziala, CURRENT  # noqa: E402
 
 DO_WYLACZENIA = [
     ("Script", "Zielnik nowy", "zastapiony przez modules/zielnik.lua - dublowalby ocene ziol"),
+    ("Script", "Pojemniki", "zastapiony przez modules/plecak.lua - /oslo i /owor rysowalyby sie dwa razy"),
+    ("Trigger", "plecaki", "paczka: ramka P O J E M N I K - zastapiona przez modules/plecak.lua"),
 ]
 
 # Te maja ZOSTAC wlaczone - kontrola w druga strone po zapisie.
 MAJA_ZOSTAC = [("Script", "wl-bootstrap"), ("Script", "Lazik zielarz 2B")]
 
 
+def znajdz_wszystkie(elementy, tag, nazwa):
+    """Zwraca liste (indeks, element) - wszystkie kopie o tej nazwie."""
+    return [(i, e) for i, e in enumerate(elementy)
+            if e.tag == tag and (e.findtext("name") or "").strip() == nazwa]
+
+
 def znajdz(elementy, tag, nazwa):
     """Zwraca (indeks, element). Musi byc dokladnie jeden."""
-    trafienia = [(i, e) for i, e in enumerate(elementy)
-                 if e.tag == tag and (e.findtext("name") or "").strip() == nazwa]
+    trafienia = znajdz_wszystkie(elementy, tag, nazwa)
     if len(trafienia) != 1:
         raise SystemExit("PRZERYWAM: elementow %s o nazwie %r jest %d, ma byc jeden"
                          % (tag, nazwa, len(trafienia)))
@@ -70,43 +94,50 @@ def main():
     print("Zrodlo : %s\n" % zrodlo)
 
     edycje = []
+    ile_pozycji = 0
     for tag, nazwa, powod in DO_WYLACZENIA:
-        i, el = znajdz(elementy, tag, nazwa)
-        skrypt = " ".join((el.findtext("script") or "").split())[:70]
-        print("  %-6s %-18s isActive=%-4s  %s" % (tag, nazwa, el.get("isActive"), powod))
-        if skrypt:
-            print("       skrypt: %r" % skrypt)
-        if el.get("isActive") != "yes":
-            print("       [JUZ WYLACZONY - pomijam]")
-            continue
-        start = offsety[i][0]
-        koniec_tagu = dane.index(b">", start) + 1
-        tag_bajty = dane[start:koniec_tagu]
-        if tag_bajty.count(b'isActive="yes"') != 1:
-            raise SystemExit("PRZERYWAM: nie umiem jednoznacznie podmienic isActive w %r"
-                             % tag_bajty[:120])
-        edycje.append((start, koniec_tagu,
-                       tag_bajty.replace(b'isActive="yes"', b'isActive="no"', 1), nazwa))
+        kopie = znajdz_wszystkie(elementy, tag, nazwa)
+        if tag == "Script" and len(kopie) != 1:
+            raise SystemExit("PRZERYWAM: skryptow %r jest %d, ma byc jeden" % (nazwa, len(kopie)))
+        if not kopie:
+            raise SystemExit("PRZERYWAM: nie ma elementu %s %r" % (tag, nazwa))
+        for i, el in kopie:
+            ile_pozycji += 1
+            skrypt = " ".join((el.findtext("script") or "").split())[:70]
+            print("  %-7s %-14s isActive=%-4s  %s" % (tag, nazwa, el.get("isActive"), powod))
+            if skrypt:
+                print("       skrypt: %r" % skrypt)
+            if el.get("isActive") != "yes":
+                print("       [JUZ WYLACZONY - pomijam]")
+                continue
+            start = offsety[i][0]
+            koniec_tagu = dane.index(b">", start) + 1
+            tag_bajty = dane[start:koniec_tagu]
+            if tag_bajty.count(b'isActive="yes"') != 1:
+                raise SystemExit("PRZERYWAM: nie umiem jednoznacznie podmienic isActive w %r"
+                                 % tag_bajty[:120])
+            edycje.append((start, koniec_tagu,
+                           tag_bajty.replace(b'isActive="yes"', b'isActive="no"', 1), nazwa))
 
     for tag, nazwa in MAJA_ZOSTAC:
         _, el = znajdz(elementy, tag, nazwa)
-        print("  %-6s %-18s isActive=%-4s  (ma zostac)" % (tag, nazwa, el.get("isActive")))
+        print("  %-7s %-14s isActive=%-4s  (ma zostac)" % (tag, nazwa, el.get("isActive")))
 
-    print("\nDo wylaczenia: %d z %d" % (len(edycje), len(DO_WYLACZENIA)))
+    print("\nDo wylaczenia: %d z %d" % (len(edycje), ile_pozycji))
     if not edycje:
         print("Nic do roboty.")
         return 0
 
     if tryb != "zapisz":
         print("\nTryb 'plan' - nic nie zapisano. "
-              "Aby wykonac: python tools/profil_zielnik_wylacz.py zapisz")
+              "Aby wykonac: python tools/profil_wylacz_przejete.py zapisz")
         return 0
 
     if mudlet_dziala():
         raise SystemExit("PRZERYWAM: Mudlet jest uruchomiony - nadpisze zmiane przy wyjsciu.")
 
     kopia = os.path.join(r"E:\programy\Warlock-profil-backup",
-                         time.strftime("%Y-%m-%d_przed-wylaczeniem-zielnika"))
+                         time.strftime("%Y-%m-%d_przed-wylaczeniem-przejetych"))
     if not os.path.isdir(kopia):
         os.makedirs(kopia)
     io.open(os.path.join(kopia, os.path.basename(zrodlo)), "wb").write(dane)

@@ -21,6 +21,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2h** | **Zbrojownia II: klucz gatunkowy, bramka najemnika, broń mobów z walki, `ocen [mob]` do bazy** | ✔ **14–15.09.2026**, 9 zestawów testów zielonych — patrz sekcja 2h |
 | **2i** | **Podręczny klawisz `ctrl+\`: brama / woda / balon / tablica z kontekstu GMCP** | ✔ **15.09.2026**, `modules/podreczny.lua`, 91 asercji — patrz sekcja 2i |
 | **2j** | **Zielnik: słownik gatunków, `ocen [pełna nazwa]`, miejsca z GMCP, karta zielnika** | ✔ **15.09.2026**, `modules/zielnik.lua` + `wiedza/ziola.lua`, 219 asercji — patrz sekcja 2j |
+| **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 125 asercji — patrz sekcja 2k |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -736,12 +737,42 @@ nie znalezione: 11/98 opisów trafiło pod złą nazwę (opis poziomki pod malin
   Wspólna „rodzina" funkcji treści ze zwojem (refaktor bez zmiany wyglądu
   zwoju — 9 zestawów testów bez zmian).
 - `wl.ocen`: cena zioła „jest to 1 sztuka warta …" (`r.wartosc`, `r.sztuk`).
-- `tools/profil_zielnik_wylacz.py` — wyłączenie starego skryptu w profilu.
+- `tools/profil_wylacz_przejete.py` — wyłączenie starego skryptu w profilu.
 
 **Do zrobienia (Mudlet musi być zamknięty):**
-`python tools/profil_zielnik_wylacz.py zapisz`, potem
+`python tools/profil_wylacz_przejete.py zapisz`, potem
 `python tools/odswiez_kolizje.py zapisz`. Do tego czasu moduł usypia stary
 skrypt przy każdym ładowaniu (`Herb.disable()`), więc podwójnej oceny nie ma.
+
+## 2k. Plecak — rysunek pojemnika (15.09.2026)
+
+**Problem zgłoszony:** „zle wychwytuje przedmioty, czasami bronie trafiaja do
+innych kategorii… brzydkie… chce ASCII pokazujace plecak… kategorie obok
+siebie w poziomie". Ramka „P O J E M N I K" pochodzi z **paczki**
+`warlock_scripts` (`triggers/ekwipunek.lua`, `klasyfikujPrzedmiot`), której
+nie forkujemy. Jej klasyfikator dopasowuje wzorzec do CAŁEJ nazwy w stałej
+kolejności zbroje > tarcze > magia > klejnoty > bronie — stąd (z logów):
+„starozytna obsydianowa partyzane" → klejnoty, „kukri"/„kolczuga"/„buty
+kolcze" → inne.
+
+**Zrobione:** `modules/plecak.lua` — trigger na `<pojemnik> zawiera …`
+(obserwator), klasyfikacja po rzeczowniku z priorytetem kategorii, przed
+listami zielnik (gatunki w słoiku, porównanie po temacie słowa) i zbrojownia
+(rodzaj, `S<suma>`, `O<ochrona>`), liczebniki (słowne, cyfry, „wiele",
+„ogromny stos"), poświata jako `~` w jej kolorze, `!` splugawione,
+wskazówka gry „nastepujace zbroje:". Rysunek plecaka (szelki, klapa
+z klamrami) / pokrywa dla słoika i kufra, szerokość z `getColumnCount`
+(80–160), kolumny dobierane do najkrótszej. Kasuje oryginalną linię
+(`deleteLine`), `wl plecak surowe` to wyłącza. Przy ładowaniu:
+`disableTrigger("plecaki")`, zdjęcie aliasów `Poj._aliases`, własne `/oslo`
+i `/owor`. Trwale: `tools/profil_wylacz_przejete.py` (rozszerzony
+o „Pojemniki" i obie kopie „plecaki").
+
+**Do sprawdzenia w następnych logach:** czy `getColumnCount()` zwraca
+sensowną szerokość (linia `wl plecak`); czy `deleteLine` nie zjada niczego
+poza linią „zawiera"; rzeczy w „INNE" bez rozpoznania (`wl plecak` je
+wypisuje) → dopisać do `RDZENIE`/`SLOWA`; czy paczka po aktualizacji nie
+włączyła triggera z powrotem (rysunek dwa razy).
 
 **Do sprawdzenia w następnych logach:**
 - czy gra przyjmuje `ocen <trzy słowa>` dla każdego zioła (w logach: `ocen

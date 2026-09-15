@@ -27,7 +27,7 @@
 -- i sam wysyla "ocen ziolo" - dwa zielniki naraz to dwie oceny. Dlatego ten
 -- modul przy ladowaniu USYPIA go (Herb.disable() - jego wlasna funkcja,
 -- ubija jego triggery) i zdejmuje jego alias "/zielnik". Wlasciwe wylaczenie
--- w profilu: tools/profil_zielnik_wylacz.py (Mudlet musi byc zamkniety).
+-- w profilu: tools/profil_wylacz_przejete.py (Mudlet musi byc zamkniety).
 -- Stara baza zielnik_db.json jest czytana RAZ, przy pierwszym uruchomieniu
 -- na pustej bazie, i nie jest ruszana.
 -- ---------------------------------------------------------------------------
@@ -851,7 +851,7 @@ wl.komenda{
     local Herb = rawget(_G, "Herb")
     if type(Herb) == "table" then
       cecho("\n    stary 'Zielnik nowy' w profilu: " .. (Herb.enabled and "WLACZONY (dubluje ocene!)" or "uspiony")
-            .. " - wylacz go w profilu: python tools/profil_zielnik_wylacz.py")
+            .. " - wylacz go w profilu: python tools/profil_wylacz_przejete.py")
     else
       cecho("\n    stary 'Zielnik nowy': nie ma go w tej sesji")
     end

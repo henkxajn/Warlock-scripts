@@ -31,6 +31,7 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki i w jakim jest stanie |
 | `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki, tryb auto, czy stary skrypt z profilu śpi |
+| `ob plecak`, `/oslo`, `/owor` | zawartość pojemnika jako rysunek plecaka, kategorie obok siebie (`modules/plecak.lua`); `wl plecak` — diagnostyka |
 
 > **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.

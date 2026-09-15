@@ -361,6 +361,37 @@ do jednego zioła.
 > ruszony. `/zielnik` (z ukośnikiem) to stary skrypt — nowa komenda jest bez
 > ukośnika.
 
+### Plecak — zawartość pojemników jako rysunek
+
+`ob plecak` (albo `ctrl+p`), `ob sloik`, `ob kufer`, `/oslo`, `/owor` — każdy
+pojemnik rysuje się teraz jako **plecak**: szelki, klapa z klamrami i nazwą,
+w środku kategorie **obok siebie** w kolumnach (tyle, ile mieści się w Twoim
+oknie — zestaw sam sprawdza jego szerokość). Słoik i kufer dostają pokrywę
+zamiast szelek. Oryginalna ściana tekstu „plecak zawiera …" znika z ekranu
+(`wl plecak surowe` ją przywraca).
+
+Rzeczy są rozpoznawane **po rzeczowniku**, a nie po dowolnym słowie
+w nazwie — dlatego „starozytna obsydianowa partyzana" jest bronią, a nie
+klejnotem, „kukri" i „kolczuga" nie lądują w „inne", a „kosc trolla" nie jest
+kosą. Zanim zestaw sięgnie po listy słów, pyta tych, którzy wiedzą lepiej:
+**zielnik** (zioła w słoiku dostają gatunek: „Opienka miodowa (malego
+zoltawego grzyba)", trujące na czerwono) i **zbrojownię** (oceniona broń ma
+przy sobie Sumę `S10`, zbroja ochronę `O7`). Przy każdej rzeczy: `~` w kolorze
+poświaty, `!` gdy splugawiona, liczba (`x3`, `wiele`, `stos`).
+
+| komenda | co robi |
+|---|---|
+| `ob plecak` / `ctrl+p` | rysuje plecak (to Twój dotychczasowy skrót) |
+| `/oslo`, `/owor` | `ob sloik`, `ob woreczek` — jak dotąd, tylko rysunek jest nowy |
+| `wl plecak` | szerokość, liczniki, lista rzeczy, których nie rozpoznał (dopiszę je do słownika, gdy podasz) |
+| `wl plecak surowe` | zostawia oryginalną linię gry nad rysunkiem |
+| `wl plecak test` | rysuje ostatni pojemnik jeszcze raz |
+
+> Rysunek z paczki `warlock_scripts` („P O J E M N I K") i stary skrypt
+> „Pojemniki" są **uśpione** przy każdym ładowaniu zestawu — inaczej każdy
+> pojemnik rysowałby się dwa razy. Trwałe wyłączenie w profilu wymaga
+> zamkniętego Mudleta (`tools/profil_wylacz_przejete.py`).
+
 ### Podręczny klawisz — `ctrl+\`
 
 Jeden klawisz, który robi to, co pasuje do miejsca, w którym stoisz.

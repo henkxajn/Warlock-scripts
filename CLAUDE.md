@@ -221,6 +221,8 @@ gramatyczne muszą łapać wzorce.
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
 | `zielnik` | **zielnik**: `zielnik`, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik notka …`, `zielnik auto zawsze/nowe/nie`, `zielnik usun [nr] tak`, `zielnik import` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
+| `ob plecak` / `ctrl+p` | **rysunek plecaka**: kategorie obok siebie, szerokość z okna (`getColumnCount`), gatunki ziół z zielnika, Suma/ochrona ze zbrojowni (`modules/plecak.lua`); `/oslo`, `/owor` |
+| `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
 | **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -253,6 +255,7 @@ lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to n
 lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
 lua5.1 tools/tests/podreczny.lua         # 91 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
+lua5.1 tools/tests/plecak.lua            # 125 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -394,8 +397,20 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   w bazie. **Wysyła `ocen [pełna nazwa]`**, nie `ocen ziolo` (tamto oceniało
   pierwsze zioło z ekwipunku: 11/98 opisów pod złą nazwą w starej bazie).
   Stary skrypt „Zielnik nowy" z profilu usypia przy ładowaniu
-  (`Herb.disable()`); trwale wyłącza go `tools/profil_zielnik_wylacz.py`
+  (`Herb.disable()`); trwale wyłącza go `tools/profil_wylacz_przejete.py`
   (Mudlet zamknięty) — **do zrobienia**, stan z 15.09.2026.
+- `wl.plecak` — zawartość pojemnika jako rysunek (`modules/plecak.lua`).
+  Zastępuje `wyswietlZawartoscPlecaka` z paczki (trigger „plecaki",
+  **wyłączany przy ładowaniu** przez `disableTrigger`) i skrypt „Pojemniki".
+  Klasyfikacja **po rzeczowniku z priorytetem kategorii** (bronie > tarcze
+  > zbroje > bizuteria > magia > klejnoty > zioła > monety > trofea >
+  pojemniki): każde słowo nazwy może trafić w listę, wygrywa najwcześniejsza
+  kategoria — tak „obsydianowa partyzana" zostaje bronią. Przed listami:
+  zielnik (`P.taSamaNazwa` — porównanie po **temacie** słowa, bo
+  `wl.lup.toSamo` myliło „zolte" z „zoltawego") i zbrojownia (rodzaj, Suma,
+  ochrona). Kasuje oryginalną linię (`deleteLine`) — `wl plecak surowe`.
+  Nowe słowo do list: `RDZENIE` (początek słowa) albo `SLOWA` (całe słowo,
+  z odmianą — dla krótkich: kij, kosa, pas, but).
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

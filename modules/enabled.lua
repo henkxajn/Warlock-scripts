@@ -71,6 +71,15 @@ return {
   -- W grze: "zielnik", "wl zielnik".
   "zielnik.lua",
 
+  -- Zawartosc pojemnika ("ob plecak", ctrl+p, /oslo, /owor) jako rysunek
+  -- plecaka: kategorie obok siebie, szerokosc z okna gry. Klasyfikuje po
+  -- rzeczowniku i pyta zielnik (gatunki ziol) oraz zbrojownie (Suma,
+  -- ochrona) - MUSI stac po nich. Nic nie wysyla; kasuje z ekranu oryginalna
+  -- linie gry (wl plecak surowe). Przy ladowaniu wylacza trigger paczki
+  -- "plecaki" i zdejmuje aliasy starego skryptu "Pojemniki" (dwa rysunki).
+  -- W grze: ob plecak, wl plecak.
+  "plecak.lua",
+
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
