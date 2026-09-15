@@ -639,9 +639,31 @@ oznaczane jako otwarte (inaczej klawisz otwierałby bez końca). Zmiana lokacji
 **Czego nie zweryfikowałem:** samych pól GMCP w grze (struktura odczytana
 z kodu paczki, nie z podsłuchu). Pierwsze `wl podreczny` w lokacji z wodą
 i przy bramie pokaże, czy `usluga` i `drzwi` przychodzą tak, jak zakłada
-moduł. Test: `tools/tests/podreczny.lua` (91 asercji, wszystkie linie gry
-z logów); `sprawdz_wzorce.py` na 16 sesjach: 9 wzorców łapie swoje próbki,
+moduł. Test: `tools/tests/podreczny.lua` (111 asercji, wszystkie linie gry
+z logów); `sprawdz_wzorce.py` na 16 sesjach: 10 wzorców łapie swoje próbki,
 liczby trafień zgodne z analizą.
+
+### Co sprawdzić w następnych logach (stan na koniec 15.09, HEAD `c2b1d65`)
+
+1. **Restart Mudleta.** Po `Zabiles X` ma być **dokładnie jedna** linia
+   `(zb)`. Trzy kopie to sieroty temp-triggerów po kodzie z 12.09 — Mudlet
+   przy usuwaniu triggera tymczasowego robi `mLookupTable.remove(nazwa)`
+   i wymazuje wpisy **wszystkich** obiektów o tej nazwie; takiej sieroty nie
+   da się ubić z Lua (README, „Mapowanie", punkt 1). Restart poznasz w logu
+   po `(wl): zaladowanie #1` bez „sprzatniete po poprzednim".
+2. **Pola GMCP** — wypis `wl podreczny` przy wodzie i przy bramie: czy
+   `usluga` (6 = woda) i `drzwi` przychodzą. Bez tego woda działa z nazwy
+   lokacji („Przy studni") i z nauki po „Pijesz wode z X".
+3. **Użycie klawisza** — echo `f`, seria do bramy / pojedynczy czasownik,
+   `zz;wmzp;kup bilet;…`, `/y`, `przejrzyj` tuż po linii `[ctrl+\] …`.
+   W logu 13:30–15:10 (Moria) nie było żadnej okazji.
+4. **Podpowiedź „nie oceniałem"** — ma być rzadka (raz na 30 min na rzecz).
+5. Kontrola jakości `najemnik.lua` i `ocen.lua` (agenty z 14.09 padły) —
+   przy okazji logów sprawdzić, czy bramka najemnika nie gubi linii.
+
+Materiał, którego nadal brak: `ob cialo` / „Zauwazasz przy nim", zielarstwo,
+górnictwo, przylot **zeppelinem** (znamy tylko balon: „Kosz.", „Kapitan
+opuszcza worki z piaskiem").
 
 ### Czego w logu NIE MA — i co zrobić w grze, żeby powstało
 
