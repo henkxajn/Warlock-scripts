@@ -29,6 +29,8 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `wl baza` | które tabele są otwarte, na jakim silniku, ile mają wierszy |
 | `wl baza test` | pełny obieg zapis / odczyt / nadpisanie / usunięcie na tabeli roboczej |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki i w jakim jest stanie |
+| `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
+| `wl zielnik` | stan zielnika: baza, liczniki, tryb auto, czy stary skrypt z profilu śpi |
 
 > **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
@@ -418,6 +420,39 @@ Zasady, których trzeba się trzymać:
   (`GUIUtils.lua`) — `dark_red` tam nie ma, krwista czerwień to `firebrick`.
 - `W.rozstrzel("WALKA")` → `W A L K A` tylko dla krótkich tytułów
   WERSALIKAMI; nazwy przedmiotów i mobów zostają jak są.
+
+#### Drugi motyw: karta zielnika (`W.karta`)
+
+Zielnik (15.09.2026) rysuje się na **karcie z zielnika**, nie na zwoju:
+gałązka z liśćmi po obu stronach (liście co dwa wiersze, na przemian),
+pnącze u góry i u dołu, kwiat `\|/ --*-- /|\` na zamknięcie, paleta zieleni.
+Treść ma tę samą szerokość (`W.WNETRZE`) i te same funkcje, tylko pod
+`W.karta.*` i z paletą `W.KZ` / `W.kz("gatunek")`:
+
+```
+    __      __      __      __      __      __      __      __      __      __      __
+  _/  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \_
+       \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/
+   \|              .~*~.   Z I E L N I K   .~*~.              37 ziol, 37 nazwanych   |/
+    |                                                                                 |
+    |/  ##  znalezione jako                 gatunek                  cena     ile    \|
+    |     . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       |
+   \|    1  rozowo-czerwony grzbiecisty kw… Amarylis                 38s      x1      |/
+    |    2  brazowoszary wloknisty korzen   Aralia wysoka            7s15m    x3      |
+    |/                                      \|/                                      \|
+    |                                      --*--                                      |
+   \|                                       /|\                                       |/
+    __      __      __      __      __      __      __      __      __      __      __
+  _/  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \_
+       \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/
+```
+
+Obie ramki są zbudowane z jednej **rodziny** funkcji treści (`rodzina(linia,
+paleta)` w `widok.lua`): `pusta`, `srodkiem`, `przegroda`, `ozdobnik`,
+`wiersz`, `wierszOceny`, `akapit` różnią się tylko tym, której funkcji
+`linia` oddają złożony wiersz i z której palety biorą kolory. Zwój dostaje
+je pod `W.*` jak dotąd, karta pod `W.karta.*`. Trzeci motyw to kolejne
+wywołanie `rodzina(...)` plus własny `naglowek` i `stopka` — nic więcej.
 
 ---
 

@@ -406,8 +406,12 @@ function ocen.przedmiot(linie)
 
   -- "jest wart", "jest warta", ale takze "to ubranie jest WARTE ..." -
   -- gra odmienia przez rodzaj przedmiotu, a %a? lapalo tylko dwie formy.
+  -- Ziola maja jeszcze inna: "Wydaje ci sie, ze jest to 1 sztuka warta
+  -- 38 srebrnych monet." - cena za sztuke, z liczba sztuk przed nia.
   r.wartoscOpis = tekst:match("jest wart[aeo]?%s+([^.]+)%.")
+                  or tekst:match("jest to %d+ sztuk%a*%s+wart[aeo]?%s+([^.]+)%.")
   r.wartosc = ocen.cenaNaMiedz(r.wartoscOpis)
+  r.sztuk = tonumber(tekst:match("jest to (%d+) sztuk"))
 
   r.okres = tekst:match("mogl%a*%s+ci%s+jeszcze%s+(.-)%s+sluzyc")
   r.okresZakres = tekst:match("sluzyc%.%s*%[([^%]]+)%]")

@@ -36,6 +36,7 @@ return {
   "wiedza/widok.lua",         -- wl.widok      - ramki, paski, tabele w ASCII
   "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
   "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
+  "wiedza/ziola.lua",         -- wl.ziola      - slownik gatunkow ziol, rozpoznawanie z opisu
 
   -- Bramka najemnika. Serwer opisuje dzialania Gorzoma W DRUGIEJ OSOBIE,
   -- slowo w slowo tak samo jak Twoje - w tresci linii nie ma ZADNEGO markera,
@@ -61,6 +62,14 @@ return {
   -- najemnik.lua (bramka odroznia "Pijesz" Twoje od Gorzoma).
   -- W grze: ctrl+\ , "wl podreczny".
   "podreczny.lua",
+
+  -- Zielnik. Po "Znajdujesz <ziolo>" mowi, co to jest, zapisuje miejsce
+  -- (obszar z GMCP) i WYSYLA "ocen <ziolo>" (tryb: zielnik auto). Blok
+  -- "ocen" ziola dostaje od nasluchu zbrojowni (zbrojownia_ui.lua), wiec
+  -- MUSI stac po nim i po wiedza/ziola.lua. Przy ladowaniu usypia stary
+  -- skrypt "Zielnik nowy" z profilu (dwa zielniki = dwie oceny).
+  -- W grze: "zielnik", "wl zielnik".
+  "zielnik.lua",
 
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".

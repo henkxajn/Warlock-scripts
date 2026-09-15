@@ -18,7 +18,8 @@
 --
 -- ZIOLA TU NIE WCHODZA. Maja wlasny zielnik; rozpoznaje je wl.ocen (r.ziolo)
 -- po linii "(Nie )Wiesz jak rozpoznac, ... to ziolo.", a zbrojownia ma na to
--- druga bramke w zapiszPrzedmiot.
+-- druga bramke w zapiszPrzedmiot. Blok ziola jest PRZEKAZYWANY do
+-- wl.zielnik.zOceny (modules/zielnik.lua) - jeden nasluch "ocen", dwa katalogi.
 --      wl ocen             wlacza/wylacza podglad rozbioru
 --      wl ocen surowe      wypisuje surowe zlapane linie (do zglaszania bledow)
 -- ---------------------------------------------------------------------------
@@ -356,6 +357,14 @@ wl.blok.nasluchuj{
     -- pod rzad, a zielnik i tak wypisuje wtedy swoja linie. Slad zostaje
     -- w podgladzie ("wl ocen"), zeby dalo sie sprawdzic, ze rozpoznanie dziala.
     if r.ziolo then
+      -- Ziolo bierze zielnik (modules/zielnik.lua), jesli jest zaladowany.
+      -- Szukany w chwili wywolania, nie przy ladowaniu: zielnik stoi
+      -- w enabled.lua PO tym module.
+      local zielnik = rawget(wl, "zielnik")
+      if zielnik and zielnik.zOceny then
+        local ok3, err3 = pcall(zielnik.zOceny, r)
+        if not ok3 then wl.warn("zielnik: blad przy zapisie oceny (" .. tostring(err3) .. ")") end
+      end
       if podglad.wlaczony then
         wl.info("ziolo - pomijam zbrojownie" ..
                 (r.gatunek and (" (" .. r.gatunek .. ")") or ""))

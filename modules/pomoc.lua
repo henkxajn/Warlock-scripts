@@ -42,7 +42,7 @@ local W = wl.widok
 
 -- Kolejnosc grup w spisie. Grupy spoza tej listy ida na koniec, alfabetycznie -
 -- dzieki temu nowy modul pojawia sie w spisie sam, bez ruszania tego pliku.
-local KOLEJNOSC = { "podstawy", "zbrojownia", "alarmy", "diagnostyka" }
+local KOLEJNOSC = { "podstawy", "zbrojownia", "zielarstwo", "alarmy", "diagnostyka" }
 
 local function grupyPoKolei()
   local widziane, wynik = {}, {}

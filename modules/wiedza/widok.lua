@@ -226,23 +226,94 @@ function w.linia(tresc, dlugoscWidoczna)
   cecho("\n" .. powtorz(" ", 7) .. rama(Z.pion) .. srodek(tresc, dlugoscWidoczna) .. rama(Z.pion))
 end
 
-function w.pusta()
-  w.linia("", 0)
+-- ===========================================================================
+-- Tresc wewnatrz ramki - wspolna dla obu motywow
+-- ===========================================================================
+-- Te funkcje nie rysuja krawedzi. Skladaja tresc (wysrodkowana, "etykieta:
+-- wartosc", akapit) i oddaja ja funkcji 'linia' danego motywu. Dzieki temu
+-- zwoj i karta zielnika roznia sie TYLKO krawedziami i paleta, a uklad
+-- kolumn liczy sie w jednym miejscu.
+local function rodzina(linia, K)
+  local r = {}
+
+  function r.pusta()
+    linia("", 0)
+  end
+
+  -- Wysrodkowana tresc w linii.
+  function r.srodkiem(tresc, dlugoscWidoczna, kolor)
+    local dl = dlugoscWidoczna or w.dlugosc(tresc)
+    local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
+    if kolor then tresc = "<" .. kolor .. ">" .. tresc .. "<reset>" end
+    linia(powtorz(" ", lewy) .. tresc, lewy + dl)
+  end
+
+  -- Kropkowana przegroda - jak linia zblaklego atramentu na pergaminie.
+  function r.przegroda()
+    local kropki = powtorz(". ", math.floor((w.WNETRZE - 4) / 2))
+    r.srodkiem(kropki, w.dlugosc(kropki), K.atrament)
+  end
+
+  -- Ozdobnik wysrodkowany w linii, jak klinga:   --==<  suma 10  >==--
+  function r.ozdobnik(tekst, kolor)
+    tekst = tostring(tekst or "")
+    local lewa, prawa = K.ozdobnikLewy or "--==<  ", K.ozdobnikPrawy or "  >==--"
+    local tresc = "<" .. K.ozdoba .. ">" .. lewa .. "<reset><" .. (kolor or K.tytul) .. ">" .. tekst
+                  .. "<reset><" .. K.ozdoba .. ">" .. prawa .. "<reset>"
+    r.srodkiem(tresc, w.dlugosc(lewa) + w.dlugosc(tekst) + w.dlugosc(prawa))
+  end
+
+  -- Wiersz "etykieta: wartosc" wewnatrz ramki.
+  function r.wiersz(etykieta, wartosc, kolor)
+    etykieta = w.pole(etykieta, 16)
+    local tekst = tostring(wartosc or "")
+    linia("<" .. K.etykieta .. ">" .. etykieta .. "<reset>"
+          .. "<" .. (kolor or K.wartosc) .. ">" .. tekst .. "<reset>",
+          16 + w.dlugosc(tekst))
+  end
+
+  -- Wiersz statystyki: nazwa, slowo gry, liczba i pasek.
+  function r.wierszOceny(nazwa, opis, wartosc, maks)
+    local liczba = w.pole(string.format("%d/%d", wartosc or 0, maks or 14), 6)
+    local nazwaP, opisP = w.pole(nazwa, 20), w.pole(opis, 28)
+    -- Dlugosc widoczna licze ze skladnikow, bo w tresci sa znaczniki koloru
+    -- i pasek z wielobajtowych kwadratow - # dalby tu bzdure.
+    local widoczne = 20 + 28 + 6 + 2 + 14
+    linia("<" .. K.etykieta .. ">" .. nazwaP .. "<reset>"
+          .. "<" .. K.wartosc .. ">" .. opisP .. "<reset>"
+          .. "<" .. w.kolorOceny(wartosc, maks) .. ">" .. liczba .. "<reset>  "
+          .. w.pasek(wartosc, maks, 14), widoczne)
+  end
+
+  -- Akapit zawiniety na szerokosc ramki, lamany po slowach.
+  function r.akapit(tekst, wciecie, kolor)
+    wciecie = wciecie or 2
+    kolor = kolor or K.drugoplan
+    local szerokosc = w.WNETRZE - wciecie
+    local biezaca = ""
+    local function wypisz(s)
+      linia("<" .. kolor .. ">" .. string.rep(" ", wciecie) .. s .. "<reset>",
+            wciecie + w.dlugosc(s))
+    end
+    for slowo in tostring(tekst or ""):gmatch("%S+") do
+      if biezaca == "" then
+        biezaca = slowo
+      elseif w.dlugosc(biezaca) + 1 + w.dlugosc(slowo) <= szerokosc then
+        biezaca = biezaca .. " " .. slowo
+      else
+        wypisz(biezaca)
+        biezaca = slowo
+      end
+    end
+    if biezaca ~= "" then wypisz(biezaca) end
+  end
+
+  return r
 end
 
--- Wysrodkowana tresc w linii.
-function w.srodkiem(tresc, dlugoscWidoczna, kolor)
-  local dl = dlugoscWidoczna or w.dlugosc(tresc)
-  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
-  if kolor then tresc = "<" .. kolor .. ">" .. tresc .. "<reset>" end
-  w.linia(powtorz(" ", lewy) .. tresc, lewy + dl)
-end
-
--- Kropkowana przegroda - jak linia zblaklego atramentu na pergaminie.
-function w.przegroda()
-  local kropki = powtorz(". ", math.floor((w.WNETRZE - 4) / 2))
-  w.srodkiem(kropki, w.dlugosc(kropki), w.K.atrament)
-end
+-- Zwoj: tresc pod w.* jak dotad (w.pusta, w.srodkiem, w.przegroda, w.ozdobnik,
+-- w.wiersz, w.wierszOceny, w.akapit).
+for nazwa, f in pairs(rodzina(w.linia, w.K)) do w[nazwa] = f end
 
 -- Gorna czesc zwoju: rolki, wiersz tytulu w kolczudze, miecz z podpisem.
 --
@@ -309,58 +380,147 @@ function w.stopka()
   cecho("\n" .. rolka("   `--'") .. powtorz(" ", S - 11) .. rolka("`--'") .. "\n")
 end
 
--- Ozdobnik wysrodkowany w linii, jak klinga:   --==<  suma 10  >==--
-function w.ozdobnik(tekst, kolor)
-  tekst = tostring(tekst or "")
-  local lewa, prawa = "--==<  ", "  >==--"
-  local tresc = "<" .. w.K.ozdoba .. ">" .. lewa .. "<reset><" .. (kolor or w.K.tytul) .. ">" .. tekst
-                .. "<reset><" .. w.K.ozdoba .. ">" .. prawa .. "<reset>"
-  w.srodkiem(tresc, #lewa + w.dlugosc(tekst) + #prawa)
+-- ===========================================================================
+-- Karta zielnika
+-- ===========================================================================
+-- Drugi motyw, dla zielnika (15.09.2026, zyczenie uzytkownika: "artystyczne
+-- ASCII w klimacie fantasy zielarstwo, w ladnych zielonych kolorach").
+-- Karta z zielnika: galazka z lisciami po obu stronach, pnacze u gory
+-- i u dolu, kwiat na zamkniecie. Tresc ma te sama szerokosc, co
+-- w zwoju (WNETRZE), wiec kolumny licza sie tak samo.
+--
+--       __      __      __      __      __      __      __      __      __      __      __
+--     _/  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \_
+--          \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/
+--     \|             .~*~.   Z I E L N I K   .~*~.              37 ziol, 29 nazwanych  |/
+--      |                                                                               |
+--      |/   1  dluga lisciasta roslina           Paprotka zwyczajna      7s 15m  x3   \|
+--      |    2  rozowo-czerwony grzbiecisty kwiat Amarylis                38s     x1    |
+--     \|                                        \|/                                    |/
+--      |                                       --*--                                   |
+--      |/                                       /|\                                   \|
+--       __      __      __      __      __      __      __      __      __      __      __
+--     _/  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \__  /  \_
+--          \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/    \__/
+--
+-- Uklad kolumn (S = 92): lodyga lewa w kol. 5, prawa w kol. 87. Lisc po lewej
+-- to "\" w kol. 4 albo "/" w kol. 6; po prawej "/" w kol. 88 albo "\" w kol. 86.
+-- Liscie zmieniaja sie co dwa wiersze, na przemian po lewej i po prawej -
+-- jak na prawdziwej galazce. Pnacze u gory i u dolu: 10 par lisci po 8 znakow
+-- plus konce, od kol. 3 do 88 - odrobine szerzej niz galazki.
+
+w.KZ = {
+  lodyga    = "olive_drab",          -- pionowa galazka
+  lisc      = "forest_green",        -- liscie na galazce
+  wieniec   = "medium_sea_green",    -- pnacze u gory i u dolu
+  kwiat     = "pale_goldenrod",      -- kwiat na zamkniecie karty
+  tytul     = "pale_green",          -- tytul
+  ozdoba    = "medium_sea_green",    -- .~*~. wokol tytulu, "(zielnik)"
+  podpis    = "dark_sea_green",      -- podpis po prawej w naglowku
+  atrament  = "dark_olive_green",    -- kropkowane przegrody
+  etykieta  = "dark_sea_green",      -- "znalezione jako", "gatunek"
+  wartosc   = "honeydew",            -- to, co po etykiecie; nazwy z gry
+  gatunek   = "spring_green",        -- rozpoznany gatunek
+  nieznane  = "dark_khaki",          -- "???" - gatunek do nazwania
+  lacina    = "dark_sea_green",      -- 'Polypodium vulgare'
+  drugoplan = "grey",                -- liczniki, objasnienia
+  komenda   = "khaki",               -- "wpisz: zielnik nazwa 5 = ..."
+  dobrze    = "spring_green",        -- "nowe", plusy
+  zle       = "firebrick",           -- trujace, bledy
+  uwaga     = "dark_orange",         -- ostrzezenia
+  ozdobnikLewy  = "~.~  ",           -- ozdobnik:  ~.~  tekst  ~.~
+  ozdobnikPrawy = "  ~.~",
+}
+
+-- "<forest_green>" z nazwy w palecie karty.
+function w.kz(nazwa)
+  return "<" .. (w.KZ[nazwa] or nazwa) .. ">"
 end
 
--- Wiersz "etykieta: wartosc" wewnatrz ramki.
-function w.wiersz(etykieta, wartosc, kolor)
-  etykieta = w.pole(etykieta, 16)
-  local tekst = tostring(wartosc or "")
-  w.linia("<" .. w.K.etykieta .. ">" .. etykieta .. "<reset>"
-          .. "<" .. (kolor or w.K.wartosc) .. ">" .. tekst .. "<reset>",
-          16 + w.dlugosc(tekst))
-end
+local karta = {}
+w.karta = karta
 
--- Wiersz statystyki: nazwa, slowo gry, liczba i pasek.
-function w.wierszOceny(nazwa, opis, wartosc, maks)
-  local liczba = w.pole(string.format("%d/%d", wartosc or 0, maks or 14), 6)
-  local nazwaP, opisP = w.pole(nazwa, 20), w.pole(opis, 28)
-  -- Dlugosc widoczna licze ze skladnikow, bo w tresci sa znaczniki koloru
-  -- i pasek z wielobajtowych kwadratow - # dalby tu bzdure.
-  local widoczne = 20 + 28 + 6 + 2 + 14
-  w.linia("<" .. w.K.etykieta .. ">" .. nazwaP .. "<reset>"
-          .. "<" .. w.K.wartosc .. ">" .. opisP .. "<reset>"
-          .. "<" .. w.kolorOceny(wartosc, maks) .. ">" .. liczba .. "<reset>  "
-          .. w.pasek(wartosc, maks, 14), widoczne)
-end
+local function lodyga(t) return "<" .. w.KZ.lodyga .. ">" .. t .. "<reset>" end
+local function lisc(t)   return "<" .. w.KZ.lisc .. ">" .. t .. "<reset>" end
+local function wieniec(t) return "<" .. w.KZ.wieniec .. ">" .. t .. "<reset>" end
 
--- Akapit zawiniety na szerokosc ramki, lamany po slowach.
-function w.akapit(tekst, wciecie, kolor)
-  wciecie = wciecie or 2
-  kolor = kolor or w.K.drugoplan
-  local szerokosc = w.WNETRZE - wciecie
-  local biezaca = ""
-  local function wypisz(s)
-    w.linia("<" .. kolor .. ">" .. string.rep(" ", wciecie) .. s .. "<reset>",
-            wciecie + w.dlugosc(s))
+-- Numer wiersza w biezacej karcie - od niego zalezy, po ktorej stronie
+-- wyrasta lisc. Zeruje go naglowek.
+local wierszKarty = 0
+
+-- Lewa i prawa krawedz dla danego wiersza (6 i 7 znakow na ekranie).
+local function krawedzie(k)
+  local faza = k % 4
+  if faza == 1 then
+    return "   " .. lisc("\\") .. lodyga("|") .. " ", " " .. lodyga("|") .. lisc("/") .. "    "
+  elseif faza == 3 then
+    return "    " .. lodyga("|") .. lisc("/"), lisc("\\") .. lodyga("|") .. "     "
   end
-  for slowo in tostring(tekst or ""):gmatch("%S+") do
-    if biezaca == "" then
-      biezaca = slowo
-    elseif w.dlugosc(biezaca) + 1 + w.dlugosc(slowo) <= szerokosc then
-      biezaca = biezaca .. " " .. slowo
-    else
-      wypisz(biezaca)
-      biezaca = slowo
-    end
-  end
-  if biezaca ~= "" then wypisz(biezaca) end
+  return "    " .. lodyga("|") .. " ", " " .. lodyga("|") .. "     "
 end
+
+-- Linia w karcie. Jak w.linia, ale miedzy galazkami.
+function karta.linia(tresc, dlugoscWidoczna)
+  wierszKarty = wierszKarty + 1
+  local lewa, prawa = krawedzie(wierszKarty)
+  cecho("\n" .. lewa .. srodek(tresc, dlugoscWidoczna) .. prawa)
+end
+
+for nazwa, f in pairs(rodzina(karta.linia, w.KZ)) do karta[nazwa] = f end
+
+-- Pnacze z lisci na przemian w gore i w dol - trzy wiersze. Jedna para
+-- lisci ma 8 znakow:
+--      __
+--     /  \__
+--         \__/
+-- Pnacze jest odrobine szersze niz galazki (kol. 3-88) i konczy sie
+-- polowka liscia - wyrasta poza ramke, jak prawdziwe, zamiast urywac sie
+-- rowno z lodyga.
+local function rysujWieniec()
+  local par = 10
+  cecho("\n" .. "   " .. wieniec(powtorz(" __     ", par) .. " __"))
+  cecho("\n" .. "  " .. wieniec("_" .. powtorz("/  \\__  ", par) .. "/  \\_"))
+  cecho("\n" .. "   " .. wieniec(powtorz("    \\__/", par)))
+end
+
+-- Gorna czesc karty: pnacze, tytul miedzy ozdobnikami, podpis po prawej.
+function karta.naglowek(tytul, podpis)
+  tytul = w.rozstrzel(tostring(tytul or ""))
+  podpis = tostring(podpis or "")
+  wierszKarty = 0
+  rysujWieniec()
+
+  local ornament = ".~*~."
+  local tytulP = w.skroc(tytul, w.WNETRZE)
+  local dlT = w.dlugosc(tytulP)
+  local tresc = "<" .. w.KZ.ozdoba .. ">" .. ornament .. "<reset>   <" .. w.KZ.tytul .. ">" .. tytulP
+                .. "<reset>   <" .. w.KZ.ozdoba .. ">" .. ornament .. "<reset>"
+  local dl = #ornament + 3 + dlT + 3 + #ornament
+
+  if podpis == "" then
+    karta.srodkiem(tresc, dl)
+    return
+  end
+  -- Z podpisem: tytul wysrodkowany w tym, co zostaje na lewo od podpisu,
+  -- podpis dosuniety do prawej krawedzi.
+  podpis = w.skroc(podpis, math.max(w.WNETRZE - dl - 2, 1))
+  local dlP = w.dlugosc(podpis)
+  local naTytul = w.WNETRZE - dlP - 2
+  local lewy = math.max(math.floor((naTytul - dl) / 2), 0)
+  local odstep = math.max(w.WNETRZE - lewy - dl - dlP, 1)
+  karta.linia(powtorz(" ", lewy) .. tresc .. powtorz(" ", odstep)
+              .. "<" .. w.KZ.podpis .. ">" .. podpis .. "<reset>",
+              lewy + dl + odstep + dlP)
+end
+
+-- Dolna czesc karty: kwiat na zamkniecie i pnacze.
+function karta.stopka()
+  karta.srodkiem("\\|/", 3, w.KZ.lisc)
+  karta.srodkiem("--*--", 5, w.KZ.kwiat)
+  karta.srodkiem("/|\\", 3, w.KZ.lisc)
+  rysujWieniec()
+  cecho("\n")
+end
+
 
 end

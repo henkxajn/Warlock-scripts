@@ -20,6 +20,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2g** | **Kolory czarów: gradient siły lancy + błękity leczenia** | ✔ **12.09.2026**, `modules/magia.lua`, trzy kolidujące triggery wyłączone |
 | **2h** | **Zbrojownia II: klucz gatunkowy, bramka najemnika, broń mobów z walki, `ocen [mob]` do bazy** | ✔ **14–15.09.2026**, 9 zestawów testów zielonych — patrz sekcja 2h |
 | **2i** | **Podręczny klawisz `ctrl+\`: brama / woda / balon / tablica z kontekstu GMCP** | ✔ **15.09.2026**, `modules/podreczny.lua`, 91 asercji — patrz sekcja 2i |
+| **2j** | **Zielnik: słownik gatunków, `ocen [pełna nazwa]`, miejsca z GMCP, karta zielnika** | ✔ **15.09.2026**, `modules/zielnik.lua` + `wiedza/ziola.lua`, 219 asercji — patrz sekcja 2j |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -705,3 +706,49 @@ z ekranu jest już przerobiony przez Twoje skrypty **i** połamany na 100 znakac
 Czeka na Twój opis, co konkretnie działa źle. Z tego, co już widzę:
 łazik tworzy 15 triggerów/aliasów, a ubija 2 — po kilku przeładowaniach
 działa kilkanaście kopii tego samego. To jeden z podejrzanych.
+
+## 2j. Zielnik (15.09.2026)
+
+**Problem zgłoszony:** „rzadko wyłapuje nazwy ziół i muszę ręcznie
+uzupełniać". Zmierzone na wszystkich logach 11–15.09 i historii
+`zielnik_db.json`: **47 unikalnych opisów, 37 gatunków**, stary zielnik
+(`Zielnik nowy` v2.7a w profilu) rozpoznawał jedną formę — `X, czyli 'Łacina'`
+— i miał **18 z 37 wpisów jako `???`**. Gra nazywa gatunek na pięć sposobów
+(łacina w apostrofach / w nawiasie / goła / polska nazwa w dopełniaczu / małą
+literą w zdaniu). Do tego `ocen ziolo` oceniało **pierwsze zioło w ekwipunku**,
+nie znalezione: 11/98 opisów trafiło pod złą nazwę (opis poziomki pod maliną).
+
+**Zrobione:**
+
+- `modules/wiedza/ziola.lua` — słownik 37 gatunków (rdzenie + łacina jak pisze
+  gra, z jej literówkami) + `rozpoznaj(opis)`: łacina w apostrofach → słownik
+  albo nazwa czytana wstecz; łacina w nawiasie; łacina goła ze słownika; rdzeń
+  polski (najwcześniejszy w zdaniu). **47/47** na korpusie
+  (`tools/tests/logi/ziola_opisy.txt`). Tagi działania, znajomość „RZGK".
+- `modules/zielnik.lua` — `Znajdujesz X` → jedna linia (gatunek z bazy, tagi,
+  licznik, miejsce) + `ocen X` **pełną nazwą** (awaryjnie `ocen ziolo` po „Co
+  chcesz ocenic?"). Blok `ocen` z nasłuchu zbrojowni → wpis pod mianownikiem
+  (biernik z „Znajdujesz" też w bazie). Miejsca z `gmcp.Room.Info`
+  (`zielnik gdzie`). Tryby auto: zawsze / nowe / nie. Ręczna nazwa wygrywa
+  z automatem. Import starej bazy (opisy pod nazwą z nagłówka oceny — stare
+  pomyłki naprawione same; 37/37 nazwanych po imporcie).
+- `wl.widok.karta` — nowa ramka: gałązka, pnącze, kwiat; paleta zieleni.
+  Wspólna „rodzina" funkcji treści ze zwojem (refaktor bez zmiany wyglądu
+  zwoju — 9 zestawów testów bez zmian).
+- `wl.ocen`: cena zioła „jest to 1 sztuka warta …" (`r.wartosc`, `r.sztuk`).
+- `tools/profil_zielnik_wylacz.py` — wyłączenie starego skryptu w profilu.
+
+**Do zrobienia (Mudlet musi być zamknięty):**
+`python tools/profil_zielnik_wylacz.py zapisz`, potem
+`python tools/odswiez_kolizje.py zapisz`. Do tego czasu moduł usypia stary
+skrypt przy każdym ładowaniu (`Herb.disable()`), więc podwójnej oceny nie ma.
+
+**Do sprawdzenia w następnych logach:**
+- czy gra przyjmuje `ocen <trzy słowa>` dla każdego zioła (w logach: `ocen
+  lsniacy miecz`, `ocen mithrylowa monete` — działa; przy „Co chcesz ocenic?"
+  zestaw sam cofa się do `ocen ziolo`; `wl zielnik` pokazuje licznik
+  „ponowione" — ma być 0);
+- czy `gmcp.Room.Info.obszar` daje sensowne nazwy obszarów w lesie
+  (`zielnik gdzie`);
+- nowe gatunki: linia „gatunek nieznany" po ocenie → dopisać do `GATUNKI`
+  z cytatem.

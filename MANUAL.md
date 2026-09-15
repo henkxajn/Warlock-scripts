@@ -320,6 +320,47 @@ Ta druga podpowiedź gaśnie po jednym `ocen` tej broni.
 > że po `narozkaz …` kolejne linie do pustej dotyczą jego, a nie Ciebie —
 > dzięki temu jego pawęż nie trafi do bazy jako Twoja.
 
+### Zielnik — co znalazłeś, co to jest, gdzie rośnie
+
+Zielnik zapełnia się sam, gdy szukasz ziół. Po każdym `Znajdujesz …` dostajesz
+jedną linijkę: co to za zioło (jeśli już je znasz), czy trujące, który to raz
+i ile razy właśnie w tym miejscu. Zaraz potem zestaw sam wysyła
+**`ocen [pełna nazwa zioła]`** — nie `ocen ziolo`, bo to oceniało pierwsze
+zioło z ekwipunku, a nie to znalezione (w starej bazie 11 na 98 opisów siedziało
+pod złą nazwą). Z opisu zestaw czyta gatunek, łacinę, działanie, cenę i to,
+ile o ziole wiesz („Wiesz jak rozpoznac, … wiesz gdzie i kiedy rosnie").
+
+Gatunek rozpoznaje **słownik** (37 ziół, które dotąd widziałeś), bo gra podaje
+go na pięć różnych sposobów — raz w apostrofach, raz w nawiasie, raz wcale
+(„Jest to mieta, ktora…"). Stary zielnik znał jeden z nich i połowa wpisów
+kończyła jako `???`. Gdy trafisz na zioło, którego słownik nie zna, a gra nie
+podaje łaciny, zestaw powie to wprost i podpowie, jak je nazwać.
+
+| komenda | co robi |
+|---|---|
+| `zielnik` | wszystkie zioła: nazwa z gry, gatunek, cena za sztukę, ile razy znalezione. Nienazwane na końcu |
+| `zielnik [słowo]` | szuka — po nazwie, gatunku, łacinie, działaniu (`zielnik trujace`, `zielnik grzyb`, `zielnik leczy`) |
+| `zielnik ? [nr]` | karta zioła: gatunek, łacina, działanie, co o nim wiesz, waga, cena, gdzie rosło, pełny opis z gry |
+| `zielnik gdzie [nr]` | w których obszarach je znajdowałeś i ile razy (obszar bierze z GMCP paczki) |
+| `zielnik gdzie` | obszary: ile różnych ziół i znalezisk w każdym |
+| `zielnik nazwa [nr] = [Gatunek]` | nazwij zioło ręcznie — ta nazwa wygrywa z automatem, dopóki jej nie zdejmiesz (`zielnik nazwa [nr] =`) |
+| `zielnik notka [nr] = [tekst]` | własna notka przy ziole |
+| `zielnik auto nowe` | `ocen` tylko przy ziołach, których jeszcze nie znasz. `zielnik auto zawsze` (domyślnie) / `zielnik auto nie` |
+| `zielnik usun [nr] tak` | wyjmuje wpis |
+| `wl zielnik` | stan: ile ziół, tryb auto, liczniki z tej sesji, czy stary skrypt śpi |
+
+Numer `[nr]` to numer z **ostatnio wypisanej listy**; zamiast numeru możesz
+podać pełną nazwę z gry (`zielnik ? wlosiasty lisc`) albo słowo, które pasuje
+do jednego zioła.
+
+> **Stara baza.** Twój dotychczasowy `zielnik_db.json` został wczytany przy
+> pierwszym uruchomieniu: 37 ziół, wszystkie 37 z gatunkiem (przedtem 19).
+> Opisy, które w starej bazie siedziały pod złą nazwą, trafiły pod właściwą.
+> Tam, gdzie Twoja ręczna nazwa różniła się od tego, co mówi gra (np. „Mak
+> Pospolity" vs „maku polnego"), stara nazwa jest w notce. Sam plik nie został
+> ruszony. `/zielnik` (z ukośnikiem) to stary skrypt — nowa komenda jest bez
+> ukośnika.
+
 ### Podręczny klawisz — `ctrl+\`
 
 Jeden klawisz, który robi to, co pasuje do miejsca, w którym stoisz.

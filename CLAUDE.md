@@ -219,6 +219,8 @@ gramatyczne muszą łapać wzorce.
 | `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
 | `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów (`modules/najemnik.lua`) |
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
+| `zielnik` | **zielnik**: `zielnik`, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik notka …`, `zielnik auto zawsze/nowe/nie`, `zielnik usun [nr] tak`, `zielnik import` (`modules/zielnik.lua`) |
+| `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
 | **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -250,6 +252,7 @@ lua5.1 tools/tests/wzorce.lua            # 205 asercji na SAMYCH WZORCACH trigge
 lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
 lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
 lua5.1 tools/tests/podreczny.lua         # 91 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon)
+lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -373,6 +376,26 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   Czyste funkcje, zero triggerów i zero zapisu — testowane na `tools/tests/logi/`
   (fragmenty prawdziwego logu). Zapis robi `wl.zbrojownia`, a `wl ocen` tylko
   przełącza, czy widzisz szczegóły rozbioru.
+- `wl.ziola` — **słownik gatunków ziół** (`wiedza/ziola.lua`): `rozpoznaj(opis)`
+  → gatunek/łacina/jak, `tagi(opis)`, `znajomosc(linia)` → „RZGK". Gra nazywa
+  gatunek na **pięć sposobów** (łacina w apostrofach / w nawiasie / goła /
+  polska nazwa w dopełniaczu / małą literą), więc wzorce na szyk zdania nie
+  wystarczają — rozpoznaje słownik (rdzenie + łacina), 47/47 opisów z logów.
+  Nowy gatunek = nowy wpis w `GATUNKI` z cytatem z gry w polu `zrodlo`.
+- `wl.widok.karta` — **karta zielnika** (drugi motyw obok zwoju): gałązka
+  z liśćmi po bokach, pnącze u góry i u dołu, kwiat na zamknięcie, paleta
+  zieleni `W.KZ` / `W.kz("etykieta")`. Ten sam `WNETRZE`, te same funkcje
+  treści (`linia`, `wiersz`, `akapit`, `przegroda`, `srodkiem`, `stopka`) —
+  zbudowane z jednej „rodziny" co zwój, więc kolumny liczy się identycznie.
+- `wl.zielnik` — zielnik (`modules/zielnik.lua`). Blok „ocen" zioła dostaje
+  **od nasłuchu zbrojowni** (`zbrojownia_ui.lua` woła `wl.zielnik.zOceny(r)`,
+  gdy `wl.ocen` powie `r.ziolo`) — jeden nasłuch, dwa katalogi. Klucz wpisu to
+  **mianownik** z linii o wadze; „Znajdujesz X" ma **biernik** — oba są
+  w bazie. **Wysyła `ocen [pełna nazwa]`**, nie `ocen ziolo` (tamto oceniało
+  pierwsze zioło z ekwipunku: 11/98 opisów pod złą nazwą w starej bazie).
+  Stary skrypt „Zielnik nowy" z profilu usypia przy ładowaniu
+  (`Herb.disable()`); trwale wyłącza go `tools/profil_zielnik_wylacz.py`
+  (Mudlet zamknięty) — **do zrobienia**, stan z 15.09.2026.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.
