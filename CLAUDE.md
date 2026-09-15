@@ -165,6 +165,13 @@ gramatyczne muszą łapać wzorce.
   **pierwszym argumentem** — dla niego trzeba pamiętać nazwę, a przy
   powtórzonej nazwie tworzy **nowy** obiekt i zostawia stary żywy (README,
   „Mapowanie", punkt 1 — to był podwójny wpis `(zb)` z 12–15.09.2026).
+  **Dwa temp-triggery o tej samej nazwie = sierota nie do ubicia:** usunięcie
+  jednego robi `mLookupTable.remove(nazwa)`, czyli wymazuje wpisy **obu**;
+  drugi dalej odpala, ale żadna funkcja Lua już go nie znajdzie — znika tylko
+  z restartem Mudleta. Nazwy temp-triggerów muszą być unikalne, zawsze.
+  `killTrigger` **tylko oznacza** obiekt do skasowania (kasuje `doCleanup()`
+  po zakończeniu przebiegu); `disableTrigger(nazwa)` wyłącza od razu wszystkie
+  o tej nazwie.
   **Serwer Warlocka przykleja prompt `> ` do początku linii**, gdy komendy
   idą szybko po sobie — wzorce zakotwiczone na początku linii muszą to
   znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.

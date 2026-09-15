@@ -584,9 +584,10 @@ wszystkie łapią swoje próbki.
 **Uwaga o `zb z [mob]` i podpowiedzi po zabiciu:** wiersze z walki mają nazwę
 broni **w narzędniku** („bije zakrzywionym stalowym mieczem") — tak stoi
 w zdaniu. Z katalogiem `ocen` (mianownik) łączy je `lup.rdzen` + `lup.toSamo`,
-sprawdzone na wszystkich 75 broniach z logów. Podpowiedź „nie oceniałem" może
-teraz odzywać się częściej — dla każdego moba, którego broni nie oceniłeś ani
-razu; gaśnie po jednym `ocen` tej broni.
+sprawdzone na wszystkich 75 broniach z logów. Podpowiedź „nie oceniałem"
+o **tej samej rzeczy** pada raz na pół godziny (`zb.progi.przypomnienieS`,
+`zb.doPrzypomnienia`) — bez tego log 15.09 13:30–15:10 miał 146 zabić i 146
+takich linii o jednym toporze hobgoblinów; gaśnie na dobre po jednym `ocen`.
 
 **Czego dalej brak w materiale:** `ob cialo` / `Zauwazasz przy nim` — zero
 w logach z 14.09 (punkt 1 z listy poniżej). Zielarstwo i górnictwo — zero.

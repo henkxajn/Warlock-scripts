@@ -597,9 +597,14 @@ local specZabicia = {
       -- Sam licznik nie dawal sie na nic zamienic - gracz wiedzial, ZE czegos
       -- nie wiemy, ale nie CZEGO, wiec nie mial jak tego nadrobic. Teraz
       -- komunikat jest lista zadan: widac nazwy i wiadomo, co oplaca sie ocenic.
-      cecho(string.format(
-        "\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("drugoplan") .. "nic wartego uwagi; nie ocenialem jeszcze: %s  (%s)<reset>\n",
-        W.skroc(table.concat(wynik.nazwy, ", "), 70), W.skroc(mob, 40)))
+      -- O tej samej rzeczy - raz na pol godziny (zb.doPrzypomnienia), inaczej
+      -- przy 146 hobgoblinach z tym samym toporem jest 146 takich linii.
+      local swieze = zb.doPrzypomnienia(wynik.nazwy)
+      if #swieze > 0 then
+        cecho(string.format(
+          "\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("drugoplan") .. "nic wartego uwagi; nie ocenialem jeszcze: %s  (%s)<reset>\n",
+          W.skroc(table.concat(swieze, ", "), 70), W.skroc(mob, 40)))
+      end
     end
   end,
 }

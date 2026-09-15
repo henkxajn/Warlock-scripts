@@ -551,7 +551,44 @@ zb.progi = {
   ochrona = 9,        -- zbroja: poziom ochrony, skala do 14
   wartosc = 100000,   -- 4 zlote monety
   nieocenione = 1,    -- od ilu nieznanych rzeczy warto powiedziec "nie wiem"
+  przypomnienieS = 30 * 60,  -- o tej samej nieocenionej rzeczy - raz na pol godziny
 }
+
+-- ===========================================================================
+-- Przypomnienia o nieocenionych - z wygaszaniem
+-- ===========================================================================
+-- Log z 15.09.2026 (13:30-15:10): 146 zabic, 146 podpowiedzi "nie ocenialem
+-- jeszcze: zakrzywionym ciezkim toporem" - hobgobliny w Morii macha ta sama
+-- bronia, a modul walka.lua uczy sie jej z KAZDEJ walki. Podpowiedz po kazdym
+-- zabiciu o tej samej rzeczy to szum, ktory zaslania te jedna, ktora ma
+-- znaczenie. Dlatego o danej rzeczy przypominamy raz na progi.przypomnienieS;
+-- gdy po odsianiu nic nie zostaje, milczymy.
+--
+-- Klucz to wl.txt.norm(nazwa) - "zakrzywionym ciezkim toporem" i "zakrzywiony
+-- ciezki topor" to dla przypomnien wciaz dwie rozne rzeczy (narzednik z walki,
+-- dopelniacz z rozkladu); to swiadome, bo laczenie ich przez rdzen skleilo by
+-- tez "topor" z "toporkiem". Zapamietane tylko na czas sesji.
+
+zb.przypomniane = {}
+
+-- Zwraca te nazwy z listy, o ktorych dawno nie przypominalismy, i od razu
+-- oznacza je jako przypomniane teraz.
+function zb.doPrzypomnienia(nazwy, terazS)
+  terazS = terazS or terazSek()
+  local prog = tonumber(zb.progi.przypomnienieS) or 0
+  local out = {}
+  for _, n in ipairs(nazwy or {}) do
+    local k = wl.txt.norm(n)
+    if k ~= "" then
+      local ostatnio = zb.przypomniane[k]
+      if ostatnio == nil or (terazS - ostatnio) >= prog then
+        zb.przypomniane[k] = terazS
+        out[#out + 1] = n
+      end
+    end
+  end
+  return out
+end
 
 -- Czy ten wpis z katalogu zasluguje na uwage?
 function zb.warteUwagi(w)

@@ -329,6 +329,18 @@ function wl.trigger(spec)
   -- Sprzatanie po wersjach sprzed tej poprawki: obiekty nazwane bez "#<nr>"
   -- z tego i poprzednich zaladowan tej sesji Mudleta (po restarcie Mudleta
   -- nie ma czego sprzatac). Kolejnosc jest istotna i wynika ze zrodel:
+  --
+  -- UWAGA - to siega tylko obiektow, ktore WCIAZ sa w tablicy nazw. Zmierzone
+  -- 15.09 na siedmiu przeladowaniach: dwa stare obiekty (po jednym z zaladowan
+  -- #1 i #2) przezyly WSZYSTKO. Powod (TriggerUnit::removeTriggerRootNode):
+  -- dla triggera tymczasowego Mudlet robi mLookupTable.remove(nazwa) - usuwa
+  -- WSZYSTKIE wpisy o tej nazwie. Gdy zginal nowszy z dwu obiektow o wspolnej
+  -- nazwie, wpis starszego tez znikl; starszy dalej siedzi w liscie triggerow
+  -- i odpala, ale nie ma juz nazwy, pod ktora killTrigger/disableTrigger mogly
+  -- by go znalezc. Takiej sieroty nie da sie ubic z Lua - znika dopiero
+  -- z restartem Mudleta. Dlatego nazwy MUSZA byc unikalne (Mudlet: "there can
+  -- only be a single tempTrigger by this name") i dlatego tego bledu nie da
+  -- sie juz popelnic nowym kodem - a stare sieroty sprzata tylko restart.
   --   * killTrigger tylko OZNACZA obiekt do skasowania (TriggerUnit::
   --     markCleanup); kasuje dopiero doCleanup() po zakonczeniu biezacego
   --     przebiegu. Drugie wywolanie w tej samej chwili trafia w ten sam, juz

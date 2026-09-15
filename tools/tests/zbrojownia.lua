@@ -518,6 +518,28 @@ if pawez then
 end
 
 -- ===========================================================================
+print("\n-- przypomnienia o nieocenionych: raz na pol godziny --")
+-- ===========================================================================
+-- Log 15.09 13:30-15:10: 146 zabic hobgoblinow z tym samym toporem = 146
+-- linii "nie ocenialem jeszcze: zakrzywionym ciezkim toporem". Po zmianie
+-- ta sama nazwa wraca dopiero po progi.przypomnienieS.
+zb.przypomniane = {}
+local t0 = 1000
+local a1 = zb.doPrzypomnienia({ "zakrzywionym ciezkim toporem", "inkrustowanym ciezkim buzdyganem" }, t0)
+rowne(#a1, 2, "pierwszy raz: obie rzeczy do przypomnienia")
+local a2 = zb.doPrzypomnienia({ "zakrzywionym ciezkim toporem" }, t0 + 60)
+rowne(#a2, 0, "minute pozniej ta sama rzecz: cicho")
+local a3 = zb.doPrzypomnienia({ "zakrzywionym ciezkim toporem", "stalowym szerokim bulatem" }, t0 + 120)
+rowne(#a3, 1, "nowa rzecz obok znanej: tylko nowa")
+rowne(a3[1], "stalowym szerokim bulatem", "...i jest to ta nowa")
+local a4 = zb.doPrzypomnienia({ "Zakrzywionym  ciezkim toporem" }, t0 + 180)
+rowne(#a4, 0, "wielkosc liter i podwojne spacje nie robia nowej rzeczy (klucz przez norm)")
+local a5 = zb.doPrzypomnienia({ "zakrzywionym ciezkim toporem" }, t0 + zb.progi.przypomnienieS)
+rowne(#a5, 1, "po uplywie progu rzecz wraca")
+rowne(#zb.doPrzypomnienia({}, t0), 0, "pusta lista -> pusta lista")
+rowne(#zb.doPrzypomnienia(nil, t0), 0, "nil -> pusta lista, bez bledu")
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")

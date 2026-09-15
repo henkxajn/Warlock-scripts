@@ -162,6 +162,15 @@ Zaślepki w `tools/tests/smoke.lua` i `tools/tests/unit.lua` odwzorowują od
 i przez to przepuszczały ten wyciek. Smoke pilnuje teraz, żeby każda nazwa
 triggera żyła dokładnie raz.
 
+**Sieroty po starym kodzie.** Zmierzone na siedmiu przeładowaniach 15.09:
+dwa obiekty z załadowań #1 i #2 przeżyły każde sprzątanie. Powód
+(`TriggerUnit::removeTriggerRootNode`): dla triggera tymczasowego Mudlet robi
+`mLookupTable.remove(nazwa)` — usuwa **wszystkie** wpisy o tej nazwie. Gdy
+zginął nowszy z dwu obiektów o wspólnej nazwie, wpis starszego też zniknął;
+starszy dalej siedzi w liście triggerów i odpala, ale nie ma już nazwy, pod
+którą `killTrigger`/`disableTrigger` mogłyby go znaleźć. Z Lua nie da się go
+ubić — znika z restartem Mudleta. Nowy kod (unikalne nazwy) sierot nie tworzy.
+
 **2. `expandAlias`, nie `send`.**
 Pole *command* w Mudlecie to `Host::send(cmd, true, false)` — z rozwijaniem
 aliasów. Lua-owe `send()` woła `Host::send(cmd, true, true)`, czyli **bez**
