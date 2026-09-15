@@ -357,30 +357,43 @@ Blok, który się nie domknie, zamyka się sam po `limit` liniach z powodem
 
 Wszystko, co zestaw rysuje w oknie gry (karta przedmiotu, listy `zb`,
 `indra-pomoc`, `wl alarmy`, `wl magia`, `wl najemnik`, `wl walka`), przechodzi
-przez te klocki. Od 15.09.2026 ramka to **zwój**: pergamin z zawiniętymi
-końcami w czystym ASCII, kropkowane przegrody, złote tytuły rozstrzelone
-literami:
+przez te klocki. Od 15.09.2026 ramka to **iluminowany zwój**: pergamin
+z rolkami rysowanymi przestrzennie, tytuł w kolczudze `><><`, miecz
+`o==[]::::>` pod nagłówkiem (jego sztych wskazuje podpis), suma jako klinga
+`--==<  >==--`, romb na zamknięcie. Wszystko w czystym ASCII poza paskami:
 
 ```
-  ____________________________________________________________________
-(__)                                                                (__)
-  |   ~  Z B R O J O W N I A  ~                        6 przedmiotow   |
-  |   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   |
-  |   Wywazenie           przyzwoicie wywazony     6/14   ██████░░░░   |
-  |                            ~  suma 11  ~                            |
-(__)________________________________________________________________(__)
+   .--.__________________________________________________________.--.
+  (    \                                                        /    )
+   `--'|       ><><><><   Z B R O J O W N I A   ><><><><        |`--'
+       | o==[]:::::::::::::::::::::::::::::::::::>  6 przedmiotow |
+       |                                                         |
+       |   Wywazenie        przyzwoicie wywazony   6/14   ██████░ |
+       |                  --==<  suma 10  >==--                  |
+       |   . . . . . . . . . . . . . . . . . . . . . . . . . .   |
+       |                            ◆                            |
+   .--.|_________________________________________________________|.--.
+  (    /                                                        \    )
+   `--'                                                          `--'
 ```
 
 ```lua
 local W = wl.widok
-W.naglowek("TYTUL", "podpis po prawej")   -- krawędź, rolka, tytuł, kropki
+W.naglowek("TYTUL", "podpis")             -- rolki, tytuł w kolczudze, miecz
 W.wiersz("etykieta", "wartosc", kolor)    -- 16 znaków etykiety + wartość
 W.wierszOceny("stan", "dobry", 7, 10)     -- słowo gry, liczba, pasek
-W.ozdobnik("suma 11")                     -- wyśrodkowane  ~  suma 11  ~
+W.ozdobnik("suma 11")                     -- klinga  --==<  suma 11  >==--
+W.srodkiem(tresc, dl, kolor)              -- wyśrodkowana linia
 W.przegroda()  W.pusta()  W.akapit(tekst)
 W.linia(trescZKolorami, dlugoscWidoczna)  -- gdy składasz wiersz sam
-W.stopka()                                -- dolna rolka
+W.stopka()                                -- romb i dolne rolki
 ```
+
+Dlaczego kolczuga i klinga nie psują kolorów: parser `cecho` (GUIUtils.lua,
+`_Echos.Patterns.Color`) uznaje za znacznik tylko `<` + `[a-zA-Z0-9_,:]+` +
+`>` — **bez spacji**. `<   Z B R O J O W N I A   >` ani `<  suma 11  >` nim
+nie są, a `<>` z `><><` też nie. Ornament, który miałby w środku samo słowo
+bez spacji (`<suma>`), już by przeszedł — dlatego klinga ma podwójne spacje.
 
 Zasady, których trzeba się trzymać:
 

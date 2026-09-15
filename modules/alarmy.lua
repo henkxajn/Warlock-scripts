@@ -351,9 +351,9 @@ local function wypisz()
     local ile = A.licznik[w.nazwa] or 0
     local stan = A.wylaczone[w.nazwa] and "WYLACZONY" or (ile .. "x")
     local kolorN = A.wylaczone[w.nazwa] and szary or (A.znaczniki[w.poziom] or "<white>")
-    local opis = W and W.pole(w.opis, 44) or string.format("%-44s", w.opis)
-    linia(string.format("  %s%-20s<reset> %s%s %9s<reset>", kolorN, w.nazwa, szary, opis, stan),
-          2 + 20 + 1 + 44 + 1 + 9)
+    local opis = W and W.pole(w.opis, 42) or string.format("%-42s", w.opis)
+    linia(string.format("  %s%-18s<reset> %s%s %7s<reset>", kolorN, w.nazwa, szary, opis, stan),
+          2 + 18 + 1 + 42 + 1 + 7)
   end
   if W then W.przegroda() end
   -- "[nazwa]" w nawiasach kwadratowych: "<nazwa>" cecho wzieloby za kolor.

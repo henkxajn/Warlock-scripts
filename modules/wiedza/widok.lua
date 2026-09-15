@@ -6,24 +6,30 @@
 -- a nie chce, zeby kazdy z nich rysowal ramki po swojemu. Zmiana wygladu
 -- w tym pliku przemalowuje wszystko naraz.
 --
--- WYGLAD: ZWOJ (od 15.09.2026, decyzja uzytkownika - "old scroll, hard
--- fantasy"). Ramka to pergamin z zawinietymi koncami:
+-- WYGLAD: ILUMINOWANY ZWOJ (15.09.2026, decyzja uzytkownika - "old scroll,
+-- hard fantasy", potem "malo artystycznie" -> rolki przestrzenne, kolczuga
+-- wokol tytulu, miecz pod naglowkiem, suma jako klinga, romb na zamkniecie):
 --
---     ____________________________________________________________________
---    (__)                                                                (__)
---      |  ~  Z B R O J O W N I A  ~                   czarna ciezka szabla |
---      |  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  |
---      |                                                                   |
---      |  Wywazenie          przyzwoicie wywazony      6/14   ██████░░░░░░ |
---      |                             ~  suma 10  ~                         |
---    (__)________________________________________________________________(__)
+--     .--.__________________________________________________________.--.
+--    (    \                                                        /    )
+--     `--'|       ><><><><   Z B R O J O W N I A   ><><><><        |`--'
+--         | o==[]:::::::::::::::::::::::::::::::::::>  6 przedmiotow |
+--         |                                                         |
+--         |   Wywazenie        przyzwoicie wywazony   6/14   ██████░ |
+--         |                  --==<  suma 10  >==--                  |
+--         |   . . . . . . . . . . . . . . . . . . . . . . . . . .   |
+--         |                            ◆                            |
+--     .--.|_________________________________________________________|.--.
+--    (    /                                                        \    )
+--     `--'                                                          `--'
 --
--- Rolki i krawedzie sa w czystym ASCII ( _ | ), wiec wyrenderuja sie
+-- Rolki, krawedzie i ornamenty sa w czystym ASCII, wiec wyrenderuja sie
 -- w kazdej czcionce. Wielobajtowe sa tylko paski (█░) i romb - te juz
--- dzialaly w poprzedniej ramce. Kolory: pergamin (tan), zblakly atrament
--- na przegrodach (sienna), zloto na tytulach, kosc na wartosciach. Nazwy
--- kolorow sprawdzone w color_table Mudleta 4.19.1 (GUIUtils.lua); UWAGA:
--- "dark_red" tam NIE istnieje - krwista czerwien to "firebrick".
+-- dzialaly w poprzedniej ramce. Kolory: pergamin (tan), cien rolek (peru),
+-- zblakly atrament na przegrodach (sienna), zloto na tytulach, stal na
+-- ostrzu miecza, kosc na wartosciach. Nazwy kolorow sprawdzone w color_table
+-- Mudleta 4.19.1 (GUIUtils.lua); UWAGA: "dark_red" i "silver" tam NIE
+-- istnieja - krwista czerwien to "firebrick", stal to "slate_grey".
 --
 -- DWIE ZASADY, ktore trzeba tu trzymac:
 --
@@ -43,11 +49,18 @@ wl.widok = w
 
 -- Calkowita szerokosc rysunku na ekranie (z rolkami).
 w.SZEROKOSC = 92
--- Szerokosc TRESCI w linii ramki: "  | " (4) + margines (2) + tresc
--- + margines (2) + " |" (2), a prawa krawedz stoi 2 znaki przed koncem rolki.
--- Kto uklada kolumny, liczy od tej liczby, nie od SZEROKOSC.
-w.MARGINES = 2
-w.WNETRZE = w.SZEROKOSC - 8 - 2 * w.MARGINES
+-- Uklad kolumn (S = SZEROKOSC), lewy bok "|" na kol. 8, prawy na kol. S-4:
+--   gora 1:   "   .--." + "_" x (S-11) + ".--."
+--   gora 2:   "  (    \" + " " x (S-14) + "/    )"
+--   tytul:    "   `--'|" + " " + tresc(S-15) + " " + "|`--'"
+--   linia:    "       |" + " " + tresc(S-15) + " " + "|"
+--   dol 1:    "   .--.|" + "_" x (S-13) + "|.--."
+--   dol 2:    "  (    /" + " " x (S-14) + "\    )"
+--   dol 3:    "   `--'" + " " x (S-11) + "`--'"
+-- Szerokosc TRESCI (po odjeciu marginesu z obu stron) to WNETRZE - kto
+-- uklada kolumny, liczy od niej, nie od SZEROKOSC.
+w.MARGINES = 1
+w.WNETRZE = w.SZEROKOSC - 15 - 2 * w.MARGINES
 
 -- ===========================================================================
 -- Paleta
@@ -58,8 +71,11 @@ w.WNETRZE = w.SZEROKOSC - 8 - 2 * w.MARGINES
 -- nie ozdoba.
 
 w.K = {
-  rama      = "tan",             -- rolki, krawedzie, boki zwoju
+  rama      = "tan",             -- krawedzie i boki zwoju (pergamin)
+  rolka     = "peru",            -- zawiniete konce - ciemniejsze, jak w cieniu
   atrament  = "sienna",          -- kropkowane przegrody, zblakly atrament
+  stal      = "slate_grey",      -- ostrze miecza pod naglowkiem
+  kolczuga  = "burlywood",       -- ornament ><><>< wokol tytulu
   tytul     = "gold",            -- tytul w naglowku
   ozdoba    = "goldenrod",       -- tyldy, ozdobniki, prefiks "(zb)"
   podpis    = "burlywood",       -- podpis po prawej w naglowku
@@ -91,6 +107,10 @@ local Z = {
   strzal = "\226\150\184",   -- ▸
   tylda  = "~",
   kropka = ".",
+  ogniwo = "><",             -- kolczuga wokol tytulu
+  rekojesc = "o==[]",        -- miecz: rekojesc...
+  klinga   = ":",            -- ...ostrze...
+  sztych   = ">",            -- ...i sztych
 }
 w.Z = Z
 
@@ -191,73 +211,111 @@ end
 --   dol:      "(__)" + "_" x (S-8) + "(__)"
 
 local function rama(tekst) return "<" .. w.K.rama .. ">" .. tekst .. "<reset>" end
+local function rolka(tekst) return "<" .. w.K.rolka .. ">" .. tekst .. "<reset>" end
 
-local function krawedzGorna()
-  cecho("\n" .. rama("  " .. powtorz("_", w.SZEROKOSC - 4)))
-end
-
-local function rolka(wypelnienie)
-  cecho("\n" .. rama("(__)" .. powtorz(wypelnienie, w.SZEROKOSC - 8) .. "(__)"))
+-- Srodek linii: " " + margines + tresc + dopelnienie + margines + " ".
+local function srodek(tresc, dlugoscWidoczna)
+  local wolne = w.WNETRZE - (dlugoscWidoczna or w.dlugosc(tresc))
+  local m = powtorz(" ", w.MARGINES)
+  return " " .. m .. tresc .. powtorz(" ", math.max(wolne, 0)) .. m .. " "
 end
 
 -- Linia w ramce. 'tresc' moze zawierac znaczniki koloru, wiec dlugosc
 -- widoczna trzeba podac osobno - inaczej wyrownanie by sie rozjechalo.
 function w.linia(tresc, dlugoscWidoczna)
-  local wolne = w.WNETRZE - (dlugoscWidoczna or w.dlugosc(tresc))
-  local m = powtorz(" ", w.MARGINES)
-  cecho("\n" .. rama("  " .. Z.pion) .. " " .. m .. tresc
-        .. powtorz(" ", math.max(wolne, 0)) .. m .. " " .. rama(Z.pion))
+  cecho("\n" .. powtorz(" ", 7) .. rama(Z.pion) .. srodek(tresc, dlugoscWidoczna) .. rama(Z.pion))
 end
 
 function w.pusta()
   w.linia("", 0)
 end
 
--- Kropkowana przegroda - jak linia zblaklego atramentu na pergaminie.
-function w.przegroda()
-  local ile = math.floor(w.WNETRZE / 2)
-  local kropki = powtorz(". ", ile)
-  w.linia("<" .. w.K.atrament .. ">" .. kropki .. "<reset>", w.dlugosc(kropki))
+-- Wysrodkowana tresc w linii.
+function w.srodkiem(tresc, dlugoscWidoczna, kolor)
+  local dl = dlugoscWidoczna or w.dlugosc(tresc)
+  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
+  if kolor then tresc = "<" .. kolor .. ">" .. tresc .. "<reset>" end
+  w.linia(powtorz(" ", lewy) .. tresc, lewy + dl)
 end
 
--- Gorna czesc zwoju: krawedz, rolka, wiersz tytulu, kropkowana przegroda.
---   ~  Z B R O J O W N I A  ~                          czarna ciezka szabla
+-- Kropkowana przegroda - jak linia zblaklego atramentu na pergaminie.
+function w.przegroda()
+  local kropki = powtorz(". ", math.floor((w.WNETRZE - 4) / 2))
+  w.srodkiem(kropki, w.dlugosc(kropki), w.K.atrament)
+end
+
+-- Gorna czesc zwoju: rolki, wiersz tytulu w kolczudze, miecz z podpisem.
+--
+--     .--.______________________________________________.--.
+--    (    \                                            /    )
+--     `--'|     ><><><><   Z B R O J O W N I A   ><><><><    |`--'
+--         | o==[]:::::::::::::::::::::::::::::>  6 przedmiotow |
 function w.naglowek(tytul, podpis)
   tytul = w.rozstrzel(tostring(tytul or ""))
   podpis = tostring(podpis or "")
-  krawedzGorna()
-  rolka(" ")
-  local lewa = Z.tylda .. "  " .. tytul .. "  " .. Z.tylda
-  local dlLewa = w.dlugosc(lewa)
-  local dlPodpis = w.dlugosc(podpis)
-  -- podpis, ktory sie nie miesci, jest skracany, a nie wypychany za ramke
-  local miejsce = w.WNETRZE - dlLewa - 2
-  if podpis ~= "" and dlPodpis > miejsce then
-    podpis = w.skroc(podpis, math.max(miejsce, 1))
-    dlPodpis = w.dlugosc(podpis)
+  local S = w.SZEROKOSC
+
+  cecho("\n" .. rolka("   .--.") .. rama(powtorz("_", S - 11)) .. rolka(".--."))
+  cecho("\n" .. rolka("  (    \\") .. powtorz(" ", S - 14) .. rolka("/    )"))
+
+  -- Tytul: skrocony, gdy dluzszy niz wnetrze; kolczuga po bokach tylko wtedy,
+  -- gdy zostaje na nia miejsce (co najmniej 2 ogniwa z kazdej strony).
+  tytul = w.skroc(tytul, w.WNETRZE)
+  local dlT = w.dlugosc(tytul)
+  local naOgniwa = w.WNETRZE - dlT - 6           -- 3 spacje odstepu z kazdej strony
+  local ogniw = math.min(math.floor(naOgniwa / 2 / #Z.ogniwo), 6)
+  local ornament = ""
+  if ogniw >= 2 then ornament = powtorz(Z.ogniwo, ogniw) end
+  local dlO = w.dlugosc(ornament)
+  local tresc, dl
+  if ornament ~= "" then
+    tresc = "<" .. w.K.kolczuga .. ">" .. ornament .. "<reset>   <" .. w.K.tytul .. ">" .. tytul
+            .. "<reset>   <" .. w.K.kolczuga .. ">" .. ornament .. "<reset>"
+    dl = dlO + 3 + dlT + 3 + dlO
+  else
+    tresc = "<" .. w.K.tytul .. ">" .. tytul .. "<reset>"
+    dl = dlT
   end
-  local odstep = math.max(w.WNETRZE - dlLewa - dlPodpis, 0)
-  w.linia("<" .. w.K.ozdoba .. ">" .. Z.tylda .. "  <reset><" .. w.K.tytul .. ">" .. tytul
-          .. "<reset><" .. w.K.ozdoba .. ">  " .. Z.tylda .. "<reset>"
-          .. powtorz(" ", odstep)
-          .. (podpis ~= "" and ("<" .. w.K.podpis .. ">" .. podpis .. "<reset>") or ""),
-          dlLewa + odstep + dlPodpis)
-  w.przegroda()
+  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
+  cecho("\n" .. rolka("   `--'") .. rama(Z.pion)
+        .. srodek(powtorz(" ", lewy) .. tresc, lewy + dl) .. rama(Z.pion) .. rolka("`--'"))
+
+  -- Miecz: rekojesc zlota, ostrze stalowe, sztych wskazuje podpis (jesli jest).
+  local dlP = w.dlugosc(podpis)
+  local naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - (podpis ~= "" and (dlP + 2) or 0)
+  if podpis ~= "" and naOstrze < 8 then
+    podpis = w.skroc(podpis, math.max(w.WNETRZE - #Z.rekojesc - #Z.sztych - 2 - 8, 1))
+    dlP = w.dlugosc(podpis)
+    naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - dlP - 2
+  end
+  local miecz = "<" .. w.K.ozdoba .. ">" .. Z.rekojesc .. "<reset><" .. w.K.stal .. ">"
+                .. powtorz(Z.klinga, naOstrze) .. Z.sztych .. "<reset>"
+  if podpis ~= "" then
+    miecz = miecz .. "  <" .. w.K.podpis .. ">" .. podpis .. "<reset>"
+  end
+  w.linia(miecz, w.WNETRZE)
 end
 
+-- Dolna czesc zwoju: romb na zamkniecie i rolki.
+--         |                            ◆                            |
+--     .--.|_________________________________________________________|.--.
+--    (    /                                                        \    )
+--     `--'                                                          `--'
 function w.stopka()
-  rolka("_")
-  cecho("\n")
+  local S = w.SZEROKOSC
+  w.srodkiem(Z.romb, 1, w.K.ozdoba)
+  cecho("\n" .. rolka("   .--.") .. rama(Z.pion .. powtorz("_", S - 13) .. Z.pion) .. rolka(".--."))
+  cecho("\n" .. rolka("  (    /") .. powtorz(" ", S - 14) .. rolka("\\    )"))
+  cecho("\n" .. rolka("   `--'") .. powtorz(" ", S - 11) .. rolka("`--'") .. "\n")
 end
 
--- Ozdobnik wysrodkowany w linii:   ~  suma 10  ~
+-- Ozdobnik wysrodkowany w linii, jak klinga:   --==<  suma 10  >==--
 function w.ozdobnik(tekst, kolor)
   tekst = tostring(tekst or "")
-  local srodek = Z.tylda .. "  " .. tekst .. "  " .. Z.tylda
-  local dl = w.dlugosc(srodek)
-  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
-  w.linia(powtorz(" ", lewy) .. "<" .. (kolor or w.K.ozdoba) .. ">" .. srodek .. "<reset>",
-          lewy + dl)
+  local lewa, prawa = "--==<  ", "  >==--"
+  local tresc = "<" .. w.K.ozdoba .. ">" .. lewa .. "<reset><" .. (kolor or w.K.tytul) .. ">" .. tekst
+                .. "<reset><" .. w.K.ozdoba .. ">" .. prawa .. "<reset>"
+  w.srodkiem(tresc, #lewa + w.dlugosc(tekst) + #prawa)
 end
 
 -- Wiersz "etykieta: wartosc" wewnatrz ramki.

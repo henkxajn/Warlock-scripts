@@ -340,8 +340,9 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
 - `wl.skale` — słowa Warlocka na liczby (wyważenie, skuteczność, parowanie,
   krytyki, szybkość, stan, okres użytkowania, siła efektów). Ta sama
   14-stopniowa drabina przysłówków obsługuje też ochronę zbroi.
-- `wl.widok` — **zwój** (pergamin z rolkami; od 15.09.2026), paski jakości,
-  akapity, paleta kolorów `W.K` / `W.k("etykieta")`. **Szerokość licz przez
+- `wl.widok` — **iluminowany zwój** (rolki 3D, kolczuga, miecz, klinga;
+  od 15.09.2026), paski jakości, akapity, paleta kolorów `W.K` /
+  `W.k("etykieta")`. **Szerokość licz przez
   `wl.widok.dlugosc()`, nigdy przez `#`** — paski to po 3 bajty UTF-8.
   Kolumny licz od `W.WNETRZE`, nie `W.SZEROKOSC`. **Treść tylko przez
   `W.linia`** — gołe `cecho` między `naglowek` a `stopka` wyjeżdża poza zwój.

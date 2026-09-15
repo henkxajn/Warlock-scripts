@@ -728,7 +728,7 @@ local function komendaZb(arg)
       "ziemia   podniesione z ziemi, zrodla nie da sie ustalic",
       "skrzynia wyjete ze skrzyni albo urny - zrodlem nie jest mob",
       "oglad    z 'ocen [mob]' na zywym przeciwniku - co ma na sobie i w reku",
-      "walka    bron, ktora mob machal w walce (nazwa tak, jak w zdaniu: 'bije ...')",
+      "walka    bron, ktora mob machal w walce (nazwa jak w zdaniu: 'bije ...')",
       "",
       "Naglowek 'ten sam gatunek' znaczy, ze to INNY okaz tego gatunku.",
       "Gra indywidualizuje moby przymiotnikami - w jednej sesji 98 roznych",
