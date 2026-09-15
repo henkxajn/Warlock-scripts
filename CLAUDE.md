@@ -157,8 +157,14 @@ gramatyczne muszą łapać wzorce.
   `loadfile(".../init.lua")`. Nic więcej.
 - **Pułapki API Mudleta, na które już wpadliśmy** (wszystkie udokumentowane
   w `mudlet-lua/lua/CoreMudlet.lua` i `DB.lua` wersji 4.19.1):
-  `killTrigger`, `killKey` i **`killTimer` przyjmują ID jako STRING, nie
-  liczbę** — podane liczbą nie kasują niczego i **nie zgłaszają błędu**.
+  `killTrigger`, `killKey` i **`killTimer` przyjmują NAZWĘ, nie ID**
+  (`TriggerUnit::killTrigger(const QString& name)` szuka w `mLookupTable`).
+  Z ID-jako-stringiem działają tylko dlatego, że `tempRegexTrigger` i spółka
+  nazywają obiekt numerem ID; podane liczbą nie kasują niczego i **nie
+  zgłaszają błędu**. `tempComplexRegexTrigger` nazywa obiekt swoim
+  **pierwszym argumentem** — dla niego trzeba pamiętać nazwę, a przy
+  powtórzonej nazwie tworzy **nowy** obiekt i zostawia stary żywy (README,
+  „Mapowanie", punkt 1 — to był podwójny wpis `(zb)` z 12–15.09.2026).
   **Serwer Warlocka przykleja prompt `> ` do początku linii**, gdy komendy
   idą szybko po sobie — wzorce zakotwiczone na początku linii muszą to
   znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.
@@ -213,7 +219,7 @@ w 100 %. Gatunkowo uogólniane są tylko `skad` z listy `zb.GATUNKOWE`
 ## Testy
 
 ```bash
-lua5.1 tools/tests/unit.lua              # 32 asercje na rdzeniu
+lua5.1 tools/tests/unit.lua              # 44 asercje na rdzeniu (w tym wyciek triggerow zlozonych)
 lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 182 asercje na tekscie Z EKRANU
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry

@@ -10,10 +10,16 @@ local nextId = 0
 local errors = {}
 local unknownGlobals = {}
 
-local function newId(kind, info)
+-- Kazdy zywy obiekt ma NAZWE. Temp-triggery/aliasy/klawisze z tempRegexTrigger,
+-- tempAlias itd. Mudlet nazywa numerem ID (TLuaInterpreter.cpp:
+-- pT->setName(QString::number(id))), a tempComplexRegexTrigger - pierwszym
+-- argumentem. To wazne, bo killTrigger/killAlias/killKey szukaja PO NAZWIE
+-- (TriggerUnit::killTrigger(const QString& name) -> mLookupTable), nie po ID.
+local function newId(kind, info, name)
   nextId = nextId + 1
-  reg[kind][#reg[kind] + 1] = { id = nextId, info = info }
-  live[kind][tostring(nextId)] = info
+  name = name or tostring(nextId)
+  reg[kind][#reg[kind] + 1] = { id = nextId, info = info, name = name }
+  live[kind][tostring(nextId)] = { info = info, name = name }
   return nextId
 end
 
@@ -83,11 +89,16 @@ function tempComplexRegexTrigger(name, pattern, code, multiline, fg, bg,
   if type(hlFg) == "string" ~= (type(hlBg) == "string") then
     fail("tCRT: hlFg i hlBg musza byc oba stringami albo oba liczbami (" .. name .. ")")
   end
-  -- akumulacja wzorcow po nazwie (jak w Mudlecie)
+  -- Akumulacja wzorcow po nazwie - DOKLADNIE jak w Mudlecie 4.19.1
+  -- (TLuaInterpreterMudletObjects.cpp): findTrigger(name) daje ostatni obiekt
+  -- o tej nazwie, jego wzorce sa kopiowane, doklejany jest nowy i powstaje
+  -- NOWY TTrigger. Stary obiekt NIE jest ubijany - zostaje zywy i dalej
+  -- odpala na swoich wzorcach. Obiekt dostaje nazwe z argumentu 1, wiec
+  -- killTrigger(tostring(id)) go NIE znajdzie.
   local prev = complexByName[name]
   local pats = prev and { unpack(prev.patterns) } or {}
   pats[#pats + 1] = pattern
-  local id = newId("triggers", "complex " .. name .. " [" .. #pats .. " wz.]")
+  local id = newId("triggers", "complex " .. name .. " [" .. #pats .. " wz.]", name)
   if prev then stale[tostring(prev.id)] = name end
   complexByName[name] = { patterns = pats, id = id, highlight = hl }
   return id
@@ -113,17 +124,29 @@ end
 local foreignKills = 0
 local function killer(kind)
   return function(id)
-    local key = tostring(id)
-    if live[kind][key] == nil then
-      if tonumber(key) == nil then
-        foreignKills = foreignKills + 1     -- wywolanie z kodu legacy
+    local name = tostring(id)
+    -- Kontrakt Mudleta: argument to NAZWA. Zabijany jest jeden zywy obiekt
+    -- tymczasowy o tej nazwie - w Qt5 QMultiMap::constFind daje NAJNOWSZY
+    -- wpis pod kluczem, wiec przy duplikatach nazwy ginie ostatnio stworzony.
+    local najnowszy, klucz = nil, nil
+    for k, obj in pairs(live[kind]) do
+      if obj.name == name and (najnowszy == nil or tonumber(k) > najnowszy) then
+        najnowszy, klucz = tonumber(k), k
+      end
+    end
+    if klucz == nil then
+      if tonumber(name) == nil then
+        -- Nazwa nie-liczbowa bez zywego obiektu: albo kod legacy z wlasnymi
+        -- zmiennymi (artefakt zaslepek), albo sprzatanie osieroconych obiektow
+        -- z poprzednich zaladowan (rdzen robi to celowo, wynik false = nie ma).
+        foreignKills = foreignKills + 1
         return false
       end
-      fail("proba ubicia nieistniejacego " .. kind .. " id=" .. key
+      fail("proba ubicia nieistniejacego " .. kind .. " id=" .. name
            .. " | SKAD: " .. (debug.traceback("", 2):gsub("%s+", " "):sub(1, 200)))
       return false
     end
-    live[kind][key] = nil
+    live[kind][klucz] = nil
     return true
   end
 end
@@ -197,6 +220,29 @@ if after1.t ~= after2.t or after2.t ~= after3.t
   fail("PRZELADOWANIE ZOSTAWIA DUPLIKATY albo gubi elementy")
 else
   print("OK: przeladowanie stabilne - zero duplikatow, zero gubienia")
+end
+
+-- Dwa zywe triggery o tej samej nazwie to jedna rejestracja zyjaca dwa razy:
+-- tak zostaja posrednie obiekty z akumulacji tempComplexRegexTrigger, a kazdy
+-- z nich odpala kod osobno. To byl podwojny wpis "(zb)" po "Zabiles" od 12.09
+-- do 15.09.2026. (Rozne rejestracje moga dzielic WZORZEC - np. "^" u podajnika
+-- blokow i u odliczania najemnika - wiec liczymy nazwy, nie wzorce.)
+do
+  local poNazwie = {}
+  for _, obj in pairs(live.triggers) do
+    poNazwie[obj.name] = (poNazwie[obj.name] or 0) + 1
+  end
+  local podwojne = {}
+  for name, n in pairs(poNazwie) do
+    if n > 1 then podwojne[#podwojne + 1] = ("%dx %s"):format(n, name) end
+  end
+  table.sort(podwojne)
+  if #podwojne > 0 then
+    fail("TA SAMA NAZWA TRIGGERA ZYJE WIELOKROTNIE (podwojne odpalenie): "
+         .. table.concat(podwojne, " | "))
+  else
+    print("OK: kazda nazwa triggera zyje dokladnie raz")
+  end
 end
 
 local uk = {}

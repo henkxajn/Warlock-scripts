@@ -11,27 +11,57 @@ function cecho(s) end
 local sent = {}
 function expandAlias(c) sent[#sent + 1] = c end
 
-local function newId(info) nextId = nextId + 1 live[nextId] = info return nextId end
+-- Kontrakt Mudleta 4.19.1, odwzorowany 1:1 (TLuaInterpreter*.cpp, TriggerUnit.cpp):
+--   * kazdy obiekt ma NAZWE; temp* nazywaja go numerem ID, a
+--     tempComplexRegexTrigger - swoim pierwszym argumentem;
+--   * killTrigger/killAlias/killKey ubijaja PO NAZWIE jeden zywy obiekt
+--     (najnowszy o tej nazwie) i zwracaja false, gdy nie ma czego ubic;
+--   * tempComplexRegexTrigger z istniejaca nazwa kopiuje wzorce starego
+--     obiektu, dokleja nowy i tworzy NOWY obiekt - stary zostaje zywy.
+-- Do 15.09.2026 zaslepka ubijala po ID i przez to przepuszczala wyciek, ktory
+-- w grze dawal podwojny wpis "(zb)" po kazdym "Zabiles".
+local function newId(info, name)
+  nextId = nextId + 1
+  live[nextId] = { info = info, name = name or tostring(nextId) }
+  return nextId
+end
+local function killByName(name)
+  name = tostring(name)
+  local best = nil
+  for id, obj in pairs(live) do
+    if obj.name == name and (best == nil or id > best) then best = id end
+  end
+  if best == nil then return false end
+  live[best] = nil
+  return true
+end
 function tempRegexTrigger(p, c) log[#log+1]={"regex",p,c} return newId("R:"..p) end
 function tempTrigger(p, c) log[#log+1]={"sub",p} return newId("S:"..p) end
 function tempBeginOfLineTrigger(p, c) log[#log+1]={"bol",p} return newId("B:"..p) end
 function tempExactMatchTrigger(p, c) log[#log+1]={"exact",p} return newId("E:"..p) end
 function tempAlias(r, c) log[#log+1]={"alias",r,c} return newId("A:"..r) end
 function tempKey(m, k, c) log[#log+1]={"key",m,k,c} return newId("K") end
-function killTrigger(id) live[tonumber(id)] = nil return true end
-function killAlias(id) live[tonumber(id)] = nil return true end
-function killKey(id) live[tonumber(id)] = nil return true end
+killTrigger, killAlias, killKey = killByName, killByName, killByName
 function registerAnonymousEventHandler() return newId("H") end
 function killAnonymousEventHandler(id) live[tonumber(id)] = nil return true end
 
+-- complex[name] = wzorce NAJNOWSZEGO obiektu o tej nazwie (tak jak findTrigger)
 local complex = {}
+local complexCode = {}
 function tempComplexRegexTrigger(name, pat, code, ml, fg, bg, fil, ma, hf, hb, snd, fl, ld)
   local prev = complex[name]
   local pats = prev and { unpack(prev) } or {}
   pats[#pats+1] = pat
   complex[name] = pats
+  complexCode[name] = code
   log[#log+1] = {"complex", name, pat, ml, fil, ma, hf, hb, snd, fl, ld}
-  return newId("C:" .. name .. ":" .. #pats)
+  return newId("C:" .. name .. ":" .. #pats, name)
+end
+local function zywych() local n = 0 for _ in pairs(live) do n = n + 1 end return n end
+local function zywychONazwie(name)
+  local n = 0
+  for _, obj in pairs(live) do if obj.name == name then n = n + 1 end end
+  return n
 end
 
 local wl = {}
@@ -44,21 +74,65 @@ wl.loadId = 1
 local core = assert(loadfile(BASE .. "/modules/core.lua"))()
 core(wl)
 
-print("\n-- akumulacja wzorcow (3 wzorce -> 1 zywy trigger) --")
-local before = 0 for _ in pairs(live) do before = before + 1 end
+print("\n-- wiele wzorcow: osobny obiekt na wzorzec, unikalne nazwy, zero akumulacji --")
+-- Do 15.09.2026 trzy wzorce szly pod JEDNA nazwa. Mudlet przy powtorzonej
+-- nazwie kopiuje wzorce i tworzy NOWY obiekt, a stary zostaje zywy, bo
+-- killTrigger(tostring(id)) szuka po nazwie i nie znajduje niczego. Skutek
+-- w grze: kazde "Zabiles" odpalalo podpowiedz (zb) dwa razy (12.09-15.09).
+local before = zywych()
+local odpalen = 0
 wl.trigger{ path="/t/multi", name="multi", active=true,
   patterns={ {"regex","^a$"}, {"regex","^b$"}, {"regex","^c$"} },
-  code=function() end }
-local after = 0 for _ in pairs(live) do after = after + 1 end
-ok(after - before == 1, "po 3 wywolaniach zostaje dokladnie 1 zywy trigger (jest " .. (after-before) .. ")")
-ok(#complex["wl#1:/t/multi"] == 3, "koncowy trigger ma wszystkie 3 wzorce")
+  code=function() odpalen = odpalen + 1 end }
+ok(zywych() - before == 3, "3 wzorce -> 3 zywe obiekty, po jednym wzorcu (jest " .. (zywych()-before) .. ")")
+ok(complex["wl#1:/t/multi"] == nil, "nic nie idzie pod wspolna nazwa bez numeru wzorca")
+ok(complex["wl#1:/t/multi#1"] and #complex["wl#1:/t/multi#1"] == 1
+   and complex["wl#1:/t/multi#3"] and #complex["wl#1:/t/multi#3"] == 1,
+   "kazdy obiekt ma dokladnie jeden wzorzec (#1..#3)")
+ok(zywychONazwie("wl#1:/t/multi#1") == 1 and zywychONazwie("wl#1:/t/multi#2") == 1
+   and zywychONazwie("wl#1:/t/multi#3") == 1, "kazda nazwa zyje dokladnie raz")
+local zapamietane = 0
+for _, x in ipairs(wl.ids.triggers) do
+  if type(x) == "string" and x:match("^wl#1:/t/multi#%d$") then zapamietane = zapamietane + 1 end
+end
+ok(zapamietane == 3, "rejestr trzyma NAZWY obiektow zlozonych (tego chce killTrigger), jest " .. zapamietane)
+
+print("\n-- bramka po numerze linii: kilka wzorcow na jednej linii = jedno odpalenie --")
+-- Mudlet odpala trigger wielowzorcowy raz na linie. Osobne obiekty odpalilyby
+-- kod tyle razy, ile wzorcow pasuje - bramka po getLineNumber() to wyrownuje.
+local nrLinii = 100
+function getLineNumber() return nrLinii end
+complexCode["wl#1:/t/multi#1"]()
+complexCode["wl#1:/t/multi#2"]()
+ok(odpalen == 1, "dwa obiekty na tej samej linii -> kod raz (jest " .. odpalen .. ")")
+nrLinii = 101
+complexCode["wl#1:/t/multi#3"]()
+ok(odpalen == 2, "nastepna linia -> kod znowu (jest " .. odpalen .. ")")
+nrLinii = 101
+complexCode["wl#1:/t/multi#1"]()
+ok(odpalen == 2, "ta sama linia drugi raz -> nic")
+getLineNumber = nil
+complexCode["wl#1:/t/multi#1"]()
+ok(odpalen == 3, "bez getLineNumber (poza Mudletem) bramka przepuszcza")
+
+print("\n-- sprzatanie osieroconych obiektow ze starej wersji (jedna nazwa, bez #nr) --")
+-- Symulujemy stan Mudleta uzytkownika z 15.09: dwa obiekty "wl#1:/nowe/x"
+-- (akumulacja) z poprzedniego zaladowania, ktorych wl.cleanup po ID nie ubil.
+tempComplexRegexTrigger("wl#1:/t/stare", "^p$", function() end, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+tempComplexRegexTrigger("wl#1:/t/stare", "^q$", function() end, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+ok(zywychONazwie("wl#1:/t/stare") == 2, "przed: dwa osierocone obiekty o tej samej nazwie")
+wl.trigger{ path="/t/stare", name="stare", active=true,
+  patterns={ {"regex","^p$"}, {"regex","^q$"} }, code=function() end }
+ok(zywychONazwie("wl#1:/t/stare") == 0, "rejestracja nowej wersji ubija osierocone obiekty o starej nazwie")
+ok(zywychONazwie("wl#1:/t/stare#1") == 1 and zywychONazwie("wl#1:/t/stare#2") == 1,
+   "...i zostawia dokladnie po jednym nowym")
 
 print("\n-- konwersja typow wzorcow na PCRE w sciezce zlozonej --")
 complex, log = {}, {}
 wl.trigger{ path="/t/mix", name="mix", active=true,
   patterns={ {"substring","a.b (c)"}, {"begin","x+y"}, {"exact","koniec."} },
   code=function() end }
-local p = complex["wl#1:/t/mix"]
+local p = { complex["wl#1:/t/mix#1"][1], complex["wl#1:/t/mix#2"][1], complex["wl#1:/t/mix#3"][1] }
 ok(p[1] == "a\\.b\\ \\(c\\)", "substring -> escapowany PCRE: " .. tostring(p[1]))
 ok(p[2] == "^x\\+y", "begin -> ^escape: " .. tostring(p[2]))
 ok(p[3] == "^koniec\\.$", "exact -> ^escape$: " .. tostring(p[3]))
@@ -67,7 +141,7 @@ print("\n-- polskie znaki nie sa escapowane (PCRE_UTF8) --")
 complex = {}
 wl.trigger{ path="/t/pl", name="pl", active=true,
   patterns={ {"substring","zdrów?"}, {"regex","x"} }, code=function() end }
-ok(complex["wl#1:/t/pl"][1] == "zdrów\\?", "UTF-8 nietkniety: " .. complex["wl#1:/t/pl"][1])
+ok(complex["wl#1:/t/pl#1"][1] == "zdrów\\?", "UTF-8 nietkniety: " .. complex["wl#1:/t/pl#1"][1])
 
 print("\n-- sciezka prosta uzywa natywnej funkcji dla typu --")
 log = {}
@@ -195,13 +269,19 @@ ok(wolno == true and #wl.kolizjeObserwatora == 0,
    "obserwator bez kolizji niczego nie dopisuje")
 wl._conflicts = nil
 
-print("\n-- sprzatanie ubija wszystko z rejestru --")
-local n = 0 for _ in pairs(live) do n = n + 1 end
+print("\n-- sprzatanie ubija wszystko z rejestru - takze obiekty zlozone --")
+local n = zywych()
 ok(n > 0, "przed sprzataniem cos zyje (" .. n .. ")")
+local zlozonePrzed = 0
+for _, obj in pairs(live) do if obj.info:sub(1, 2) == "C:" then zlozonePrzed = zlozonePrzed + 1 end end
+ok(zlozonePrzed > 0, "w tym obiekty zlozone (" .. zlozonePrzed .. ")")
 wl.cleanup()
 local leftIds = 0
 for _, id in ipairs(wl.ids.triggers) do leftIds = leftIds + 1 end
 ok(leftIds == 0, "rejestr wyczyszczony")
+local zlozonePo = 0
+for _, obj in pairs(live) do if obj.info:sub(1, 2) == "C:" then zlozonePo = zlozonePo + 1 end end
+ok(zlozonePo == 0, "zaden obiekt zlozony nie przezyl sprzatania (zostalo " .. zlozonePo .. ")")
 
 print("")
 if #failures > 0 then

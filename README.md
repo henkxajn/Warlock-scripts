@@ -121,16 +121,46 @@ i dlaczego akurat tak — sprawdzone w źródłach Mudleta 4.19.1
 
 ### Cztery decyzje, które wymagały zajrzenia w źródła
 
-**1. Wzorce jednego triggera nie są rozbijane na osobne triggery.**
+**1. Wzorce jednego triggera SĄ rozbijane na osobne obiekty — z bramką po
+numerze linii.** (Zmiana z 15.09.2026; wcześniejszy opis poniżej okazał się
+błędny i kosztował trzy dni podwójnych wpisów `(zb)`.)
+
 `TTrigger::match()` dla triggera nie-multiline robi `break` na **pierwszym**
 pasującym wzorcu — trigger odpala się raz na linię. Gdyby rozbić wzorce na
-osobne triggery, trigger „Gagi walki" (21 wzorców, kod `deleteLine()`) skasowałby
-kilkanaście linii zamiast jednej. Dlatego wielowzorcowe triggery powstają przez
-wielokrotne `tempComplexRegexTrigger` z **tą samą nazwą** — Mudlet dokłada wtedy
-wzorzec do istniejącego triggera. Ponieważ tworzy przy tym nowy obiekt i **nie
-kasuje** starego, rdzeń ubija poprzednie ID od razu po każdym kroku. Nazwa zawiera
-numer załadowania (`wl#3:/ścieżka`), żeby nigdy nie trafić na osierocony trigger
-z poprzedniej sesji ani na trigger o tej samej nazwie z paczki w profilu.
+osobne triggery bez zabezpieczenia, trigger „Gagi walki" (21 wzorców, kod
+`deleteLine()`) skasowałby kilkanaście linii zamiast jednej. Do 15.09 rdzeń
+budował więc jeden trigger przez wielokrotne `tempComplexRegexTrigger` z **tą
+samą nazwą** (Mudlet dokłada wtedy wzorzec) i „ubijał poprzednie ID po każdym
+kroku". To nie działało, z dwóch powodów widocznych w źródłach 4.19.1
+(`TLuaInterpreterMudletObjects.cpp`, `TriggerUnit.cpp`):
+
+- `tempComplexRegexTrigger` z istniejącą nazwą **kopiuje** wzorce starego
+  obiektu, dokleja nowy i tworzy **nowy** `TTrigger`; stary zostaje żywy;
+- `killTrigger(x)` szuka **po nazwie** (`TriggerUnit::killTrigger(const
+  QString&)` → `mLookupTable`). Zwykłe temp-triggery mają nazwę równą numerowi
+  ID, dlatego `killTrigger(tostring(id))` działa. Obiekt złożony nazywa się jak
+  pierwszy argument (`wl#1:/nowe/zabicie`), więc `killTrigger("12345")` nie
+  znajduje **niczego** i po cichu zwraca `false`.
+
+Skutek: trigger `zabicie` (dwa wzorce) żył jako dwa obiekty — `{Zabiles}`
+i `{Zabiles, X zabil}` — i każde „Zabiles" odpalało podpowiedź dwa razy.
+`wl.cleanup` przy `reload` też ich nie ubijał (ten sam błąd), więc z każdym
+przeładowaniem dochodziły dwa kolejne.
+
+Teraz każdy wzorzec dostaje **własny obiekt z unikalną nazwą**
+(`wl#3:/ścieżka#2`), do rejestru `wl.ids` idzie **nazwa** (tego chce
+`killTrigger`), a kod jest owinięty w bramkę po `getLineNumber()`: gdy kilka
+wzorców trafi w tę samą linię, kod wykonuje się raz — tak jak w Mudlecie.
+Przy rejestracji rdzeń dodatkowo sprząta osierocone obiekty ze starego
+nazewnictwa (`wl#k:/ścieżka` dla k ≤ bieżące załadowanie), więc po jednym
+`reload` sesja Mudleta jest czysta bez restartu. Triggery `multiline` (AND
+między wzorcami) nie dają się tak rozbić — w legacy nie ma żadnego; gdyby
+się pojawił, rdzeń ostrzega.
+
+Zaślepki w `tools/tests/smoke.lua` i `tools/tests/unit.lua` odwzorowują od
+15.09 prawdziwy kontrakt (nazwa, nie ID) — wcześniej modelowały „kill po ID"
+i przez to przepuszczały ten wyciek. Smoke pilnuje teraz, żeby każda nazwa
+triggera żyła dokładnie raz.
 
 **2. `expandAlias`, nie `send`.**
 Pole *command* w Mudlecie to `Host::send(cmd, true, false)` — z rozwijaniem

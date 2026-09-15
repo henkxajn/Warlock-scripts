@@ -20,9 +20,18 @@ return function(wl)
 -- wl.ids zyje w _G.wl, wiec przezywa przeladowanie pliku init.lua.
 -- Kazdy temp* zwraca ID; trzymamy je wszystkie, zeby przy nastepnym
 -- zaladowaniu zabic dokladnie to, co sami stworzylismy - i nic wiecej.
+--
+-- UWAGA - killTrigger/killAlias/killKey ubijaja PO NAZWIE, nie po ID
+-- (Mudlet 4.19.1, TriggerUnit::killTrigger(const QString& name) szuka
+-- w mLookupTable po nazwie). Dziala to z ID tylko dlatego, ze tempRegexTrigger
+-- i spolka nadaja obiektowi nazwe rowna numerowi ID
+-- (TLuaInterpreter.cpp: pT->setName(QString::number(id))).
+-- tempComplexRegexTrigger nazywa obiekt swoim PIERWSZYM ARGUMENTEM - dla
+-- niego trzeba zapamietac te nazwe (string), nie ID. Dlatego rejestr
+-- przyjmuje liczby (zwykle temp*) albo niepuste stringi (nazwy zlozonych).
 
 function wl.remember(kind, id)
-  if type(id) == "number" and id > 0 then
+  if (type(id) == "number" and id > 0) or (type(id) == "string" and id ~= "") then
     wl.ids[kind] = wl.ids[kind] or {}
     table.insert(wl.ids[kind], id)
     return id
@@ -259,11 +268,25 @@ function wl.trigger(spec)
   -- (multiline, /g, podswietlanie, dzwiek, fireLength, lineDelta) tym samym
   -- kodem C++, ktory obsluguje oryginalne triggery.
   --
-  -- Wywolane po raz drugi z ta sama nazwa DOKLADA wzorzec do istniejacego
-  -- triggera i tworzy nowy obiekt - stary trzeba ubic samemu, inaczej zostaje
-  -- duplikat. Nazwa zawiera numer zaladowania, zeby nie trafic na osierocony
-  -- trigger z poprzedniej sesji.
-  local name = string.format("wl#%d:%s", wl.loadId, spec.path)
+  -- KAZDY WZORZEC DOSTAJE WLASNY OBIEKT Z WLASNA, UNIKALNA NAZWA. Do 15.09.2026
+  -- bylo inaczej - wszystkie wzorce szly pod jedna nazwa, bo Mudlet przy
+  -- powtorzonej nazwie "dokleja" wzorzec - i to wlasnie robilo podwojny wpis
+  -- "(zb)" po kazdym "Zabiles" od 12.09. Dwa fakty ze zrodel 4.19.1
+  -- (TLuaInterpreterMudletObjects.cpp, TriggerUnit.cpp), oba sprawdzone:
+  --   1. tempComplexRegexTrigger z istniejaca nazwa KOPIUJE wzorce starego
+  --      obiektu, dokleja nowy i tworzy NOWY TTrigger. Stary zostaje zywy
+  --      i dalej odpala na swoim wzorcu.
+  --   2. killTrigger(x) szuka po NAZWIE. Obiekt zlozony nazywa sie jak arg 1
+  --      ("wl#1:/nowe/zabicie"), wiec killTrigger(tostring(id)) nie znajduje
+  --      NICZEGO i po cichu zwraca false. Stary obiekt nie ginal nigdy -
+  --      ani tutaj, ani w wl.cleanup przy przeladowaniu.
+  -- Rozwiazanie: nazwa "wl#<zaladowanie>:<sciezka>#<nr wzorca>", zero
+  -- akumulacji, a do rejestru idzie NAZWA, bo tego chce killTrigger.
+  --
+  -- Mudlet odpala trigger wielowzorcowy RAZ na linie, nawet gdy pasuje kilka
+  -- wzorcow. Osobne obiekty odpalilyby kod tyle razy, ile wzorcow trafi -
+  -- dlatego kod jest owiniety w bramke po numerze linii (getLineNumber()).
+  -- Poza Mudletem getLineNumber nie istnieje i bramka przepuszcza wszystko.
   local hlFg, hlBg = 0, 0
   if spec.highlight then
     hlFg = spec.highlight.fg
@@ -275,12 +298,51 @@ function wl.trigger(spec)
     end
   end
 
-  local prev, id = nil, nil
-  for _, p in ipairs(spec.patterns) do
+  -- Sprzatanie po wersjach sprzed tej poprawki: obiekty nazwane bez "#<nr>"
+  -- z tego i poprzednich zaladowan tej sesji Mudleta. Kazde killTrigger ubija
+  -- jeden obiekt o tej nazwie; petla idzie, poki cos ginie. Po restarcie
+  -- Mudleta nie ma czego sprzatac i petla konczy sie na pierwszym false.
+  for k = 1, wl.loadId do
+    local stara = string.format("wl#%d:%s", k, spec.path)
+    local n = 0
+    while n < 20 do
+      local ok, zabity = pcall(killTrigger, stara)
+      if not (ok and zabity) then break end
+      n = n + 1
+    end
+  end
+
+  -- Trigger multiline to koniunkcja wzorcow w oknie lineDelta linii - osobne
+  -- obiekty daja alternatywe, czyli co innego. W legacy nie ma ani jednego
+  -- (sprawdzone 15.09.2026), ale gdyby sie pojawil, ma to byc widoczne.
+  if spec.multiline and #spec.patterns > 1 then
+    wl.warn("trigger multiline z " .. #spec.patterns .. " wzorcami w " .. spec.path
+            .. " - wzorce zostana rozbite na osobne triggery (alternatywa, nie koniunkcja)")
+  end
+
+  local bramka = fn
+  if #spec.patterns > 1 then
+    local ostatniaLinia = nil
+    bramka = function(...)
+      local gl = rawget(_G, "getLineNumber")
+      if type(gl) == "function" then
+        local ok, nr = pcall(gl)
+        if ok and nr ~= nil then
+          if nr == ostatniaLinia then return end
+          ostatniaLinia = nr
+        end
+      end
+      return fn(...)
+    end
+  end
+
+  local id = nil
+  for i, p in ipairs(spec.patterns) do
+    local name = string.format("wl#%d:%s#%d", wl.loadId, spec.path, i)
     id = tempComplexRegexTrigger(
-      name,                              --  1 nazwa (klucz akumulacji wzorcow)
+      name,                              --  1 nazwa - UNIKALNA, zero akumulacji
       toRegex(p[1], p[2]),               --  2 wzorzec PCRE
-      fn,                                --  3 kod
+      bramka,                            --  3 kod (z bramka po numerze linii)
       spec.multiline and 1 or 0,         --  4 multiline (AND miedzy liniami)
       0, 0,                              --  5,6 color-trigger: liczba = wylaczony
       spec.filter and 1 or 0,            --  7 filter
@@ -289,10 +351,12 @@ function wl.trigger(spec)
       spec.sound or 0,                   -- 11 plik dzwiekowy: string = wlaczony
       spec.fireLength or 0,              -- 12 fireLength (mStayOpen)
       spec.lineDelta or 0)               -- 13 lineDelta
-    if prev then pcall(killTrigger, tostring(prev)) end
-    prev = id
+    if type(id) == "number" and id > 0 then
+      wl.remember("triggers", name)      -- NAZWA, nie ID - patrz komentarz wyzej
+    else
+      wl.remember("triggers", id)        -- zglosi blad tworzenia
+    end
   end
-  wl.remember("triggers", id)
   wl.stats.triggers = (wl.stats.triggers or 0) + 1
   return id
 end
