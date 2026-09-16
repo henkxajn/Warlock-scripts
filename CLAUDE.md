@@ -6,6 +6,9 @@ To miejsce robocze: tu powstają nowe skrypty i automatyzacje.
 Instrukcja obsługi dla użytkownika: `MANUAL.md`.
 Szczegóły techniczne i mapowanie XML→Lua: `README.md`.
 Otwarte decyzje po migracji: `MIGRACJA-UWAGI.md`.
+Wiedza o grze spoza logów (zrzuty wiki Warlocka, od użytkownika): `wiedza/` —
+`wiedza/sprzet-wiki.md` (sprzęt: warstwy zbroi, sloty, przymiotniki generowane,
+poświaty, tabela unikatów, statystyki typów broni); surowe zrzuty w `wiedza/zrodla/`.
 
 ---
 
@@ -231,6 +234,8 @@ gramatyczne muszą łapać wzorce.
 | `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
 | **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
+| `bossowie` | **bossowie**: spis ze słownika (`wiedza/bossowie.lua`, 14 wpisów z bazy), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia), `bossowie dziennik`; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
+| `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
@@ -265,6 +270,7 @@ lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii wal
 lua5.1 tools/tests/podreczny.lua         # 118 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
 lua5.1 tools/tests/plecak.lua            # 131 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
+lua5.1 tools/tests/bossowie.lua          # 147 asercji: slownik w kazdym przypadku gramatycznym, dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -408,6 +414,17 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   Stary skrypt „Zielnik nowy" z profilu usypia przy ładowaniu
   (`Herb.disable()`); trwale wyłącza go `tools/profil_wylacz_przejete.py`
   (Mudlet zamknięty) — **do zrobienia**, stan z 15.09.2026.
+- `wl.bossowie` — **słownik bossów** (`wiedza/bossowie.lua`: `SPIS`,
+  `znajdz(nazwa)` w każdym przypadku gramatycznym przez rdzenie słów
+  + końcówkę ≤ 4 liter — nie przez `toSamo`, które „starozytna mumie" brało
+  za „stara mumie"; `wLinii`, `wzorzecTriggera()` buduje jeden PCRE `(?i)` na
+  wszystkich) **i moduł** (`modules/bossowie.lua`: dziennik zabić
+  `Database_wlbossowie.db`, alarm z ramką raz na `progi.alarmS`, karta
+  na `wl.widok.tablica`). Wariant „splugawiony" bossa to ten sam boss. Nowy
+  boss = wpis w `SPIS` z dowodem w `zrodlo` (skąd wiadomo, że to boss).
+- `wl.widok.tablica` — **trzeci motyw** (żelazo i krew): tablica na
+  łańcuchach między belkami, paleta `W.KB` / `W.kb("etykieta")`, ta sama
+  rodzina funkcji treści co zwój i karta; wiersz ma 90 znaków.
 - `wl.plecak` — zawartość pojemnika jako rysunek (`modules/plecak.lua`).
   Zastępuje `wyswietlZawartoscPlecaka` z paczki (trigger „plecaki",
   **wyłączany przy ładowaniu** przez `disableTrigger`) i skrypt „Pojemniki".

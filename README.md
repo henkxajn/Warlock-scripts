@@ -32,6 +32,7 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki, tryb auto, czy stary skrypt z profilu śpi |
 | `ob plecak`, `/oslo`, `/owor` | zawartość pojemnika jako rysunek plecaka, kategorie obok siebie (`modules/plecak.lua`); `wl plecak` — diagnostyka |
+| `bossowie` | bossowie: spis, `bossowie [imię]` (karta), `bossowie dziennik`; alarm z ramką, gdy boss pojawi się w linii; dziennik zabić (`modules/bossowie.lua`, słownik `wiedza/bossowie.lua`); `wl bossowie` — diagnostyka |
 
 > **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
@@ -454,6 +455,31 @@ paleta)` w `widok.lua`): `pusta`, `srodkiem`, `przegroda`, `ozdobnik`,
 `linia` oddają złożony wiersz i z której palety biorą kolory. Zwój dostaje
 je pod `W.*` jak dotąd, karta pod `W.karta.*`. Trzeci motyw to kolejne
 wywołanie `rodzina(...)` plus własny `naglowek` i `stopka` — nic więcej.
+
+#### Trzeci motyw: tablica bossów (`W.tablica`)
+
+Bossowie (16.09.2026) rysują się na **tablicy zawieszonej na łańcuchach**
+między dwiema żelaznymi belkami: ogniwa `()` / `)(` zmieniają się co wiersz,
+tytuł stoi w kolcach `/\/\/\` zamiast w kolczudze, miecz pod nagłówkiem jak
+w zwoju, zamknięcie `>-x-<`. Paleta `W.KB` / `W.kb("tytul")`: żelazo
+(`dim_grey`, `slate_grey`) i krew (`indian_red`, `firebrick`, `maroon`).
+Wiersz ma 90 znaków (belki od kol. 4 do 90, ogniwa pod ich końcami), treść
+tę samą szerokość `W.WNETRZE`. Wiersz tytułu i wiersz miecza są od tej
+zmiany wspólne dla zwoju i tablicy (`trescTytulu(K, tytul, ogniwo)`,
+`trescMiecza(K, podpis)` w `widok.lua`) — zwój dostał je bez zmiany wyglądu.
+
+```
+   ._____________________________________________________________________________________.
+   |_____________________________________________________________________________________|
+     ()                  /\/\/\/\/\/\   B O S S O W I E   /\/\/\/\/\/\                  ()
+     )(   o==[]::::::::::::::::::::::::::::::::::::::::::::::::::::::>  14 w slowniku   )(
+     ()                                                                                 ()
+     )(   boss                                domena / obszar               zab kiedy   )(
+     ()   Wielki potezny minotaur             Aer_morkir / Ruiny            2x  16.09   ()
+     )(                                      >-x-<                                      )(
+   ._____________________________________________________________________________________.
+   |_____________________________________________________________________________________|
+```
 
 ---
 

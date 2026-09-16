@@ -315,6 +315,51 @@ end
 -- w.wiersz, w.wierszOceny, w.akapit).
 for nazwa, f in pairs(rodzina(w.linia, w.K)) do w[nazwa] = f end
 
+-- Wiersz tytulu: ornament po bokach (kolczuga ><><, kolce /\/\) tylko wtedy,
+-- gdy zostaje na niego miejsce (co najmniej 2 ogniwa z kazdej strony).
+-- Zwraca tresc z lewym dopelnieniem (wysrodkowana) i jej dlugosc widoczna -
+-- kazdy motyw oprawia ja we wlasne krawedzie.
+local function trescTytulu(K, tytul, ogniwo)
+  ogniwo = ogniwo or Z.ogniwo
+  tytul = w.skroc(tytul, w.WNETRZE)
+  local dlT = w.dlugosc(tytul)
+  local naOgniwa = w.WNETRZE - dlT - 6           -- 3 spacje odstepu z kazdej strony
+  local ogniw = math.min(math.floor(naOgniwa / 2 / #ogniwo), 6)
+  local ornament = ""
+  if ogniw >= 2 then ornament = powtorz(ogniwo, ogniw) end
+  local dlO = w.dlugosc(ornament)
+  local tresc, dl
+  if ornament ~= "" then
+    tresc = "<" .. K.kolczuga .. ">" .. ornament .. "<reset>   <" .. K.tytul .. ">" .. tytul
+            .. "<reset>   <" .. K.kolczuga .. ">" .. ornament .. "<reset>"
+    dl = dlO + 3 + dlT + 3 + dlO
+  else
+    tresc = "<" .. K.tytul .. ">" .. tytul .. "<reset>"
+    dl = dlT
+  end
+  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
+  return powtorz(" ", lewy) .. tresc, lewy + dl
+end
+
+-- Wiersz miecza: rekojesc zlota, ostrze stalowe, sztych wskazuje podpis
+-- (jesli jest). Zawsze na cala szerokosc wnetrza.
+local function trescMiecza(K, podpis)
+  podpis = tostring(podpis or "")
+  local dlP = w.dlugosc(podpis)
+  local naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - (podpis ~= "" and (dlP + 2) or 0)
+  if podpis ~= "" and naOstrze < 8 then
+    podpis = w.skroc(podpis, math.max(w.WNETRZE - #Z.rekojesc - #Z.sztych - 2 - 8, 1))
+    dlP = w.dlugosc(podpis)
+    naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - dlP - 2
+  end
+  local miecz = "<" .. K.ozdoba .. ">" .. Z.rekojesc .. "<reset><" .. K.stal .. ">"
+                .. powtorz(Z.klinga, naOstrze) .. Z.sztych .. "<reset>"
+  if podpis ~= "" then
+    miecz = miecz .. "  <" .. K.podpis .. ">" .. podpis .. "<reset>"
+  end
+  return miecz, w.WNETRZE
+end
+
 -- Gorna czesc zwoju: rolki, wiersz tytulu w kolczudze, miecz z podpisem.
 --
 --     .--.______________________________________________.--.
@@ -323,48 +368,14 @@ for nazwa, f in pairs(rodzina(w.linia, w.K)) do w[nazwa] = f end
 --         | o==[]:::::::::::::::::::::::::::::>  6 przedmiotow |
 function w.naglowek(tytul, podpis)
   tytul = w.rozstrzel(tostring(tytul or ""))
-  podpis = tostring(podpis or "")
   local S = w.SZEROKOSC
 
   cecho("\n" .. rolka("   .--.") .. rama(powtorz("_", S - 11)) .. rolka(".--."))
   cecho("\n" .. rolka("  (    \\") .. powtorz(" ", S - 14) .. rolka("/    )"))
 
-  -- Tytul: skrocony, gdy dluzszy niz wnetrze; kolczuga po bokach tylko wtedy,
-  -- gdy zostaje na nia miejsce (co najmniej 2 ogniwa z kazdej strony).
-  tytul = w.skroc(tytul, w.WNETRZE)
-  local dlT = w.dlugosc(tytul)
-  local naOgniwa = w.WNETRZE - dlT - 6           -- 3 spacje odstepu z kazdej strony
-  local ogniw = math.min(math.floor(naOgniwa / 2 / #Z.ogniwo), 6)
-  local ornament = ""
-  if ogniw >= 2 then ornament = powtorz(Z.ogniwo, ogniw) end
-  local dlO = w.dlugosc(ornament)
-  local tresc, dl
-  if ornament ~= "" then
-    tresc = "<" .. w.K.kolczuga .. ">" .. ornament .. "<reset>   <" .. w.K.tytul .. ">" .. tytul
-            .. "<reset>   <" .. w.K.kolczuga .. ">" .. ornament .. "<reset>"
-    dl = dlO + 3 + dlT + 3 + dlO
-  else
-    tresc = "<" .. w.K.tytul .. ">" .. tytul .. "<reset>"
-    dl = dlT
-  end
-  local lewy = math.max(math.floor((w.WNETRZE - dl) / 2), 0)
-  cecho("\n" .. rolka("   `--'") .. rama(Z.pion)
-        .. srodek(powtorz(" ", lewy) .. tresc, lewy + dl) .. rama(Z.pion) .. rolka("`--'"))
-
-  -- Miecz: rekojesc zlota, ostrze stalowe, sztych wskazuje podpis (jesli jest).
-  local dlP = w.dlugosc(podpis)
-  local naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - (podpis ~= "" and (dlP + 2) or 0)
-  if podpis ~= "" and naOstrze < 8 then
-    podpis = w.skroc(podpis, math.max(w.WNETRZE - #Z.rekojesc - #Z.sztych - 2 - 8, 1))
-    dlP = w.dlugosc(podpis)
-    naOstrze = w.WNETRZE - #Z.rekojesc - #Z.sztych - dlP - 2
-  end
-  local miecz = "<" .. w.K.ozdoba .. ">" .. Z.rekojesc .. "<reset><" .. w.K.stal .. ">"
-                .. powtorz(Z.klinga, naOstrze) .. Z.sztych .. "<reset>"
-  if podpis ~= "" then
-    miecz = miecz .. "  <" .. w.K.podpis .. ">" .. podpis .. "<reset>"
-  end
-  w.linia(miecz, w.WNETRZE)
+  local tresc, dl = trescTytulu(w.K, tytul, Z.ogniwo)
+  cecho("\n" .. rolka("   `--'") .. rama(Z.pion) .. srodek(tresc, dl) .. rama(Z.pion) .. rolka("`--'"))
+  w.linia(trescMiecza(w.K, podpis))
 end
 
 -- Dolna czesc zwoju: romb na zamkniecie i rolki.
@@ -522,5 +533,99 @@ function karta.stopka()
   cecho("\n")
 end
 
+
+-- ===========================================================================
+-- Tablica bossow
+-- ===========================================================================
+-- Trzeci motyw (16.09.2026, "Bossowie"): zelazo i krew. Tablica zawieszona
+-- na lancuchach miedzy dwiema belkami; ogniwa lancucha zmieniaja sie co
+-- wiersz ( () i )( ), tytul w kolcach zamiast w kolczudze, miecz jak w zwoju.
+-- Tresc ma te sama szerokosc, co w zwoju (WNETRZE), wiec kolumny licza sie
+-- tak samo - to ta sama "rodzina" funkcji tresci.
+--
+--     ._____________________________________________________________________________________.
+--     |_____________________________________________________________________________________|
+--       ()          /\/\/\/\/\/\   B O S S O W I E   /\/\/\/\/\/\                     ()
+--       )(  o==[]::::::::::::::::::::::::::::::::::::::::::::::::::::::::>  14 bossow        )(
+--       ()                                                                                 ()
+--       )(  Wielki potezny minotaur       Aer_morkir-Carm_morkir / Ruiny    2x  16.09       )(
+--       ()                                     >-x-<                                       ()
+--     ._____________________________________________________________________________________.
+--     |_____________________________________________________________________________________|
+--
+-- Uklad kolumn (S = 92): belki od kol. 4 do 90; ogniwa w kol. 6-7 i 89-90,
+-- czyli pod koncami belek. Wiersz: 5 spacji + ogniwo + spacja + srodek(79)
+-- + spacja + ogniwo = 90 znakow.
+
+w.KB = {
+  belka     = "dim_grey",        -- belki u gory i u dolu
+  lancuch   = "slate_grey",      -- ogniwa po bokach
+  tytul     = "indian_red",      -- tytul
+  kolczuga  = "firebrick",       -- kolce /\/\ wokol tytulu
+  ozdoba    = "firebrick",       -- rekojesc miecza, ozdobniki, prefiks "(boss)"
+  stal      = "light_slate_grey",-- ostrze miecza
+  podpis    = "rosy_brown",      -- podpis po prawej w naglowku
+  atrament  = "maroon",          -- kropkowane przegrody
+  etykieta  = "rosy_brown",      -- "domena", "zabity", "bije"
+  wartosc   = "misty_rose",      -- to, co po etykiecie; nazwy z gry
+  drugoplan = "grey",            -- liczniki, objasnienia
+  akcent    = "light_coral",     -- naglowki sekcji
+  komenda   = "khaki",           -- "wpisz: bossowie ..."
+  dobrze    = "spring_green",    -- rzeczy warte uwagi
+  zle       = "firebrick",       -- bledy
+  uwaga     = "dark_orange",     -- niepewne wpisy slownika
+  ozdobnikLewy  = "=={  ",       -- ozdobnik:  =={  tekst  }==
+  ozdobnikPrawy = "  }==",
+}
+
+-- "<indian_red>" z nazwy w palecie tablicy.
+function w.kb(nazwa)
+  return "<" .. (w.KB[nazwa] or nazwa) .. ">"
+end
+
+local tablica = {}
+w.tablica = tablica
+
+local function belka(t)   return "<" .. w.KB.belka .. ">" .. t .. "<reset>" end
+local function lancuch(t) return "<" .. w.KB.lancuch .. ">" .. t .. "<reset>" end
+
+-- Numer wiersza w biezacej tablicy - od niego zalezy ksztalt ogniwa.
+local wierszTablicy = 0
+
+local function ogniwo(k)
+  return (k % 2 == 1) and "()" or ")("
+end
+
+-- Linia w tablicy: miedzy ogniwami lancucha.
+function tablica.linia(tresc, dlugoscWidoczna)
+  wierszTablicy = wierszTablicy + 1
+  local o = lancuch(ogniwo(wierszTablicy))
+  cecho("\n" .. "     " .. o .. " " .. srodek(tresc, dlugoscWidoczna) .. " " .. o)
+end
+
+for nazwa, f in pairs(rodzina(tablica.linia, w.KB)) do tablica[nazwa] = f end
+
+-- Dwie belki: krawedz i jej cien.
+local function rysujBelki()
+  local S = w.SZEROKOSC
+  cecho("\n" .. belka("   ." .. powtorz("_", S - 7) .. "."))
+  cecho("\n" .. belka("   |" .. powtorz("_", S - 7) .. "|"))
+end
+
+-- Gorna czesc tablicy: belki, tytul w kolcach, miecz z podpisem.
+function tablica.naglowek(tytul, podpis)
+  tytul = w.rozstrzel(tostring(tytul or ""))
+  wierszTablicy = 0
+  rysujBelki()
+  tablica.linia(trescTytulu(w.KB, tytul, "/\\"))
+  tablica.linia(trescMiecza(w.KB, podpis))
+end
+
+-- Dolna czesc tablicy: zamkniecie i belki.
+function tablica.stopka()
+  tablica.srodkiem(">-x-<", 5, w.KB.ozdoba)
+  rysujBelki()
+  cecho("\n")
+end
 
 end

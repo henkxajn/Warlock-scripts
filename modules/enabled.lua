@@ -37,6 +37,7 @@ return {
   "wiedza/zbrojownia.lua",    -- wl.zbrojownia - baza przedmiotow + szukanie
   "wiedza/zbrojownia_ui.lua", -- nasluch "ocen" -> baza, oraz komenda "zb"
   "wiedza/ziola.lua",         -- wl.ziola      - slownik gatunkow ziol, rozpoznawanie z opisu
+  "wiedza/bossowie.lua",      -- wl.bossowie   - slownik bossow: kto jest bossem, dopasowanie w kazdym przypadku
 
   -- Bramka najemnika. Serwer opisuje dzialania Gorzoma W DRUGIEJ OSOBIE,
   -- slowo w slowo tak samo jak Twoje - w tresci linii nie ma ZADNEGO markera,
@@ -62,6 +63,14 @@ return {
   -- najemnik.lua (bramka odroznia "Pijesz" Twoje od Gorzoma).
   -- W grze: ctrl+\ , "wl podreczny".
   "podreczny.lua",
+
+  -- Bossowie. Dziennik zabic ("Zabiles <boss>" -> czas i miejsce z GMCP),
+  -- alarm z ramka, gdy boss pojawi sie w linii z gry (co nosi wartego uwagi,
+  -- czym bije, kiedy ostatnio zabity), karta "bossowie [imie]". Nic nie
+  -- wysyla. Czyta katalog zbrojowni (co boss nosil) - stoi PO zbrojownia.lua
+  -- i PO walka.lua (bron z walki jest w tym samym katalogu).
+  -- W grze: bossowie, bossowie [imie], bossowie dziennik, wl bossowie.
+  "bossowie.lua",
 
   -- Zielnik. Po "Znajdujesz <ziolo>" mowi, co to jest, zapisuje miejsce
   -- (obszar z GMCP) i WYSYLA "ocen <ziolo>" (tryb: zielnik auto). Blok

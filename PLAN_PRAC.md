@@ -23,6 +23,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2j** | **Zielnik: słownik gatunków, `ocen [pełna nazwa]`, miejsca z GMCP, karta zielnika** | ✔ **15.09.2026**, `modules/zielnik.lua` + `wiedza/ziola.lua`, 219 asercji — patrz sekcja 2j |
 | **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 131 asercji — patrz sekcja 2k |
 | **2l** | **Logi 16.09: źródełko (`ze`), reguła dwóch okazów, „ramiona" w pancerzu, ozdobniki obuchowe** | ✔ **16.09.2026 (wieczór)**, 4 usterki z logów naprawione, 13 zestawów testów zielonych — patrz sekcja 2l |
+| **2m** | **Bossowie: słownik, dziennik zabić, alarm przed walką, karta na tablicy** | ✔ **16.09.2026 (noc)**, `modules/bossowie.lua` + `wiedza/bossowie.lua`, 147 asercji — patrz sekcja 2m; czeka na listę bossów z gry od użytkownika |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -886,6 +887,52 @@ w scratchpadzie) odtworzyła to, co widać w logu, co do jednej linii.
 - `przecisnij sie przez korzenie` po pustym `ctrl+\` w „Zniszczonych ruinach"
   — przejście spoza `wyjscia` GMCP. Klawisz mógłby się uczyć takich przejść per
   lokacja, ale to wysyłanie komend bez wzorca z gry — nie bez Twojej decyzji.
+
+## 2m. Bossowie (16.09.2026, noc) — ✔ zrobione, nie sprawdzone w grze
+
+Użytkownik: „zróbmy nową rzecz: Bossowie; i tutaj będziemy zapisywać z logów
+co bossy dropują, co noszą itd." — i „tak twórz Bossowie" na propozycję
+czterech części. Lista bossów z dwóch domen gry, o której wspomniał, **nie
+doszła** (nie było jej w wiadomości, kapitan balonu w logu nie odpowiedział
+na „zapytaj karla o bossow") — poprosiłem o nią, słownik zbudowany z bazy.
+
+**Co jest:**
+- `wiedza/bossowie.lua` — słownik: 14 wpisów wyczytanych z bazy użytkownika
+  (rytuały/oglądy z rzeczami w poświacie, imiona własne), każdy z dowodem
+  w `zrodlo`; `dumny wladczy hobgoblin` jako niepewny. Dopasowanie w każdym
+  przypadku gramatycznym przez **rdzenie słów + końcówkę ≤ 4 liter**
+  (`wielk`, `potezn`, `minotaur`), nie przez `toSamo` — tamto uznawało
+  „starozytna mumie" za „stara mumie". Wariant „splugawiony" = ten sam boss.
+  Jeden wzorzec PCRE `(?i)` na wszystkich bossów do triggera alarmu.
+- `modules/bossowie.lua` — **dziennik zabić** (`Database_wlbossowie.db`:
+  boss, nazwa z linii, kto, domena/obszar/lokacja z GMCP, czas) po „Zabiles
+  X" / „Gorzom zabil X"; **alarm**: boss w dowolnej linii (opis lokacji,
+  „przybywa", cios) → kolor linii + ramka (kto, gdzie, zabity ile razy
+  i kiedy, nosi z oceną, czym bije, notka) raz na 10 min na bossa, nie na
+  liniach zabicia/rozkładu/brania z ciała; **karta** `bossowie [imię]`
+  i **spis** `bossowie`, `bossowie dziennik`, `wl bossowie`.
+- `widok.lua` — trzeci motyw `W.tablica` (łańcuchy `()`/`)(` między
+  belkami, tytuł w kolcach, paleta `W.KB`); wiersz tytułu i miecza
+  wydzielone jako wspólne (`trescTytulu`, `trescMiecza`) — zwój bez zmiany
+  wyglądu (testy zbrojowni/zielnika/plecaka zielone).
+
+**Pomiar wzorca alarmu na 4 surowych logach** (`sprawdz_wzorce.py` + skrypt
+w scratchpadzie): 1233 / 408 / 680 / 1632 linii z bossem, **wszystkie
+o prawdziwych bossach** (minotaur, rycerz, mumia, gobor, ogr, Mastah, uruk,
+troll, hobgoblin) — zero fałszywych; „Jaskinia Mastaha." (tytuł lokacji) też
+łapie, co uznaję za poprawne (to jego legowisko). Ramek byłoby ~1 na walkę.
+
+**Czego nie zweryfikowałem:** samego triggera w Mudlecie (wzorzec z `(?i)`
+i `\w{0,4}` — zaślepka rex go nie ocenia, Python tak), koloru linii,
+i tego, czy `matches[3]` przychodzi dla drugiego wzorca „zabil" tak, jak
+zakładam (Mudlet numeruje grupy per wzorzec).
+
+**Do sprawdzenia w następnych logach:** linia `(boss) … zapisany
+w dzienniku` po zabiciu bossa; ramka `(boss) …` przy wejściu do lokacji
+z bossem — dokładnie jedna na walkę; `bossowie` po pierwszym `reload`
+(14 wierszy, wszystkie „-" w kolumnie zab); żadnej ramki przy zwykłych
+mobach. Gdy przyjdzie lista z gry — dopisać do `SPIS` z `zrodlo = "lista
+uzytkownika, domena X"`.
 
 ### Koniec sesji 15/16.09.2026 — stan i pierwsze kroki następnej
 

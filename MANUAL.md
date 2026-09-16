@@ -422,6 +422,49 @@ kilka sekund po Twoim `f` — i tylko raz na naciśnięcie.
 i czego zestaw się już nauczył. Gdy klawisz zrobi coś dziwnego — wklej to,
 co wypisał `wl podreczny`, razem z linią gry.
 
+### Bossowie — kto jest bossem, co nosi, kiedy ostatnio padł
+
+Zbrojownia zbiera, co nosi i zostawia każdy mob — bossowie też. Ten moduł
+dokłada to, czego tam nie było: **słownik** (który mob jest bossem),
+**dziennik zabić** (kiedy i gdzie padł) i **alarm** przed walką.
+
+Słownik jest w pliku `modules/wiedza/bossowie.lua` — na start 14 bossów
+wyczytanych z Twojej bazy (rytuały i oceny, rzeczy w poświacie, imiona
+własne): minotaur z Ruin, widmowy rycerz, Eoman, stara mumia z Kurhanu,
+tytaniczny troll, monstrualny ogr, ożywieniec z Nekropolis, silny wielki
+gobor i hobgobor, Mastah, rogaty uruk z Dol-Guldur, kobold z Camond-Adar,
+Uguluk. Wpis z „(?)" to domysł. Listę z gry dopiszę, gdy ją przyślesz.
+
+**Alarm.** Gdy boss ze słownika pojawi się w linii z gry (wejdziesz do
+lokacji, w której stoi; przyjdzie; zada pierwszy cios), linia dostaje kolor,
+a pod nią staje krótka ramka — o jednym bossie raz na 10 minut:
+
+```
+(boss) Wielki potezny minotaur  -  Aer_morkir-Carm_morkir / Ruiny  -  zabity 2x, ostatnio 2 dni temu
+       nosi: ozdobny starozytny buzdygan (suma 17), matowy smukly buzdygan otoczony… (32 zl 80 sr)
+       bije: matowym smuklym buzdyganem otoczonym delikatna czarna poswiata
+```
+
+To ta sama wiedza, co w podpowiedzi po zabiciu — tylko **przed** walką.
+Gdy o bossie nic jeszcze nie wiem, ramka mówi: „nic jeszcze nie widzialem —
+ocen go".
+
+**Dziennik.** Po „Zabiles [boss]" (albo gdy zabił go najemnik) zestaw
+zapisuje czas i miejsce z GMCP i pisze jedną linię: `(boss) Mastah zapisany
+w dzienniku: 3. raz, poprzednio 2 dni temu`. Dziennik liczy od 16.09.2026 —
+wcześniejszych zabić nie ma skąd wziąć.
+
+| komenda | co robi |
+|---|---|
+| `bossowie` | spis: boss, domena/obszar, ile razy w dzienniku, kiedy ostatnio |
+| `bossowie [imię]` | karta: gdzie widziany, zabicia, czym bije, wszystko co nosi i zostawia — z oceną ze zbrojowni (Suma, ochrona, cena) albo „nie ocenialem"; na dole: skąd wiem, że to boss. Wystarczy fragment: `bossowie minotaur`, `bossowie mastaha` |
+| `bossowie dziennik` | ostatnie zabicia bossów: kiedy, kto, gdzie |
+| `wl bossowie` | ile w słowniku, ile w dzienniku, ile alarmów w tej sesji |
+
+Karta i spis rysują się na **tablicy na łańcuchach** (żelazo i krew) —
+żeby na pierwszy rzut oka odróżnić je od zwoju zbrojowni i karty zielnika.
+Nic z tego nie wysyła komend do gry.
+
 ---
 
 ## 6. Kiedy coś nie działa
