@@ -1,0 +1,74 @@
+# Tabliczki kapitana balonu z lista bossow - przepisane doslownie z ekranu
+# (uzytkownik, 16.09.2026, 'zapytaj karla o bossow' - dwa swiaty: Srodziemie i Orchia).
+# Material do tools/tests/bossowie.lua: rozbior tabliczek ma dac 35 + 25 przydomkow.
+Jednooki niezrownowazony karzel pokazuje ci duza tabliczke z napisem 'S-R-O-D-Z-I-E-M-I-E'
+----------------------------------------------------------------------
+| Przydomek                                                          |
+----------------------------------------------------------------------
+| Arviald Stareg, Straznik Klatw                                     |
+| Gurlag, Troll z Morii                                              |
+| Przeogromny Olog'hai z Gor Mglistych                               |
+| Newall Stareg, Straznik Przejscia                                  |
+| Bardat Horv, Wladca Twierdzy Lowcow Nieumarlych,                   |
+| Mumakil na okrecie                                                 |
+| Herszt Zbojow z Warowni                                            |
+| Upior z jaskin pod Mrocznym Lasem                                  |
+| Przywodca Goblinow Spod Samotnej Gory                              |
+| Demon z Morii                                                      |
+| Krol Minotaurow                                                    |
+| Shagoth, Olog Hai z Dol Guldur                                     |
+| Varedor rodu Barahira, Dowodca Rycerzy Gondoru                     |
+| Jasnie Pani Sheloba                                                |
+| Zbielaly kosciej                                                   |
+| Leo Demonhart, Lamiacy Pieczecie                                   |
+| Azhag 'Rzeznik', uruk                                              |
+| Ugluk, uruk z Isengardu                                            |
+| Thrungor Zelazna Piesc, Lowca Nieumarlych                          |
+| Jaskiniowy Troll                                                   |
+| Zguba Durina, Czarny Plomien Undunu                                |
+| Duch rycerza z Twierdzy w Gorach Mglistych                         |
+| Shawn Stareg, Straznik Wiedzy                                      |
+| Demon z Mrocznego Lasu                                             |
+| Aelindra Silvaris, Lowca Cieni                                     |
+| Troll Morgotha, Straznik kufra                                     |
+| Rzecznik Saurona                                                   |
+| Thasser 'Pozeracz', Przywodca gnolli z Twierdzy w Gorach Mglistych |
+| Poblizniony warg z Gor Mglistych                                   |
+| Krol Dain                                                          |
+| Lugdul, Poltroll z Morii                                           |
+| Vadomar Stareg, Straznik Krwii                                     |
+| Emmyrson Stareg, Straznik Pieczeci                                 |
+| Thalgor Wladca krain mroku, ten ktory nigdy nie zasnie             |
+| Oblakany Szaman                                                    |
+----------------------------------------------------------------------
+Jednooki niezrownowazony karzel mowi: Napatrzone?
+Jednooki niezrownowazony karzel pokazuje ci stary pergamin z napisem 'O-R-C-H-I-A'
+---------------------------------------------------------------------------------
+| Przydomek                                                                     |
+---------------------------------------------------------------------------------
+| Frolan Zlowrogi, Straznik Krwawej Twierdzy w Chmurnych Szczytach              |
+| Ogrza Banda                                                                   |
+| Krolowa Harpii                                                                |
+| Seneszal Zakonu Morglitha                                                     |
+| Mumia w kurhanie                                                              |
+| Mumia w grobowcu                                                              |
+| Swiatynny Golem z kamienia                                                    |
+| Lodowy Smok Zagadka                                                           |
+| Grishnuk zwany Wscieklym, Prawa Reka Straznika Twierdzy w Chmurnych Szczytach |
+| Przywodca Goborow z Rownin                                                    |
+| Wazzock Nazrah, Herszt Goblinskiej Watahy                                     |
+| Ogromny Troll z Jaskini za Wodospadem                                         |
+| Herszt Koboldow z Jaskin zwany Okrutnym                                       |
+| Kolos, Potwor z Jaskini Trolli                                                |
+| Ogromny Galaterowaty Potwor                                                   |
+| Kaplan Zmijoszponow                                                           |
+| Licz w piramidzie                                                             |
+| Prastary duch lodowego krola                                                  |
+| Berserker Barbarzynca                                                         |
+| Ramirez Nieumarly Kapitan Krwawej Mary                                        |
+| Wladca Hobgoblinow z Zamku                                                    |
+| Ozywieniec na pustyni                                                         |
+| Mroczny Kmaran Sithe                                                          |
+| Mastah, Szef Karlow                                                           |
+| Harpia Wampirzyca                                                             |
+---------------------------------------------------------------------------------

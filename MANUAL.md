@@ -428,12 +428,24 @@ Zbrojownia zbiera, co nosi i zostawia każdy mob — bossowie też. Ten moduł
 dokłada to, czego tam nie było: **słownik** (który mob jest bossem),
 **dziennik zabić** (kiedy i gdzie padł) i **alarm** przed walką.
 
-Słownik jest w pliku `modules/wiedza/bossowie.lua` — na start 14 bossów
-wyczytanych z Twojej bazy (rytuały i oceny, rzeczy w poświacie, imiona
-własne): minotaur z Ruin, widmowy rycerz, Eoman, stara mumia z Kurhanu,
-tytaniczny troll, monstrualny ogr, ożywieniec z Nekropolis, silny wielki
-gobor i hobgobor, Mastah, rogaty uruk z Dol-Guldur, kobold z Camond-Adar,
-Uguluk. Wpis z „(?)" to domysł. Listę z gry dopiszę, gdy ją przyślesz.
+Słownik (`modules/wiedza/bossowie.lua`) ma dwie warstwy:
+
+- **Tabliczki kapitana balonu** (`zapytaj karla o bossow`): rejestr bossów
+  gry po **przydomkach** — Śródziemie 35, Orchia 25 („Krol Minotaurow",
+  „Mastah, Szef Karlow"). Gra nigdy nie wypisuje przydomka przy zabiciu,
+  więc sam przydomek nie mówi, jak mob nazywa się w walce.
+- **Rozpoznane moby** — 14 wyczytanych z Twojej bazy (rytuały i oceny,
+  rzeczy w poświacie, imiona własne). Osiem z nich ma dopasowany przydomek
+  (Mastah, Uguluk = Przywódca Goblinów spod Samotnej Góry, okrutny kobold =
+  Herszt Koboldów, stara mumia = Mumia w kurhanie, gobor = Przywódca Goborów,
+  troll z Jaskini2 = Ogromny Troll z Jaskini za Wodospadem, ożywieniec
+  = Ożywieniec na pustyni, dumny władczy hobgoblin = Władca Hobgoblinów
+  z Zamku — ten ostatni to domysł, „(?)"). Sześciu na tabliczkach **nie ma**
+  (minotaur i rycerz z Ruin, Eoman, hobgobor, uruk, ogr) — karta mówi wtedy
+  „brak na tabliczce".
+
+**52 przydomki są jeszcze bez twarzy.** Gdy zabijesz bossa, którego zestaw
+nie zna, powiedz mi, jak nazywał się w walce i który to przydomek — dopiszę.
 
 **Alarm.** Gdy boss ze słownika pojawi się w linii z gry (wejdziesz do
 lokacji, w której stoi; przyjdzie; zada pierwszy cios), linia dostaje kolor,
@@ -459,7 +471,9 @@ wcześniejszych zabić nie ma skąd wziąć.
 | `bossowie` | spis: boss, domena/obszar, ile razy w dzienniku, kiedy ostatnio |
 | `bossowie [imię]` | karta: gdzie widziany, zabicia, czym bije, wszystko co nosi i zostawia — z oceną ze zbrojowni (Suma, ochrona, cena) albo „nie ocenialem"; na dole: skąd wiem, że to boss. Wystarczy fragment: `bossowie minotaur`, `bossowie mastaha` |
 | `bossowie dziennik` | ostatnie zabicia bossów: kiedy, kto, gdzie |
-| `wl bossowie` | ile w słowniku, ile w dzienniku, ile alarmów w tej sesji |
+| `bossowie orchia`, `bossowie srodziemie` | cała tabliczka kapitana z numerami: przydomek i mob, jeśli już rozpoznany; „?" = do odkrycia |
+| `bossowie krol minotaurow` | szuka też po przydomku — dla nierozpoznanego mówi, na której tabliczce jest |
+| `wl bossowie` | ile rozpoznanych, ile przydomków (ile do odkrycia), ile w dzienniku, ile alarmów w tej sesji |
 
 Karta i spis rysują się na **tablicy na łańcuchach** (żelazo i krew) —
 żeby na pierwszy rzut oka odróżnić je od zwoju zbrojowni i karty zielnika.

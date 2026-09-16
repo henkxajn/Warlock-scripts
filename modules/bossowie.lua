@@ -297,7 +297,11 @@ function B.trescAlarmu(wpis, terazS)
     local obszar, data = B.gdzieWidziany(wpis)
     if data and data ~= "" then kiedy = "lup ostatnio " .. B.ileTemu(data, terazS) else kiedy = "jeszcze nie zabity" end
   end
-  out[#out + 1] = { rodzaj = "kto", tekst = wpis.nazwa .. (wpis.niepewny and " (?)" or ""), gdzie = gdzie, kiedy = kiedy }
+  local kto = wpis.nazwa .. (wpis.niepewny and " (?)" or "")
+  if wpis.przydomek then
+    kto = kto .. " = " .. wpis.przydomek .. (wpis.przydomekPewny == false and " (?)" or "")
+  end
+  out[#out + 1] = { rodzaj = "kto", tekst = kto, gdzie = gdzie, kiedy = kiedy }
 
   local warte, reszta = {}, 0
   for _, r in ipairs(rzeczy) do
@@ -434,7 +438,8 @@ local function podpisZabic(wpis)
 end
 
 function B.lista()
-  T.naglowek("BOSSOWIE", #B.SPIS .. " w slowniku")
+  local doOdkrycia = B.nierozpoznane()
+  T.naglowek("BOSSOWIE", #B.SPIS .. " rozpoznanych, " .. #doOdkrycia .. " do odkrycia")
   T.pusta()
   -- kolumny: nazwa 34 (najdluzsza w slowniku ma 33), domena/obszar 28,
   -- zabic 3, kiedy 5 (sama data) = 34+2+28+2+3+1+5 = 75 = WNETRZE
@@ -459,9 +464,46 @@ function B.lista()
             .. k(ile == "-" and "drugoplan" or "akcent") .. W.pole(ile, 3) .. "<reset> "
             .. k("drugoplan") .. W.pole(kiedy, 5) .. "<reset>", 75)
   end
+  -- Tabliczki kapitana: ilu bossow z rejestru gry nie ma jeszcze twarzy.
+  T.przegroda()
+  local naSwiat = {}
+  for _, t in ipairs(doOdkrycia) do naSwiat[t.swiat] = (naSwiat[t.swiat] or 0) + 1 end
+  local czesci = {}
+  for _, sw in ipairs(B.SWIATY) do
+    if naSwiat[sw] then czesci[#czesci + 1] = sw .. " " .. naSwiat[sw] end
+  end
+  T.ozdobnik("do odkrycia: " .. (#czesci > 0 and table.concat(czesci, ", ") or "nic"))
+  T.akapit("Tabliczki kapitana balonu wymieniaja bossow po przydomkach ('Krol Minotaurow'), nie po nazwach z walki. "
+           .. "Wpisz: bossowie orchia / bossowie srodziemie - cala tabliczka z tym, co juz rozpoznane.")
   T.pusta()
   local legenda = "bossowie [imie] - karta;  bossowie dziennik - ostatnie zabicia;  zab = ile razy w dzienniku"
   T.linia(k("drugoplan") .. W.skroc(legenda, 75) .. "<reset>", W.dlugosc(W.skroc(legenda, 75)))
+  T.stopka()
+end
+
+-- Cala tabliczka jednego swiata: przydomek i mob, gdy go znamy.
+function B.tabliczkaLista(swiat)
+  local k = W.kb
+  local wpisy = {}
+  for _, t in ipairs(B.PRZYDOMKI) do
+    if t.swiat == swiat then wpisy[#wpisy + 1] = t end
+  end
+  local rozpoznanych = 0
+  for _, t in ipairs(wpisy) do if B.mobPrzydomka(t.przydomek) then rozpoznanych = rozpoznanych + 1 end end
+  T.naglowek(swiat:upper(), #wpisy .. " na tabliczce, rozpoznanych " .. rozpoznanych)
+  T.pusta()
+  -- kolumny: nr 3, przydomek 44, odstep 1, mob 27 = 75
+  T.linia(k("drugoplan") .. W.pole("nr", 3) .. W.pole("przydomek z tabliczki", 44) .. " " .. W.pole("mob w grze", 27) .. "<reset>", 75)
+  for i, t in ipairs(wpisy) do
+    local mob = B.mobPrzydomka(t.przydomek)
+    local kim = mob and (mob.nazwa .. (mob.przydomekPewny == false and " (?)" or "")) or "?"
+    T.linia(k("drugoplan") .. W.pole(tostring(i), 3) .. "<reset>"
+            .. k(mob and "wartosc" or "drugoplan") .. W.pole(t.przydomek, 44) .. "<reset> "
+            .. k(mob and (mob.przydomekPewny == false and "uwaga" or "dobrze") or "drugoplan") .. W.pole(kim, 27) .. "<reset>", 75)
+  end
+  T.pusta()
+  T.akapit("'?' = nie wiem jeszcze, ktory mob to jest. Gdy go spotkasz i zabijesz, powiedz mi - dopisze do slownika. "
+           .. "Karta: bossowie [nazwa moba].")
   T.stopka()
 end
 
@@ -475,6 +517,15 @@ function B.karta(wpis)
   T.naglowek(wpis.nazwa, gdzie)
   T.pusta()
   if wpis.niepewny then T.wiersz("uwaga", "czy to na pewno boss? - domysl, nie dowod", W.KB.uwaga) end
+  if wpis.przydomek then
+    T.wiersz("przydomek", W.skroc(wpis.przydomek, W.WNETRZE - 16 - 1)
+             .. (wpis.przydomekPewny == false and "  (domysl)" or ""),
+             wpis.przydomekPewny == false and W.KB.uwaga or nil)
+    local sw = B.swiat(wpis)
+    if sw ~= "" then T.wiersz("swiat", sw) end
+  else
+    T.wiersz("przydomek", "brak na tabliczce kapitana (moze nie byc oficjalnym bossem)", W.KB.drugoplan)
+  end
   -- Wiersz "etykieta: wartosc" ma 16 znakow etykiety, wiec na wartosc
   -- zostaje WNETRZE - 16 = 59; tniemy do 58, bo T.wiersz sam nie tnie.
   local NA_WARTOSC = W.WNETRZE - 16 - 1
@@ -562,19 +613,40 @@ function B.szukaj(fraza)
   for _, w in ipairs(B.SPIS) do
     if B.wLinii(f) == w then return w end
   end
+  -- po przydomku z tabliczki ("bossowie krol minotaurow")
+  for _, w in ipairs(B.SPIS) do
+    if w.przydomek and wl.txt.norm(w.przydomek):find(f, 1, true) then return w end
+  end
+  return nil
+end
+
+-- Przydomek z tabliczki pasujacy do frazy, gdy zaden mob nie pasuje.
+function B.szukajPrzydomka(fraza)
+  local f = wl.txt.norm(fraza)
+  if f == "" then return nil end
+  for _, t in ipairs(B.PRZYDOMKI) do
+    if wl.txt.norm(t.przydomek):find(f, 1, true) then return t end
+  end
   return nil
 end
 
 function B.komenda(arg)
   arg = wl.txt.trim(arg or "")
   if arg == "" then return B.lista() end
-  if wl.txt.norm(arg) == "dziennik" then return B.dziennikLista() end
+  local n = wl.txt.norm(arg)
+  if n == "dziennik" then return B.dziennikLista() end
+  for _, sw in ipairs(B.SWIATY) do
+    if n == wl.txt.norm(sw) then return B.tabliczkaLista(sw) end
+  end
   local wpis = B.szukaj(arg)
-  if not wpis then
-    wl.info("nie znam bossa " .. string.format("%q", arg) .. " - spis: bossowie")
+  if wpis then return B.karta(wpis) end
+  local t = B.szukajPrzydomka(arg)
+  if t then
+    wl.info("'" .. t.przydomek .. "' (" .. t.swiat .. ") jest na tabliczce kapitana, ale nie wiem jeszcze, ktory mob to jest"
+            .. " - gdy go spotkasz, powiedz mi. Cala tabliczka: bossowie " .. wl.txt.norm(t.swiat))
     return
   end
-  B.karta(wpis)
+  wl.info("nie znam bossa " .. string.format("%q", arg) .. " - spis: bossowie")
 end
 
 wl.komenda{
@@ -587,6 +659,8 @@ wl.komenda{
   grupa = "bossowie", opis = "karta bossa: gdzie, co nosi i zostawia (z ocena), czym bije, zabicia",
   podkomendy = {
     { "bossowie dziennik", "ostatnie zabicia bossow: kiedy, kto, gdzie" },
+    { "bossowie orchia", "tabliczka kapitana: 25 przydomkow Orchii i ktore moby juz rozpoznane" },
+    { "bossowie srodziemie", "tabliczka kapitana: 35 przydomkow Srodziemia i ktore moby juz rozpoznane" },
   },
   code = function() B.komenda(matches[2]) end,
 }
@@ -596,8 +670,8 @@ wl.komenda{
   opis = "stan bossow: slownik, dziennik, alarmy w tej sesji",
   code = function()
     local ile = #dziennik:wszystko()
-    wl.info(string.format("bossowie: %d w slowniku, %d zabic w dzienniku, baza: %s; ta sesja: zabic %d, alarmow %d (wyciszonych %d, linii sprawdzonych %d)",
-      #B.SPIS, ile, wl.baza.silnik(), B.licznik.zabic, B.licznik.alarmow, B.licznik.wyciszonych, B.licznik.liniiAlarmu))
+    wl.info(string.format("bossowie: %d rozpoznanych, %d przydomkow na tabliczkach (%d do odkrycia), %d zabic w dzienniku, baza: %s; ta sesja: zabic %d, alarmow %d (wyciszonych %d, linii sprawdzonych %d)",
+      #B.SPIS, #B.PRZYDOMKI, #B.nierozpoznane(), ile, wl.baza.silnik(), B.licznik.zabic, B.licznik.alarmow, B.licznik.wyciszonych, B.licznik.liniiAlarmu))
   end,
 }
 

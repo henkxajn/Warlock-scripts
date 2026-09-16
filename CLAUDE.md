@@ -234,7 +234,7 @@ gramatyczne muszą łapać wzorce.
 | `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
 | **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
-| `bossowie` | **bossowie**: spis ze słownika (`wiedza/bossowie.lua`, 14 wpisów z bazy), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia), `bossowie dziennik`; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
+| `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
@@ -270,7 +270,7 @@ lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii wal
 lua5.1 tools/tests/podreczny.lua         # 118 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
 lua5.1 tools/tests/plecak.lua            # 131 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
-lua5.1 tools/tests/bossowie.lua          # 147 asercji: slownik w kazdym przypadku gramatycznym, dziennik zabic, alarm raz na 10 min, karta na tablicy
+lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -421,7 +421,13 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   wszystkich) **i moduł** (`modules/bossowie.lua`: dziennik zabić
   `Database_wlbossowie.db`, alarm z ramką raz na `progi.alarmS`, karta
   na `wl.widok.tablica`). Wariant „splugawiony" bossa to ten sam boss. Nowy
-  boss = wpis w `SPIS` z dowodem w `zrodlo` (skąd wiadomo, że to boss).
+  boss = wpis w `SPIS` z dowodem w `zrodlo` (skąd wiadomo, że to boss)
+  i — gdy da się dopasować — `przydomek` **dokładnie** jak w `PRZYDOMKI`
+  (tabliczki kapitana, `tools/tests/logi/bossowie_tabliczki.txt`; test
+  sprawdza, że słownik = tabliczki co do znaku). Gra nie wypisuje
+  przydomka przy zabiciu — łączenie przydomka z mobem to nasza wiedza,
+  `przydomekPewny = false` gdy domysł. Uwaga: „Ugluk, uruk z Isengardu"
+  (tabliczka) ≠ „Uguluk" (goblin spod Samotnej Góry).
 - `wl.widok.tablica` — **trzeci motyw** (żelazo i krew): tablica na
   łańcuchach między belkami, paleta `W.KB` / `W.kb("etykieta")`, ta sama
   rodzina funkcji treści co zwój i karta; wiersz ma 90 znaków.

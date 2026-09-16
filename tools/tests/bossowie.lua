@@ -139,6 +139,45 @@ for _, nie in ipairs({ "poteznego niezrownowazonego minotaura", "olbrzymiego smi
   ok(B.znajdz(nie) == nil, "NIE boss: " .. string.format("%q", nie))
 end
 
+-- Ugluk (uruk z Isengardu, z tabliczki) to NIE Uguluk (goblin spod Samotnej Gory).
+ok(B.znajdz("Ugluka") == nil and B.wLinii("Ugluk, uruk z Isengardu przybywa.") == nil, "Ugluk z tabliczki nie jest Ugulukiem")
+
+-- ===========================================================================
+print("\n-- 1b. tabliczki kapitana: przydomki --")
+-- ===========================================================================
+local tabliczki = {}
+for l in io.lines(BASE .. "/tools/tests/logi/bossowie_tabliczki.txt") do
+  if l:sub(1, 1) ~= "#" then tabliczki[#tabliczki + 1] = (l:gsub("\r$", "")) end
+end
+local zTabliczek = B.przydomkiZTabliczki(tabliczki)
+rowne(#zTabliczek, 60, "rozbior tabliczek: 60 przydomkow")
+local ileS, ileO = 0, 0
+for _, t in ipairs(zTabliczek) do
+  if t.swiat == "Srodziemie" then ileS = ileS + 1 elseif t.swiat == "Orchia" then ileO = ileO + 1 end
+end
+rowne(ileS, 35, "...35 w Srodziemiu")
+rowne(ileO, 25, "...25 w Orchii")
+rowne(zTabliczek[5].przydomek, "Bardat Horv, Wladca Twierdzy Lowcow Nieumarlych", "przecinek z konca tabliczki zdjety")
+rowne(#B.PRZYDOMKI, 60, "slownik ma wszystkie 60 przydomkow")
+local zgodne = 0
+for i, t in ipairs(zTabliczek) do
+  if B.PRZYDOMKI[i] and B.PRZYDOMKI[i].przydomek == t.przydomek and B.PRZYDOMKI[i].swiat == t.swiat then zgodne = zgodne + 1 end
+end
+rowne(zgodne, 60, "slownik = tabliczki co do znaku i kolejnosci")
+
+rowne(B.mobPrzydomka("Mastah, Szef Karlow") and B.mobPrzydomka("Mastah, Szef Karlow").nazwa, "Mastah", "przydomek -> mob: Mastah")
+rowne(B.mobPrzydomka("Przywodca Goblinow Spod Samotnej Gory") and B.mobPrzydomka("Przywodca Goblinow Spod Samotnej Gory").nazwa, "Uguluk", "przydomek -> mob: Uguluk")
+ok(B.mobPrzydomka("Krol Minotaurow") == nil, "Krol Minotaurow: jeszcze bez moba")
+rowne(B.swiat(B.znajdz("Mastah")), "Orchia", "swiat Mastaha z tabliczki")
+rowne(B.swiat(B.znajdz("Uguluk")), "Srodziemie", "swiat Uguluka z tabliczki")
+rowne(B.swiat(B.znajdz("Eoman")), "", "Eoman bez przydomka - bez swiata")
+rowne(#B.nierozpoznane(), 52, "52 przydomki bez moba (60 - 8 polaczonych)")
+rowne(#B.nierozpoznane("Orchia"), 18, "...w Orchii 18 (25 - 7)")
+rowne(#B.nierozpoznane("Srodziemie"), 34, "...w Srodziemiu 34 (35 - 1)")
+for _, w in ipairs(B.SPIS) do
+  if w.przydomek then ok(B.tabliczka(w.przydomek) ~= nil, "przydomek ze SPISU istnieje na tabliczce: " .. w.przydomek) end
+end
+
 -- ===========================================================================
 print("\n-- 2. boss w srodku linii --")
 -- ===========================================================================
@@ -251,7 +290,9 @@ rowne(#bron, 1, "bije jedna bronia")
 ok(bron[1]:find("^matowym smuklym buzdyganem") ~= nil, "...ta z linii walki")
 
 local tresc = B.trescAlarmu(B.znajdz("wielki potezny minotaur"))
-ok(tresc[1] and tresc[1].rodzaj == "kto" and tresc[1].tekst == "Wielki potezny minotaur", "alarm: kto")
+ok(tresc[1] and tresc[1].rodzaj == "kto" and tresc[1].tekst == "Wielki potezny minotaur", "alarm: kto (bez przydomka - nie ma go na tabliczce)")
+local trescM = B.trescAlarmu(B.znajdz("Mastah"))
+rowne(trescM[1].tekst, "Mastah = Mastah, Szef Karlow", "alarm: kto z przydomkiem")
 ok(tresc[1] and tresc[1].gdzie == "Aer_morkir-Carm_morkir / Ruiny", "alarm: gdzie ze slownika")
 ok(tresc[1] and tresc[1].kiedy:find("zabity 2x, ostatnio", 1, true) ~= nil, "alarm: ile razy i kiedy zabity  (" .. tostring(tresc[1] and tresc[1].kiedy) .. ")")
 ok(tresc[2] and tresc[2].rodzaj == "nosi" and tresc[2].tekst:find("ozdobny starozytny buzdygan (suma 17)", 1, true) ~= nil,
@@ -317,6 +358,27 @@ B.komenda("dumny wladczy hobgoblin")
 ok(tekstEkranu():find("domysl", 1, true) ~= nil, "karta niepewnego bossa mowi, ze to domysl")
 
 wyczysc()
+B.komenda("szef karlow")
+ok(tekstEkranu():find("Mastah, Szef Karlow", 1, true) ~= nil and tekstEkranu():find("Impur_kir", 1, true) ~= nil, "karta po przydomku z tabliczki")
+ok(tekstEkranu():find("swiat", 1, true) ~= nil and tekstEkranu():find("Orchia", 1, true) ~= nil, "karta: swiat z tabliczki")
+wyczysc()
+B.komenda("krol minotaurow")
+ok(#infos == 1 and infos[1]:find("nie wiem jeszcze, ktory mob", 1, true) ~= nil and infos[1]:find("Srodziemie", 1, true) ~= nil,
+   "przydomek bez moba: info z nazwa swiata, bez ramki")
+rowne(#wypisane, 0, "...i nic na ekranie")
+wyczysc()
+B.komenda("orchia")
+ekran = tekstEkranu()
+ok(ekran:find("O R C H I A", 1, true) ~= nil and ekran:find("25 na tabliczce, rozpoznanych 7", 1, true) ~= nil, "tabliczka Orchii: tytul i podpis")
+ok(ekran:find("Mastah, Szef Karlow", 1, true) ~= nil and ekran:find("Harpia Wampirzyca", 1, true) ~= nil, "tabliczka Orchii: pierwszy i ostatni przydomek")
+ok(ekran:find("dumny wladczy hobgoblin (?)", 1, true) ~= nil, "tabliczka: domysl oznaczony (?)")
+wyczysc()
+B.komenda("Srodziemie")
+ok(tekstEkranu():find("35 na tabliczce, rozpoznanych 1", 1, true) ~= nil, "tabliczka Srodziemia: 35, rozpoznany Uguluk")
+wyczysc()
+B.komenda("")
+ok(tekstEkranu():find("do odkrycia: Srodziemie 34, Orchia 18", 1, true) ~= nil, "lista: ilu do odkrycia per swiat")
+wyczysc()
 B.komenda("dziennik")
 ekran = tekstEkranu()
 ok(ekran:find("D Z I E N N I K", 1, true) ~= nil and ekran:find("Mastah", 1, true) ~= nil and ekran:find("Gorzom", 1, true) ~= nil,
@@ -333,6 +395,8 @@ B.komenda("")
 B.komenda("minotaur")
 B.komenda("uguluk")
 B.komenda("dziennik")
+B.komenda("orchia")
+B.komenda("srodziemie")
 local zaSzerokie, linii, szerokosci = 0, 0, {}
 for l in tekstEkranu():gmatch("[^\n]+") do
   linii = linii + 1

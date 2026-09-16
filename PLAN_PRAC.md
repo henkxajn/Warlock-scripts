@@ -892,9 +892,20 @@ w scratchpadzie) odtworzyła to, co widać w logu, co do jednej linii.
 
 Użytkownik: „zróbmy nową rzecz: Bossowie; i tutaj będziemy zapisywać z logów
 co bossy dropują, co noszą itd." — i „tak twórz Bossowie" na propozycję
-czterech części. Lista bossów z dwóch domen gry, o której wspomniał, **nie
-doszła** (nie było jej w wiadomości, kapitan balonu w logu nie odpowiedział
-na „zapytaj karla o bossow") — poprosiłem o nią, słownik zbudowany z bazy.
+czterech części. Lista bossów doszła osobno (`Desktop/bossowie.txt`,
+23:07): to **tabliczki kapitana balonu** — rejestr gry po **przydomkach**,
+Śródziemie 35 i Orchia 25 (60), przepisane dosłownie do
+`tools/tests/logi/bossowie_tabliczki.txt` i do `B.PRZYDOMKI` (test: słownik
+= tabliczki co do znaku). Gra nie wypisuje przydomka przy zabiciu
+(sprawdzone na 21 logach) — 8 przydomków dopasowanych do mobów z bazy
+(Mastah; Uguluk; okrutny kobold; mumia z Kurhanu; gobor; troll z Jaskini2;
+ożywieniec z Nekropolis; hobgoblin „władczy" jako domysł), 52 „do
+odkrycia" (`bossowie orchia` / `bossowie srodziemie` z „?"). Świat domen
+odczytany z lotów balonem w logach (po „Dolecielismy do Orchii": Ban-Ugar,
+Myshan-kir, Trakt Królewski — Orchia; Kurhan/Ruiny/Gobory/hobgobliny/
+Impur-kir/Las Gnolli zwiedzane bez przesiadki — Orchia). Minotaur i rycerz
+z Ruin, Eoman, hobgobor, uruk i ogr na tabliczkach **nie figurują** — karta
+mówi „brak na tabliczce (może nie być oficjalnym bossem)".
 
 **Co jest:**
 - `wiedza/bossowie.lua` — słownik: 14 wpisów wyczytanych z bazy użytkownika
