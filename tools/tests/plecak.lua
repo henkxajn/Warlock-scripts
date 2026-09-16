@@ -352,6 +352,35 @@ for _, k in ipairs(wl.komendy or {}) do kom[k.komenda] = true end
 ok(kom["wl plecak"] and kom["/oslo"] and kom["/owor"], "komendy w spisie indra-pomoc")
 
 -- ============================================================================
+print("\n=== 7. wiedza z wiki (wl.legendy): kamienie, mikstury, legendy ===")
+-- ============================================================================
+-- Legendy ladowane dopiero teraz: plecak ma dzialac bez nich (sekcje 1-6)
+-- i z nimi (tutaj). Szuka ich w chwili wywolania, nie przy ladowaniu.
+assert(loadfile(BASE .. "/modules/wiedza/legendy.lua"))()(wl)
+local rz = P.rzecz("dosc duzy niebieski akwamaryn")
+ok(rz.kategoria == "klejnoty" and rz.dopisek == "8/11", "kamien: 'dosc duzy' -> dopisek 8/11")
+rz = P.rzecz("dwa szaroniebieskie wiwianity")
+ok(rz.kategoria == "klejnoty" and rz.dopisek == nil, "kamien bez wielkosci: bez dopisku")
+rz = P.rzecz("czerwona mikstura")
+ok(rz.kategoria == "magia" and rz.dopisek == "kondycja", "mikstura: czerwona -> kondycja")
+rz = P.rzecz("blekitny eliksir")
+ok(rz.dopisek == "mana", "eliksir: blekitny -> mana")
+rz = P.rzecz("kuta dziwerowana szable otoczona nikla teczowa poswiata")
+ok(rz.legenda == true and rz.kategoria == "bronie", "legenda: szabla Eomana oznaczona (biernik, z poswiata)")
+rz = P.rzecz("czarna zlowieszcza maske otoczona nikla szara poswiata")
+ok(rz.legenda == true, "legenda: maska uruka oznaczona")
+rz = P.rzecz("dluga lekka tunike")
+ok(rz.legenda == nil, "dluga lekka tunika to nie legenda")
+-- oceniona bron zachowuje dopisek Sumy (zbrojownia ma pierwszenstwo przed wiki)
+kolumnOkna = 93
+wyczysc()
+P.pokaz(P.rozbierz("Otwarty skorzany mocny plecak", "kuta dziwerowana szable otoczona nikla teczowa poswiata, dosc duzy niebieski akwamaryn, czerwona mikstura i dluga lekka tunike."))
+sprawdzSzerokosc(92, "plecak z legenda, kamieniem i mikstura przy 92")
+ekran = tekstEkranu()
+ok(ekran:find("*", 1, true) ~= nil, "  ...gwiazdka legendy w rysunku")
+ok(ekran:find("8/11", 1, true) ~= nil and ekran:find("kondycja", 1, true) ~= nil, "  ...dopiski 8/11 i kondycja")
+
+-- ============================================================================
 print("")
 if #failures > 0 then
   print("NIE ZALICZONE (" .. #failures .. "):")

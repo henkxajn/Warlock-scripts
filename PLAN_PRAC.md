@@ -24,6 +24,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 131 asercji — patrz sekcja 2k |
 | **2l** | **Logi 16.09: źródełko (`ze`), reguła dwóch okazów, „ramiona" w pancerzu, ozdobniki obuchowe** | ✔ **16.09.2026 (wieczór)**, 4 usterki z logów naprawione, 13 zestawów testów zielonych — patrz sekcja 2l |
 | **2m** | **Bossowie: słownik, dziennik zabić, alarm przed walką, karta na tablicy** | ✔ **16.09.2026 (noc)**, `modules/bossowie.lua` + `wiedza/bossowie.lua`, 147 asercji — patrz sekcja 2m; czeka na listę bossów z gry od użytkownika |
+| **2n** | **Zbrojmistrz: wiedza z wiki (runy nazw, poświaty, 66 unikatów, typy broni, warstwy), manekin z `i`, kronika ran, głos po `ocen`, kowal pod `ctrl+\`, dopiski w plecaku** | ✔ **17.09.2026 (noc)**, `wiedza/legendy.lua` + `modules/zbrojmistrz.lua`, 357 nowych asercji, 16 zestawów testów zielonych — patrz sekcja 2n; **NIE sprawdzone w grze** |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -944,6 +945,91 @@ z bossem — dokładnie jedna na walkę; `bossowie` po pierwszym `reload`
 (14 wierszy, wszystkie „-" w kolumnie zab); żadnej ramki przy zwykłych
 mobach. Gdy przyjdzie lista z gry — dopisać do `SPIS` z `zrodlo = "lista
 uzytkownika, domena X"`.
+
+## 2n. Zbrojmistrz — wiedza z wiki wbudowana w zestaw (17.09.2026, noc)
+
+Zamówienie: użytkownik dał zrzut czterech stron wiki Warlocka o sprzęcie
+(`wiedza/sprzet-wiki.md`, surowy w `wiedza/zrodla/`) — „zapisz, przemyśl,
+jak ulepszyć zbrojownię i wszystko w grze, z wielu perspektyw, kompleksowo,
+w klimacie fantasy" → propozycja sześciu punktów → „chcę wszystkie, zrób
+za jednym razem".
+
+**Zanim cokolwiek powstało — wiki sprawdzona na kopii bazy użytkownika**
+(111 przedmiotów, 1955 znalezisk, 16.09): 68/111 przedmiotów ma przymiotnik
+z tabel; fragmenty długiego opisu z wiki występują w zapisanych opisach
+słowo w słowo; 9 unikatów z tabeli już w katalogu, 8 źródeł zgodnych z bazą
+(szabla z Eomana, kirys z „silnego wielkiego gobora", maska i topór z uruka,
+ostrze mumii „tylko do lewej ręki" — katalog: `reka = lewej`). Rozbieżność:
+wiki „matowy smukły **młot**" (Potężny minotaur), gra mówi „**buzdygan**"
+u tego samego moba — wpis ma pole `katalog` z dowodem. Z logów: postać walczy
+teraz **oburącz** (widmowy miecz, 67×), na sobie kaptur, koszula, pancerz,
+tunika, płaszcz, rękawiczki — **bez butów i nóg**; `Masz na sobie` 122×,
+`zatrzymuje sie na` 143×, `przebija sie przez twoja obrone` 283×.
+
+**Co doszło** (wszystko czyta; jedyne, co wysyła, to klawisz u kowala):
+
+- `modules/wiedza/legendy.lua` — `wl.legendy`: RUNY (przymiotnik → cecha,
+  osobno broń/zbroja, każda z fragmentem długiego opisu do potwierdzenia;
+  ukryta trzecia cecha), POŚWIATY (kolor → żywioł; moc nikła/delikatna/
+  wyraźna z obserwacji), UNIKATY (66 wierszy wygenerowanych ze zrzutu +
+  pola `katalog`/`zrodlo`), TYPY (tabela referencyjna; typ z linii o chwycie
+  „ten miecz" — nowe pole `r.typBroni` w `wl.ocen`), WARSTWY i SLOTY,
+  KAMIENIE (11 stopni), MIKSTURY, DOPASOWANIE. Odmiana: `L.temat` z ruchomym
+  „e" (toporek ≠ topor) i wymiany miejscownika (tunice/tunika, kolczudze/
+  kolczuga, kapturze/kaptur) — bo kronika dostaje przedmiot w miejscowniku.
+- `modules/zbrojmistrz.lua` — `wl.zbrojmistrz`: stan noszenia z `Masz na
+  sobie`/`Trzymasz` (trwały, `Database_wlzbrojmistrz.db`; po `Rozkazujesz
+  Gorzomowi: inwentarz` → manekin najemnika, bramka `wl.najemnik.teraz`),
+  **manekin** (rysunek stojaka, 11 slotów × warstwy, dziury wg reguły wiki
+  „warstwa wyżej wymaga warstw pod spodem", propozycje z katalogu z miejscem,
+  uwagi: dogorywa / naprawa / dopasuj), **kronika ran** (trigger `^[> ]*.+
+  cie .+` — 1,2 % linii; linia cięta na zdania, 7 wyników; `Database_
+  wlkronika.db` + sesja; RADA wg wiki), **`poOcenie`** (runy, poświata,
+  legenda, typ + „ocena niepewna" dla typów spoza `MOJE_TYPY`, porównanie
+  z dzierżoną bronią „7 vs 9" i z noszoną zbroją na tej samej warstwie
+  i slocie, „zapełniłaby pusty slot", ostrzeżenia, rozrzut ocen).
+- `zbrojownia.lua`: pola `typBroni`, `sumaMin/Max`, `ochronaMin/Max`
+  (wiki: ocena = 2/3 biegłość + los → widełki); `warteUwagi` → „LEGENDA";
+  `wartoZabrac` promuje nieocenioną legendę do „warte" z opisem z wiki.
+- `zbrojownia_ui.lua`: karta `zb ?` — wiersz „typ" (+ niepewna), poświata
+  = żywioł, sekcje RUNY NAZWY i LEGENDA, rozrzut przy „ocenione N x";
+  po `ocen` wołany `zbrojmistrz.poOcenie`; po zabiciu linia „* wiki: …".
+- `podreczny.lua`: usługa 2 (kowal) → `napraw wszystkie zbroje;naostrz
+  wszystkie bronie`, drugie naciśnięcie w tej samej kuźni (15 min) →
+  `odbierz zbroje;odbierz bronie`. **Komendy z wiki, w logach tylko
+  `naostrz szable` — do sprawdzenia w grze.**
+- `plecak.lua`: `*` przy legendzie (trzeci znacznik obok `~` i `!`),
+  dopisek wielkości kamienia „8/11", dopisek działania mikstury po kolorze.
+
+**Pułapka, która ugryzła:** porównanie „7<9" w `cecho` — `<` zaczyna
+znacznik koloru i zjada resztę linii. Stąd „7 vs 9" i test „bez nawiasów
+ostrych" w `zbrojmistrz.lua`.
+
+**Testy:** `legendy.lua` 233, `zbrojmistrz.lua` 124 (zdania o ciosach
+przepisane z logów, w tym linia z trzema zdaniami — Twój cios, unik Mastaha
+i cios w Ciebie — z której liczy się tylko ostatnie), `plecak.lua` +10,
+`podreczny.lua` +13; `wzorce.lua` 324 (nowe wzorce w podzbiorze zaślepki);
+`sprawdz_wzorce.py` na logu 16.09 20:15: kronika 241 + 30 trafień, noszone 8,
+trzymane 11. `smoke.lua`: 3× ładowanie stabilne.
+
+**Do sprawdzenia w następnych logach (po `reload`):**
+
+1. Po `ocen` broni: linie `(zbrojmistrz) runy: …`, `typ: …`, `vs dlugi
+   widmowy miecz dwureczny (oburacz): wyw 7 vs 9 …` — czy „vs" pokazuje
+   właściwą broń (z ostatniego `Trzymasz`) i czy liczby zgadzają się
+   z kartą `zb ?`.
+2. `manekin` po `i`: 6 rzeczy, stopy „- pusto -", pancerz w „nie oceniane"
+   (nie był oceniany) — po `ocen pancerz` ma stanąć na tułowiu.
+3. `kronika` po walce: czy „zatrzymuje najczesciej" nazywa warstwę
+   (`[ubr]`, `[przesz]`) — wymaga, żeby przedmiot był w katalogu; jeśli
+   „koszula" bez `[…]` → `ocen koszule`.
+4. `narozkaz inwentarz` → `manekin najemnik` pokazuje pawęż i zbroję
+   płytową, a Twój manekin się nie zmienia.
+5. Kowal: czy gra przyjmuje `napraw wszystkie zbroje` / `naostrz wszystkie
+   bronie` / `odbierz zbroje` — jeśli nie, zmienić `P.KOWAL_ODDANIE`
+   w `podreczny.lua` na brzmienie z logu.
+6. Plecak: `*` przy szabli Eomana / masce / kirysie; `8/11` przy kamieniu
+   z wielkością w nazwie.
 
 ### Koniec sesji 16.09.2026 (wieczór–noc) — stan i pierwsze kroki następnej
 

@@ -232,10 +232,13 @@ gramatyczne muszą łapać wzorce.
 | `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
 | `ob plecak` / `ctrl+p` | **rysunek plecaka**: kategorie obok siebie, szerokość z okna (`getColumnCount`), gatunki ziół z zielnika, Suma/ochrona ze zbrojowni (`modules/plecak.lua`); `/oslo`, `/owor` |
 | `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
-| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
+| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (wsiadanie i `/y` po „Dolecielismy") / **kowal** (`napraw wszystkie zbroje;naostrz wszystkie bronie`, drugi raz `odbierz …` — komendy z wiki, niesprawdzone w grze) / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
+| `manekin` / `manekin najemnik` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi (`modules/zbrojmistrz.lua`) |
+| `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; rada wg wiki (`Database_wlkronika.db`) |
+| `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 
 Zestaw odzywa się też **sam**: po `Zabiles <mob>` sprawdza w bazie, czy z tego
@@ -267,9 +270,11 @@ lua5.1 tools/tests/lup.lua               # 113 asercji na komunikatach o łupie 
 lua5.1 tools/tests/wzorce.lua            # 278 asercji na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
 lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii walki -> baza, sprzatanie katalogu
-lua5.1 tools/tests/podreczny.lua         # 118 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko)
+lua5.1 tools/tests/podreczny.lua         # 131 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko/kowal)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
-lua5.1 tools/tests/plecak.lua            # 131 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
+lua5.1 tools/tests/plecak.lua            # 141 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki
+lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
+lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
@@ -443,6 +448,30 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   ochrona). Kasuje oryginalną linię (`deleteLine`) — `wl plecak surowe`.
   Nowe słowo do list: `RDZENIE` (początek słowa) albo `SLOWA` (całe słowo,
   z odmianą — dla krótkich: kij, kosa, pas, but).
+- `wl.legendy` — **wiedza z wiki o sprzęcie** (`wiedza/legendy.lua`; źródło:
+  `wiedza/sprzet-wiki.md`). `runy(nazwa, opis, rodzaj)` → przymiotnik → cecha,
+  **potwierdzana fragmentem długiego opisu** (wiki: stare przedmioty mają
+  przymiotnik bez efektu; fragmenty występują w zapisanych opisach 1:1) +
+  ukryta trzecia cecha; `poswiata(tekst)` → żywioł i moc; `unikat(nazwa)` →
+  wpis z tabeli 66 unikatów (dowolny przypadek, z poświatą, ze „splugawiony",
+  kolejność przymiotników dowolna — wiki pisze „solidny matowy kirys", gra
+  „matowy solidny kirys"); `typBroni(zGry, nazwa)` → tabela referencyjna
+  typów (szybkość jest **względna dla typu**), `MOJE_TYPY` (miecze) do
+  „ocena niepewna"; `warstwa(typZbroi)`, `sloty(zakladaNa)`, `slotZCzesci`;
+  `kamien`, `mikstura`, `dopasowanie`. Odmiana: `L.temat` (temat słowa
+  z ruchomym „e": toporek ≠ topor) + wymiany miejscownika (tunice = tunika,
+  kolczudze = kolczuga, kapturze = kaptur). **Wiki to wiedza graczy** — gdzie
+  katalog mówi co innego, wygrywa katalog (pole `katalog` + `zrodlo` we wpisie).
+- `wl.zbrojmistrz` — manekin + kronika ran + głos po `ocen`
+  (`modules/zbrojmistrz.lua`). Stan noszenia z linii `Masz na sobie …`
+  / `Trzymasz …` (odpowiedź na `i`; **po `Rozkazujesz Gorzomowi: inwentarz`
+  te same linie to najemnik** — bramka `wl.najemnik.teraz()`), trwały
+  w `Database_wlzbrojmistrz.db`. Kronika: trigger na `^[> ]*.+ cie .+`
+  (1,2 % linii logu) i `przebija sie przez twoja obrone!`; kod tnie linię na
+  zdania (jedna linia gry mieści kilka, także Twoje ciosy) i klasyfikuje:
+  zatrzymany / wyparowany / niegrozny / trafiony / unik / parowanie /
+  przebicie. `poOcenie(r, wiersz, nowy)` wołane z `zbrojownia_ui.lua`.
+  **Bez `<` i `>` w treści** (porównania jako „7 vs 9" — cecho zjada `<`).
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

@@ -31,6 +31,7 @@ return {
 
   -- Wiedza o grze (krok 2b planu).
   "wiedza/skale.lua",         -- wl.skale      - slowa Warlocka na liczby (gra NIE podaje liczb)
+  "wiedza/legendy.lua",       -- wl.legendy    - wiedza z wiki: runy nazw, poswiaty, unikaty, typy broni, warstwy zbroi
   "wiedza/ocen.lua",          -- wl.ocen       - rozbior "ocen" (czyste funkcje, zero triggerow)
   "wiedza/lup.lua",           -- wl.lup        - rozbior komunikatow o lupie
   "wiedza/widok.lua",         -- wl.widok      - ramki, paski, tabele w ASCII
@@ -88,6 +89,16 @@ return {
   -- "plecaki" i zdejmuje aliasy starego skryptu "Pojemniki" (dwa rysunki).
   -- W grze: ob plecak, wl plecak.
   "plecak.lua",
+
+  -- Zbrojmistrz. Z linii "Masz na sobie ..." / "Trzymasz ..." (odpowiedz na
+  -- "i") trzyma, co nosisz i czym walczysz - rysuje manekin z warstwami
+  -- zbroi i dziurami (wiedza z wiki: wl.legendy). Z linii walki o ciosach
+  -- w Ciebie pisze kronike ran (gdzie trafiaja, na czym staja). Po "ocen"
+  -- dopowiada runy nazwy, poswiate, legende z wiki i porownanie z tym, co
+  -- masz. Nic nie wysyla. Stoi PO zbrojowni (czyta katalog), PO najemniku
+  -- (bramka: "Masz na sobie" po "narozkaz inwentarz" to najemnik).
+  -- W grze: manekin, kronika, wl zbrojmistrz.
+  "zbrojmistrz.lua",
 
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".

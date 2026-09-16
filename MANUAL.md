@@ -412,6 +412,7 @@ linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzec
 | „…balon laduje" / „…zeppelin nadlatuje" | `zz;wmzp;kup bilet;wejdz na [to, co przyleciało];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
 | na pokładzie, kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
 | woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy" (albo „ze zrodelka", „z jeziorka"), najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
+| kowal / płatnerz (GMCP) | `napraw wszystkie zbroje;naostrz wszystkie bronie` — hurtowo, tak jak radzi wiki. **Drugie** naciśnięcie w tej samej kuźni (do 15 minut): `odbierz zbroje;odbierz bronie`. Forma „wszystkie" pochodzi z wiki, w Twoich logach jest tylko `naostrz szable` — jeśli gra jej nie przyjmie, napisz |
 | tablica ogłoszeń w lokacji | `przejrzyj` |
 | wyjście nazwane („brama", „schody", „pomost", „kuznia") | wchodzi w nie (o tym klawisz **nie** przypomina — w miastach byłoby to w co drugiej lokacji) |
 
@@ -421,6 +422,63 @@ kilka sekund po Twoim `f` — i tylko raz na naciśnięcie.
 `wl podreczny` pokazuje, co klawisz zrobi tutaj, co serwer podał o lokacji
 i czego zestaw się już nauczył. Gdy klawisz zrobi coś dziwnego — wklej to,
 co wypisał `wl podreczny`, razem z linią gry.
+
+### Zbrojmistrz — manekin, kronika ran i głos po `ocen`
+
+Wiedza z wiki Warlocka o sprzęcie (dostarczona 16.09.2026, w repo:
+`wiedza/sprzet-wiki.md`) została wbudowana w zestaw. Trzy rzeczy:
+
+**1. Po każdym `ocen` przedmiotu** zbrojmistrz dopowiada jedną–cztery linie:
+
+- **runy nazwy** — co znaczy przymiotnik: „poreczna = zwiekszone wywazenie",
+  „ostry = zwiekszona skutecznosc", „lodowy = magia wody". Wiki ostrzega, że
+  stare przedmioty mają przymiotnik bez efektu — dlatego zestaw sprawdza, czy
+  w długim opisie stoi zdanie, którym gra oznacza przedmioty generowane
+  („potwierdzona" / „nie potwierdzona opisem"). Cecha, której **nie ma
+  w nazwie**, a jest w opisie (wiki: max 3 cechy, w nazwie tylko 2), jest
+  wypisywana jako **UKRYTA**;
+- **poświata → żywioł** (błękitna = powietrze, czarna = śmierć, szara/tęczowa
+  = inna magia) i jej moc (nikła / delikatna / wyraźna);
+- **LEGENDA** — jeśli rzecz jest w tabeli unikatów wiki: skąd i co daje
+  („Mumia w kurhanie Aer Morkir; magia wody, +miecze, tylko do lewej reki").
+  Dziewięć takich rzeczy już masz w katalogu;
+- **typ broni** wg gry („ten miecz", „ta szabla") i **porównanie z tym, co
+  dzierżysz** — pięć statystyk obok siebie, kolor mówi, co lepsze, słowo na
+  końcu podsumowuje. Dla typu, którego nie znasz (młoty, maczugi), dostajesz
+  „ocena niepewna" — wiki: 2/3 oceny to biegłość w danej broni;
+- zbroja: porównanie z tym, co nosisz **na tej samej warstwie i w tym samym
+  miejscu**, albo „zapełniłaby pusty slot: stopy";
+- ostrzeżenia: **dogorywa** (0–4h), **do naprawy**, **troche obszerny —
+  u kowala: dopasuj**, **rozrzut ocen** (ta sama broń oceniona kilka razy
+  daje różne słowa — zestaw pamięta widełki).
+
+To samo, tylko w pełnej postaci, jest w karcie `zb ? [słowo]` (sekcje RUNY
+NAZWY i LEGENDA, wiersz „typ").
+
+**2. `manekin`** — rysunek manekina zbrojmistrza: 11 miejsc na ciele, a przy
+każdym warstwy od ciała (ubranie > przeszywka > lekka > ciężka > tunika >
+płaszcz > tarcza) z ochroną z katalogu. Skąd zestaw wie, co masz na sobie?
+Z odpowiedzi na **`i`** („Masz na sobie …", „Trzymasz …") — **wpisz `i`**, a
+manekin się zaktualizuje; stan zostaje po restarcie. Pod rysunkiem:
+
+- **DZIURY W PANCERZU** — miejsca puste, miejsca z samą tuniką/płaszczem
+  i warstwy założone „bez podłogi" (wiki: warstwa wyżej wymaga wypełnienia
+  warstw pod spodem). Do każdej dziury propozycja **z katalogu**: najlepsza
+  rzecz, którą już widziałeś, i skąd wypadła;
+- rzeczy **nie oceniane** (zestaw nie wie, gdzie się zakładają) — `ocen` je;
+- **UWAGI**: co dogorywa, co do naprawy, co nie pasuje.
+
+`manekin najemnik` — to samo dla Gorzoma, po `narozkaz inwentarz`.
+
+**3. `kronika`** — kronika ran: gdzie trafiają ciosy i na której warstwie
+stają. Zestaw czyta zdania „…lecz jego bron przebijajac plaszcz i tunike,
+zatrzymuje sie na koszuli", „…wyparowany zostaje przez plaszcz", „…trafiajac
+w korpus" — per część ciała: ile ciosów, ile przeszło, ile stanęło i co je
+zatrzymuje. Na dole **RADA** wg wiki: gdy w jakieś miejsce przechodzi
+większość ciosów, a ostatnią warstwą jest koszula — dołóż warstwę.
+`kronika sesja` — tylko od ostatniego `reload`; `kronika wyczysc` — zeruje.
+
+Wszystko to **czyta**, nic nie wysyła. `wl zbrojmistrz` pokazuje, co pamięta.
 
 ### Bossowie — kto jest bossem, co nosi, kiedy ostatnio padł
 

@@ -1,0 +1,1025 @@
+-- ---------------------------------------------------------------------------
+-- modules/zbrojmistrz.lua - ZBROJMISTRZ: manekin, kronika ran, podpowiedzi
+-- po "ocen" (wl.zbrojmistrz).
+--
+-- PO CO
+--   Zbrojownia (wl.zbrojownia) pamieta, CO widziales i JAKIE to ma liczby.
+--   Nie wie, co masz NA SOBIE, gdzie w Twoim pancerzu sa dziury i gdzie
+--   zatrzymuja sie ciosy. Wiki Warlocka (wiedza/sprzet-wiki.md, u nas
+--   wl.legendy) mowi, jak to czytac: osiem warstw zbroi od ciala, trzynascie
+--   slotow, "warstwa wyzej wymaga wypelnienia warstw pod spodem", "patrz, na
+--   ktorej warstwie zatrzymuja sie ciosy", "korpus zbiera 35-40% ciosow".
+--   Ten modul sklada jedno z drugim.
+--
+-- CO ROBI (wszystko CZYTA; do gry nie wysyla nic)
+--   1. MANEKIN - z linii "Masz na sobie A, B i C." i "Trzymasz X w lewej
+--      rece oraz Y w prawej rece." (odpowiedz na "i"; w logach 11-16.09.2026
+--      122 razy) trzyma, co nosisz i czym walczysz. Rysuje manekin
+--      zbrojmistrza: slot po slocie, warstwa po warstwie, z ochrona z katalogu,
+--      pustymi miejscami i tym, co z katalogu mogloby je zapelnic. Bramka
+--      najemnika (wl.najemnik.teraz): po "Rozkazujesz Gorzomowi: inwentarz"
+--      te same linie opisuja NAJEMNIKA - trafiaja na jego wlasny manekin.
+--   2. KRONIKA RAN - z linii walki o ciosach W CIEBIE (" cie "): gdzie
+--      trafiaja, na czym sie zatrzymuja ("...lecz jego bron przebijajac
+--      plaszcz i tunike, zatrzymuje sie na koszuli." - 137x w logach),
+--      co wyparowuje w plaszczu (40x), ile przechodzi (899x), ile unikasz
+--      i parujesz. Liczniki trwale (Database_wlkronika.db) i na sesje.
+--   3. PO "ocen" - jedna-cztery linie od zbrojmistrza: runy nazwy (co znaczy
+--      "poreczna", "ostry", "lodowy"; potwierdzone opisem, albo nie),
+--      poswiata -> zywiol, wpis z tabeli unikatow wiki, porownanie z tym,
+--      co dzierzysz / nosisz w tym miejscu, ostrzezenia (dogorywa, nie pasuje,
+--      ocena niepewna, bo to nie Twoj typ broni).
+--
+-- W grze:  manekin, manekin najemnik, kronika, kronika sesja,
+--          kronika wyczysc, wl zbrojmistrz
+-- Testy:   tools/tests/zbrojmistrz.lua
+-- ---------------------------------------------------------------------------
+
+return function(wl)
+
+assert(wl.zbrojownia and wl.legendy and wl.widok and wl.txt and wl.baza and wl.skale and wl.lup,
+       "zbrojmistrz wymaga wl.zbrojownia, wl.legendy, wl.widok, wl.txt, wl.baza, wl.skale i wl.lup")
+
+local Z = {}
+wl.zbrojmistrz = Z
+
+local zb, L, W, txt, lup = wl.zbrojownia, wl.legendy, wl.widok, wl.txt, wl.lup
+
+local PREFIKS = W.k("ozdoba") .. "(zbrojmistrz)<reset> "
+
+local function teraz() return os.time() end
+
+local function najemnikTeraz()
+  local N = rawget(wl, "najemnik")
+  return N and N.teraz and N.teraz() or false
+end
+
+local function najemnikImie()
+  local N = rawget(wl, "najemnik")
+  local imie = N and N.imie
+  if type(imie) == "string" and imie ~= "" then return imie end
+  return "najemnik"
+end
+
+-- ===========================================================================
+-- Stan: co masz na sobie i w rekach
+-- ===========================================================================
+-- Trwale (Database_wlzbrojmistrz.db), zeby po restarcie Mudleta manekin
+-- nie byl pusty do pierwszego "i".
+
+local stanDb = wl.baza.otworz{
+  nazwa = "wl_zbrojmistrz", tabela = "stan",
+  pola = { klucz = "", wartosc = "", kiedy = wl.baza.CZAS },
+  klucz = { "klucz" },
+}
+
+Z.stan = {
+  ja       = { noszone = {}, trzymane = {}, kiedy = nil },
+  najemnik = { noszone = {}, trzymane = {}, kiedy = nil },
+}
+Z.licznik = { noszone = 0, trzymane = 0, najemnik = 0, ciosow = 0, ocen = 0 }
+
+local SEP = " | "
+
+local function zapiszStan(kto, pole, lista)
+  local czesci = {}
+  for _, x in ipairs(lista) do
+    czesci[#czesci + 1] = type(x) == "table" and (x.nazwa .. "#" .. (x.reka or "")) or tostring(x)
+  end
+  stanDb:zapisz{ klucz = kto .. "/" .. pole, wartosc = table.concat(czesci, SEP) }
+end
+
+local function wczytajStan()
+  for _, w in ipairs(stanDb:wszystko()) do
+    local kto, pole = tostring(w.klucz or ""):match("^(%a+)/(%a+)$")
+    if kto and Z.stan[kto] and (pole == "noszone" or pole == "trzymane") then
+      local lista = {}
+      for _, kawalek in ipairs(txt.split(tostring(w.wartosc or ""), SEP)) do
+        kawalek = txt.trim(kawalek)
+        if kawalek ~= "" then
+          if pole == "trzymane" then
+            local nazwa, reka = kawalek:match("^(.-)#(.*)$")
+            lista[#lista + 1] = { nazwa = nazwa or kawalek, reka = (reka ~= "" and reka) or nil }
+          else
+            lista[#lista + 1] = kawalek
+          end
+        end
+      end
+      Z.stan[kto][pole] = lista
+      Z.stan[kto].kiedy = w.kiedy
+    end
+  end
+end
+wczytajStan()
+
+-- ===========================================================================
+-- Rozbior linii z "i"
+-- ===========================================================================
+
+-- "Masz na sobie A, B, C i D." -> { A, B, C, D } (biernik, tak jak w grze)
+function Z.noszoneZLinii(tekst)
+  local tresc = txt.clean(tekst or ""):gsub("^[>%s]+", ""):match("^Masz na sobie%s+(.-)%.?$")
+  if not tresc then return nil end
+  local out = {}
+  for _, n in ipairs(lup.rozdziel(tresc)) do
+    n = txt.trim(n)
+    if n ~= "" then out[#out + 1] = n end
+  end
+  return out
+end
+
+-- "Trzymasz X w lewej rece oraz Y w prawej rece." / "Trzymasz oburacz X."
+-- -> { {nazwa, reka}, ... }
+function Z.trzymaneZLinii(tekst)
+  local tresc = txt.clean(tekst or ""):gsub("^[>%s]+", ""):match("^Trzymasz%s+(.-)%.?$")
+  if not tresc then return nil end
+  local out = {}
+  for _, czesc in ipairs(txt.split(tresc, " oraz ")) do
+    czesc = txt.trim(czesc)
+    local nazwa, reka = czesc:match("^(.+)%s+w%s+(%a+)%s+rece$")
+    if not nazwa then
+      nazwa = czesc:match("^oburacz%s+(.+)$")
+      if nazwa then reka = "oburacz" end
+    end
+    if nazwa then out[#out + 1] = { nazwa = nazwa, reka = reka } end
+  end
+  return out
+end
+
+function Z.zanotujNoszone(lista, kto)
+  kto = kto or "ja"
+  Z.stan[kto].noszone = lista
+  Z.stan[kto].kiedy = os.date("%Y-%m-%d %H:%M:%S")
+  zapiszStan(kto, "noszone", lista)
+  Z.licznik.noszone = Z.licznik.noszone + 1
+  if kto == "najemnik" then Z.licznik.najemnik = Z.licznik.najemnik + 1 end
+end
+
+function Z.zanotujTrzymane(lista, kto)
+  kto = kto or "ja"
+  Z.stan[kto].trzymane = lista
+  Z.stan[kto].kiedy = os.date("%Y-%m-%d %H:%M:%S")
+  zapiszStan(kto, "trzymane", lista)
+  Z.licznik.trzymane = Z.licznik.trzymane + 1
+end
+
+-- ===========================================================================
+-- Katalog: szukanie noszonej rzeczy
+-- ===========================================================================
+-- Nazwa z "i" jest w BIERNIKU ("dluga lekka tunike"); katalog ma mianownik
+-- (nazwa) i biernik (z "Starannie oceniasz <biernik>"). Najpierw rowno,
+-- potem slowo po slowie z poswiata, na koncu bez poswiaty - bo "koszula"
+-- i "koszula otoczona nikla szara poswiata" to w katalogu dwa rozne wpisy.
+
+local function katalog()
+  return zb.przedmioty:wszystko()
+end
+
+function Z.wKatalogu(nazwa, wiersze)
+  wiersze = wiersze or katalog()
+  local n = txt.norm(nazwa or "")
+  if n == "" then return nil end
+  for _, w in ipairs(wiersze) do
+    if txt.norm(w.nazwa) == n or txt.norm(w.biernik) == n then return w, "rowno" end
+  end
+  for _, w in ipairs(wiersze) do
+    if L.taSamaNazwa(nazwa, w.nazwa, true) or L.taSamaNazwa(nazwa, w.biernik, true) then return w, "odmiana" end
+  end
+  local bezPoswiaty = n:gsub("%s+otoczon%a*%s+.*$", "")
+  for _, w in ipairs(wiersze) do
+    if L.taSamaNazwa(bezPoswiaty, w.nazwa) then return w, "bez poswiaty" end
+  end
+  return nil
+end
+
+-- ===========================================================================
+-- Manekin - model
+-- ===========================================================================
+-- Z.manekin(kto) -> {
+--   sloty = { [id] = { { nr, warstwa, nazwa, ochrona, wiersz }, ... } }  posortowane od ciala
+--   nieocenione = { nazwa, ... }          noszone, ale nie ma ich w katalogu
+--   bronie = { { nazwa, reka, wiersz } }
+--   waga = gramy (tylko z ocenionych)
+--   uwagi = { { rodzaj, nazwa, tekst } }  do naprawy / dogorywa / nie pasuje
+--   dziury = { { slot, brakuje = {warstwy...}, puste = bool } }
+-- }
+
+local function warstwaWiersza(w)
+  local nr, nazwa = L.warstwa(w.typZbroi)
+  return nr, nazwa
+end
+
+function Z.manekin(kto)
+  kto = kto or "ja"
+  local S = Z.stan[kto]
+  local wiersze = katalog()
+  local m = { kto = kto, sloty = {}, nieocenione = {}, bronie = {}, waga = 0, uwagi = {}, dziury = {},
+              noszone = #S.noszone, kiedy = S.kiedy }
+  for _, s in ipairs(L.SLOTY) do m.sloty[s.id] = {} end
+
+  local function uwaga(rodzaj, nazwa, tekst)
+    m.uwagi[#m.uwagi + 1] = { rodzaj = rodzaj, nazwa = nazwa, tekst = tekst }
+  end
+
+  local function sprawdzUwagi(nazwa, w)
+    if (tonumber(w.stanWartosc) or 0) > 0 and tonumber(w.stanWartosc) <= 4 then
+      uwaga("naprawa", nazwa, "do naprawy (stan " .. w.stanWartosc .. "/10)")
+    end
+    if (tonumber(w.okresWartosc) or 0) > 0 and tonumber(w.okresWartosc) <= 2 then
+      uwaga("dogorywa", nazwa, "dogorywa (" .. tostring(w.okresZakres) .. "); w skrzyni stoi")
+    end
+    local dop, slowo = L.dopasowanie(w.dopasowanie)
+    if dop and dop ~= 0 then
+      uwaga("dopasowanie", nazwa, slowo .. "; kowal: dopasuj")
+    end
+  end
+
+  for _, nazwa in ipairs(S.noszone) do
+    local w = Z.wKatalogu(nazwa, wiersze)
+    if not w then
+      m.nieocenione[#m.nieocenione + 1] = nazwa
+    else
+      m.waga = m.waga + (tonumber(w.waga) or 0)
+      local nr, warstwa = warstwaWiersza(w)
+      local sloty = L.sloty(w.zakladaNa)
+      if nr and #sloty > 0 then
+        for _, id in ipairs(sloty) do
+          if m.sloty[id] then
+            table.insert(m.sloty[id], { nr = nr, warstwa = warstwa, nazwa = w.nazwa,
+                                        ochrona = tonumber(w.ochronaWartosc) or 0, wiersz = w })
+          end
+        end
+      else
+        -- oceniona, ale gra nie powiedziala, gdzie sie zaklada (bizuteria,
+        -- "inne") - nie ma jej gdzie postawic
+        m.nieocenione[#m.nieocenione + 1] = nazwa .. " (bez slotu w ocenie)"
+      end
+      sprawdzUwagi(w.nazwa, w)
+    end
+  end
+  for _, lista in pairs(m.sloty) do
+    table.sort(lista, function(a, b) return a.nr < b.nr end)
+  end
+
+  for _, b in ipairs(S.trzymane) do
+    local w = Z.wKatalogu(b.nazwa, wiersze)
+    m.bronie[#m.bronie + 1] = { nazwa = b.nazwa, reka = b.reka, wiersz = w }
+    if w then
+      m.waga = m.waga + (tonumber(w.waga) or 0)
+      sprawdzUwagi(w.nazwa, w)
+    end
+  end
+
+  -- DZIURY. Wiki: na fizyczne obrazenia licza sie przeszywka, lekka
+  -- i ciezka (bielizne i ubranie mozna pominac); tunika, plaszcz i tarcza
+  -- sa "obok". Slot atakowany bez zadnej z tych trzech = dziura; slot bez
+  -- niczego = pusty.
+  local FIZYCZNE = { [3] = "przeszywka", [4] = "lekka zbroja", [5] = "ciezka zbroja" }
+  for _, s in ipairs(L.SLOTY) do
+    if s.atakowany then
+      local lista = m.sloty[s.id]
+      local maFizyczna, najwyzsza = false, 0
+      for _, x in ipairs(lista) do
+        if FIZYCZNE[x.nr] then maFizyczna = true end
+        if x.nr > najwyzsza and x.nr <= 5 then najwyzsza = x.nr end
+      end
+      if #lista == 0 then
+        m.dziury[#m.dziury + 1] = { slot = s.id, puste = true, brakuje = { "przeszywka", "lekka zbroja" } }
+      elseif not maFizyczna then
+        m.dziury[#m.dziury + 1] = { slot = s.id, puste = false, brakuje = { "przeszywka", "lekka zbroja" } }
+      else
+        -- warstwa wyzej bez warstw pod spodem (wiki: "uzupelniamy wszystkie
+        -- warstwy pod spodem, by uzyskac maksymalne profity")
+        local brak = {}
+        for nr = 3, najwyzsza - 1 do
+          local jest = false
+          for _, x in ipairs(lista) do if x.nr == nr then jest = true end end
+          if not jest then brak[#brak + 1] = FIZYCZNE[nr] end
+        end
+        if #brak > 0 then
+          m.dziury[#m.dziury + 1] = { slot = s.id, puste = false, brakuje = brak, podSpodem = true }
+        end
+      end
+    end
+  end
+  return m
+end
+
+-- Najlepsza rzecz z katalogu na dany slot i warstwe (po ochronie), z tym,
+-- gdzie ja widziano. Pomija to, co juz masz na sobie.
+function Z.propozycja(slot, warstwa, noszone)
+  local najlepsza = nil
+  local noszoneKlucze = {}
+  for _, x in ipairs(noszone or {}) do noszoneKlucze[txt.norm(x)] = true end
+  for _, w in ipairs(katalog()) do
+    if w.rodzaj == "zbroja" then
+      local _, nazwaWarstwy = L.warstwa(w.typZbroi)
+      if nazwaWarstwy == warstwa then
+        local kryje = false
+        for _, id in ipairs(L.sloty(w.zakladaNa)) do if id == slot then kryje = true end end
+        if kryje and not noszoneKlucze[txt.norm(w.nazwa)] and not noszoneKlucze[txt.norm(w.biernik)] then
+          local o = tonumber(w.ochronaWartosc) or 0
+          if not najlepsza or o > najlepsza.ochrona then
+            najlepsza = { wiersz = w, ochrona = o }
+          end
+        end
+      end
+    end
+  end
+  if not najlepsza then return nil end
+  local gdzie = zb.gdzieZnaleziono(najlepsza.wiersz.klucz, najlepsza.wiersz.nazwa)
+  local skad = nil
+  for _, g in ipairs(gdzie) do
+    if g.zrodlo and g.zrodlo ~= "" then skad = g.zrodlo .. ((g.lokacja or "") ~= "" and (", " .. g.lokacja) or ""); break end
+  end
+  if not skad then
+    for _, g in ipairs(gdzie) do
+      if (g.lokacja or "") ~= "" then skad = g.lokacja; break end
+    end
+  end
+  najlepsza.skad = skad
+  return najlepsza
+end
+
+-- ===========================================================================
+-- Manekin - rysunek
+-- ===========================================================================
+-- Manekin zbrojmistrza: helm na stojaku, ramiona-poprzeczka, tulow, nogi
+-- i podstawa. 13 wierszy: 11 slotow ciala + 2 wiersze podstawy. Figura ma
+-- 15 znakow, potem nazwa slotu (12) i warstwy (reszta wnetrza).
+
+local FIGURA = {
+  "   .-\"\"\"-.    ",
+  "   |     |     ",
+  "   '-.^.-'     ",
+  " .--'|_|'--.   ",
+  "/    | |    \\  ",
+  "(_   | |   _)  ",
+  "     |_|       ",
+  "    /| |\\      ",
+  "   / | | \\     ",
+  "  |  | |  |    ",
+  "  |__|_|__|    ",
+  " ____| |____   ",
+  "|___________|  ",
+}
+local SZER_FIGURY = 15
+local SZER_SLOTU = 13
+
+local function skrotWarstwy(nazwa) return L.WARSTWA_SKROT[nazwa] or nazwa end
+local DOPELNIACZ = { przeszywka = "przeszywki", ["lekka zbroja"] = "lekkiej", ["ciezka zbroja"] = "ciezkiej" }
+
+-- Warstwy jednego slotu jako tekst z kolorami + dlugosc widoczna.
+local function warstwyTekst(lista, szer)
+  if #lista == 0 then
+    return W.k("zle") .. "- pusto -<reset>", 9
+  end
+  local czesci, dl = {}, 0
+  for i, x in ipairs(lista) do
+    local sk = skrotWarstwy(x.warstwa)
+    local liczba = x.ochrona > 0 and tostring(x.ochrona) or "?"
+    local kolor = x.ochrona > 0 and W.kolorOceny(x.ochrona, 14) or "grey"
+    local kawalek = W.k("etykieta") .. sk .. "<reset> <" .. kolor .. ">" .. liczba .. "<reset>"
+    local d = #sk + 1 + #liczba
+    if dl + d + (i > 1 and 3 or 0) > szer then break end
+    if i > 1 then czesci[#czesci + 1] = W.k("atrament") .. " | <reset>"; dl = dl + 3 end
+    czesci[#czesci + 1] = kawalek
+    dl = dl + d
+  end
+  return table.concat(czesci), dl
+end
+
+local function rysujWiersz(figura, slot, tresc, dl, kolorSlotu)
+  local f = W.pole(figura, SZER_FIGURY)
+  local s = W.pole(slot or "", SZER_SLOTU)
+  W.linia(W.k("rolka") .. f .. "<reset>" .. "<" .. (kolorSlotu or W.K.etykieta) .. ">" .. s .. "<reset>" .. (tresc or ""),
+          SZER_FIGURY + SZER_SLOTU + (dl or 0))
+end
+
+-- Wiersz "etykieta: wartosc" z wartoscia przycieta do 59 znakow - tyle
+-- miesci sie obok 16-znakowej etykiety we wnetrzu zwoju (75). Dluzsza
+-- wartosc wypycha prawa krawedz o jeden znak na kazdy nadmiarowy.
+local function wiersz(etykieta, tekst, kolor)
+  W.wiersz(etykieta, W.skroc(tostring(tekst or ""), 59), kolor)
+end
+
+local function bezPoswiaty(nazwa)
+  return (txt.trim(tostring(nazwa or "")):gsub("%s+otoczon%a*%s+.*$", ""))
+end
+
+function Z.pokazManekin(kto)
+  kto = kto or "ja"
+  local m = Z.manekin(kto)
+  local S = Z.stan[kto]
+  local tytul = (kto == "najemnik") and ("MANEKIN: " .. najemnikImie()) or "MANEKIN"
+  local podpis
+  if m.noszone == 0 and #S.trzymane == 0 then
+    podpis = "pusty - wpisz w grze: i"
+  else
+    podpis = m.noszone .. (m.noszone == 1 and " rzecz" or " rzeczy") .. (S.kiedy and ("  " .. tostring(S.kiedy):sub(6, 16)) or "")
+  end
+  W.naglowek(tytul, podpis)
+  W.pusta()
+
+  local szerWarstw = W.WNETRZE - SZER_FIGURY - SZER_SLOTU
+  -- Slot atakowany w walce (wiki: tylko te widac w opisach ciosow) - zwykla
+  -- etykieta; pozostale (szyja, barki, biodra) przygaszone.
+  for i, s in ipairs(L.SLOTY) do
+    local lista = m.sloty[s.id]
+    local tresc, dl = warstwyTekst(lista, szerWarstw)
+    local kolor = nil
+    if #lista == 0 and s.atakowany then kolor = W.K.zle
+    elseif not s.atakowany then kolor = W.K.drugoplan end
+    rysujWiersz(FIGURA[i], s.nazwa, tresc, dl, kolor)
+  end
+  -- podstawa: waga i liczba warstw
+  local ileWarstw = { lekka = 0, ciezka = 0 }
+  for _, lista in pairs(m.sloty) do
+    for _, x in ipairs(lista) do
+      if x.nr == 4 then ileWarstw.lekka = ileWarstw.lekka + 1 end
+      if x.nr == 5 then ileWarstw.ciezka = ileWarstw.ciezka + 1 end
+    end
+  end
+  local wagaT = m.waga > 0 and string.format("%.1f kg na sobie (z ocenionych)", m.waga / 1000) or ""
+  rysujWiersz(FIGURA[12], "", W.k("drugoplan") .. wagaT .. "<reset>", W.dlugosc(wagaT))
+  local karyT = string.format("lekka na %d, ciezka na %d z 11 slotow", ileWarstw.lekka, ileWarstw.ciezka)
+  rysujWiersz(FIGURA[13], "", W.k("drugoplan") .. karyT .. "<reset>", W.dlugosc(karyT))
+  wiersz("kary wg wiki", "lekka pelna do 33%, ciezka +66%; plytowa: -20% ataku", W.K.drugoplan)
+
+  -- bron
+  W.przegroda()
+  if #m.bronie == 0 then
+    wiersz("w rekach", "nic (nie widzialem jeszcze 'Trzymasz ...')", "grey")
+  end
+  for _, b in ipairs(m.bronie) do
+    local w = b.wiersz
+    local opis = W.skroc(bezPoswiaty(b.nazwa), 46)
+    if w and (tonumber(w.suma) or 0) > 0 then opis = opis .. "  suma " .. w.suma end
+    wiersz(b.reka == "oburacz" and "oburacz" or (b.reka and (b.reka .. " reka") or "w reku"), opis)
+    if w then
+      local typ = L.typBroni(w.typBroni, w.nazwa)
+      if typ then wiersz("", L.typSkrot(typ), W.K.drugoplan) end
+    end
+  end
+
+  -- nieocenione
+  if #m.nieocenione > 0 then
+    W.przegroda()
+    wiersz("nie oceniane", table.concat(m.nieocenione, ", "), W.K.uwaga)
+    wiersz("", "wpisz 'ocen [nazwa]' - wtedy stana na manekinie", W.K.drugoplan)
+  end
+
+  -- dziury i propozycje
+  if #m.dziury > 0 then
+    W.przegroda()
+    W.linia(W.k("akcent") .. "DZIURY W PANCERZU" .. "<reset>", 17)
+    for _, d in ipairs(m.dziury) do
+      local co
+      if d.puste then co = "nic"
+      elseif d.podSpodem then
+        local dop = {}
+        for _, b in ipairs(d.brakuje) do dop[#dop + 1] = DOPELNIACZ[b] or b end
+        co = "warstwa wyzej bez " .. table.concat(dop, " i ") .. " pod spodem"
+      else co = "tylko tunika/plaszcz - brak przeszywki, lekkiej i ciezkiej" end
+      wiersz(d.slot, co, W.K.zle)
+      for _, warstwa in ipairs(d.brakuje) do
+        local p = Z.propozycja(d.slot, warstwa, S.noszone)
+        if p then
+          local nazwa = W.skroc(bezPoswiaty(p.wiersz.nazwa), 36)
+          local reszta = W.skroc(skrotWarstwy(warstwa) .. " " .. p.ochrona .. "/14"
+                                 .. (p.skad and ("  " .. p.skad) or ""), W.WNETRZE - 6 - W.dlugosc(nazwa))
+          W.linia("    " .. W.k("wartosc") .. nazwa .. "<reset>  " .. W.k("drugoplan") .. reszta .. "<reset>",
+                  4 + W.dlugosc(nazwa) + 2 + W.dlugosc(reszta))
+        end
+      end
+    end
+    wiersz("", "wiki: najpierw tulow (35-40% ciosow), od najlzejszej", W.K.drugoplan)
+  end
+
+  -- uwagi
+  if #m.uwagi > 0 then
+    W.przegroda()
+    W.linia(W.k("akcent") .. "UWAGI" .. "<reset>", 5)
+    for _, u in ipairs(m.uwagi) do
+      local nazwa = W.skroc(bezPoswiaty(u.nazwa), 24)
+      wiersz(u.rodzaj, nazwa .. ": " .. u.tekst, W.K.uwaga)
+    end
+  end
+
+  W.przegroda()
+  local legenda = "warstwy: biel > ubr > przesz > lekka > ciezka > tunika > plaszcz > tarcza"
+  W.linia(W.k("drugoplan") .. legenda .. "<reset>", W.dlugosc(legenda))
+  W.stopka()
+end
+
+-- ===========================================================================
+-- Kronika ran
+-- ===========================================================================
+-- Zdania o ciosach w Ciebie, wszystkie z logow 11-16.09.2026 (patrz naglowek):
+--   A  "<Mob> uderza cie <bronia> w <czesc>, lecz jego bron przebijajac <A>,
+--       <B> i <C>, zatrzymuje sie na <D>."                       zatrzymany
+--   B  "..., lecz jego bron zatrzymuje sie na twoim <D>."          zatrzymany
+--   C  "..., lecz caly impet uderzenia wyparowany zostaje przez <X>."  wyparowany
+--   E  "<Mob> trafia cie <czym> w <czesc> nie wyrzadzajac ci zadnej krzywdy."  niegrozny
+--   F  "<Mob> <przyslowek> <czasownik> cie <bronia> trafiajac w <czesc>[, ...]."  trafiony
+--      "Uderzenie trafia cie w glowe lekko raniac." / "rani cie w korpus
+--       zostawiajac niewielka rane" / "raniac cie w <czesc>"
+--   U  "... probuje cie trafic, lecz udaje ci sie odskoczyc w bok unikajac ciosu."  unik
+--   P  "..., lecz szczesliwie parujesz je <bronia>."                 parowanie
+--   D  "<Mob> przebija sie przez twoja obrone!"                      przebicie (osobna linia,
+--       zapowiedz trafienia - liczona osobno, nie jako cios)
+-- W jednej linii bywa kilka zdan (takze o Twoich ciosach) - tniemy po
+-- kropkach i patrzymy na kazde z " cie " osobno.
+
+local ciosyDb = wl.baza.otworz{
+  nazwa = "wl_kronika", tabela = "ciosy",
+  pola = { czesc = "", wynik = "", przedmiot = "", ile = 0, kiedy = wl.baza.CZAS },
+  klucz = { "czesc", "wynik", "przedmiot" },
+  indeks = { "czesc" },
+}
+Z.ciosy = ciosyDb
+Z.sesja = {}           -- { [czesc .. "/" .. wynik .. "/" .. przedmiot] = ile }
+Z.sesjaOgolem = { ciosow = 0, unikow = 0, parowan = 0, przebic = 0 }
+
+local function bezTwoim(przedmiot)
+  return (txt.trim(przedmiot or ""):gsub("^twoi%a+%s+", ""):gsub("^twoj%a*%s+", ""))
+end
+
+-- Jedno zdanie -> rekord albo nil.
+function Z.rozbierzCios(zdanie)
+  zdanie = txt.clean(zdanie or "")
+  if zdanie == "" then return nil end
+  if zdanie:find("przebija sie przez twoja obrone", 1, true) then
+    return { wynik = "przebicie" }
+  end
+  if not zdanie:find(" cie ", 1, true) and not zdanie:find(" ci ", 1, true) then return nil end
+
+  if zdanie:find("unikajac ciosu", 1, true) or zdanie:find("udaje ci sie odskoczyc", 1, true)
+     or zdanie:find("udaje ci sie uniknac", 1, true) then
+    return { wynik = "unik" }
+  end
+  if zdanie:find("parujesz", 1, true) or zdanie:find("odbijasz", 1, true) then
+    return { wynik = "parowanie" }
+  end
+  if not zdanie:find(" cie ", 1, true) then return nil end
+
+  local czesc = zdanie:match("%s+w%s+([%a ]-),%s+lecz%s") or zdanie:match("trafiajac cie w%s+([%a ]+)")
+                or zdanie:match("trafiajac w%s+([%a ]+)") or zdanie:match("rani%a*%s+cie%s+w%s+([%a ]+)")
+                or zdanie:match("trafia cie w%s+([%a ]+)") or zdanie:match("%s+w%s+([%a ]-)%s+nie wyrzadzajac")
+  if czesc then
+    -- ogon "korpus nie wyrzadzajac..." / "korpus lekko raniac" - bierzemy
+    -- tylko poczatek, ktory jest czescia ciala
+    czesc = txt.trim(czesc)
+    local dwa = czesc:match("^(%a+%s+%a+)")
+    local jeden = czesc:match("^(%a+)")
+    if dwa and L.slotZCzesci(dwa) then czesc = dwa
+    elseif jeden and L.slotZCzesci(jeden) then czesc = jeden
+    else czesc = nil end
+  end
+  local slot = czesc and L.slotZCzesci(czesc) or nil
+  if not slot then return nil end
+
+  local r = { czesc = czesc, slot = slot }
+  local na = zdanie:match("zatrzymuje sie na%s+(.-)%.?$")
+  if na then
+    r.wynik = "zatrzymany"
+    r.przedmiot = bezTwoim(na)
+    local przebite = zdanie:match("przebijajac%s+(.-),%s+zatrzymuje sie")
+    if przebite then r.przebite = lup.rozdziel(przebite) end
+    return r
+  end
+  local przez = zdanie:match("wyparowany zostaje przez%s+(.-)%.?$")
+  if przez then
+    r.wynik = "wyparowany"
+    r.przedmiot = bezTwoim(przez)
+    return r
+  end
+  if zdanie:find("nie wyrzadzajac ci zadnej krzywdy", 1, true) then
+    r.wynik = "niegrozny"
+    return r
+  end
+  r.wynik = "trafiony"
+  return r
+end
+
+-- Cala linia -> lista rekordow (kazde zdanie osobno).
+function Z.rozbierzLinie(linia)
+  local out = {}
+  local tekst = txt.clean(linia or ""):gsub("^[>%s]+", "")
+  for zdanie in (tekst .. " "):gmatch("(.-[%.!])%s") do
+    local r = Z.rozbierzCios(zdanie)
+    if r then out[#out + 1] = r end
+  end
+  return out
+end
+
+local function kluczSesji(r)
+  return (r.slot or "-") .. "/" .. r.wynik .. "/" .. txt.norm(r.przedmiot or "")
+end
+
+function Z.zapiszCios(r)
+  if not r or not r.wynik then return end
+  if r.wynik == "przebicie" then Z.sesjaOgolem.przebic = Z.sesjaOgolem.przebic + 1
+  elseif r.wynik == "unik" then Z.sesjaOgolem.unikow = Z.sesjaOgolem.unikow + 1
+  elseif r.wynik == "parowanie" then Z.sesjaOgolem.parowan = Z.sesjaOgolem.parowan + 1
+  else Z.sesjaOgolem.ciosow = Z.sesjaOgolem.ciosow + 1 end
+  Z.licznik.ciosow = Z.licznik.ciosow + 1
+
+  local k = kluczSesji(r)
+  Z.sesja[k] = (Z.sesja[k] or 0) + 1
+
+  local przedmiot = txt.norm(r.przedmiot or ""):gsub("%s+otoczon%a*%s+.*$", "")
+  local kryteria = { czesc = r.slot or "-", wynik = r.wynik, przedmiot = przedmiot }
+  local byl = ciosyDb:jeden(kryteria)
+  if byl then
+    byl.ile = (tonumber(byl.ile) or 0) + 1
+    ciosyDb.silnik:aktualizuj(byl)
+  else
+    ciosyDb:dodaj{ czesc = kryteria.czesc, wynik = r.wynik, przedmiot = przedmiot, ile = 1 }
+  end
+end
+
+-- Zestawienie: per slot { ciosow, trafiony, zatrzymany, wyparowany, niegrozny,
+-- zatrzymujace = { {przedmiot, ile} } } + ogolem { unikow, parowan, przebic }.
+function Z.zestawienie(zakres)
+  local wiersze = {}
+  if zakres == "sesja" then
+    for k, ile in pairs(Z.sesja) do
+      local slot, wynik, przedmiot = k:match("^(.-)/(.-)/(.*)$")
+      wiersze[#wiersze + 1] = { czesc = slot, wynik = wynik, przedmiot = przedmiot, ile = ile }
+    end
+  else
+    wiersze = ciosyDb:wszystko()
+  end
+  local out = { sloty = {}, ogolem = { unikow = 0, parowan = 0, przebic = 0, ciosow = 0 } }
+  for _, w in ipairs(wiersze) do
+    local ile = tonumber(w.ile) or 0
+    if w.wynik == "unik" then out.ogolem.unikow = out.ogolem.unikow + ile
+    elseif w.wynik == "parowanie" then out.ogolem.parowan = out.ogolem.parowan + ile
+    elseif w.wynik == "przebicie" then out.ogolem.przebic = out.ogolem.przebic + ile
+    elseif w.czesc and w.czesc ~= "-" then
+      local s = out.sloty[w.czesc]
+      if not s then
+        s = { ciosow = 0, trafiony = 0, zatrzymany = 0, wyparowany = 0, niegrozny = 0, zatrzymujace = {} }
+        out.sloty[w.czesc] = s
+      end
+      s.ciosow = s.ciosow + ile
+      out.ogolem.ciosow = out.ogolem.ciosow + ile
+      s[w.wynik] = (s[w.wynik] or 0) + ile
+      if (w.wynik == "zatrzymany" or w.wynik == "wyparowany") and (w.przedmiot or "") ~= "" then
+        s.zatrzymujace[#s.zatrzymujace + 1] = { przedmiot = w.przedmiot, ile = ile, wynik = w.wynik }
+      end
+    end
+  end
+  for _, s in pairs(out.sloty) do
+    table.sort(s.zatrzymujace, function(a, b) return a.ile > b.ile end)
+  end
+  return out
+end
+
+-- Warstwa przedmiotu z kroniki (nazwa w miejscowniku) wg katalogu.
+local function warstwaPrzedmiotu(nazwa, wiersze)
+  local w = Z.wKatalogu(nazwa, wiersze)
+  if not w then return nil end
+  local _, warstwa = L.warstwa(w.typZbroi)
+  return warstwa, w
+end
+
+-- Rada wg wiki: ktory slot przepuszcza najwiecej i na czym sie zatrzymuje.
+function Z.rada(zest)
+  local najgorszy, udzial = nil, 0
+  for slot, s in pairs(zest.sloty) do
+    if s.ciosow >= 10 then
+      local u = s.trafiony / s.ciosow
+      if u > udzial then najgorszy, udzial = slot, u end
+    end
+  end
+  if not najgorszy or udzial < 0.5 then return nil end
+  local s = zest.sloty[najgorszy]
+  local wiersze = katalog()
+  local ostatnia = s.zatrzymujace[1]
+  local tekst = string.format("%s: %d%% ciosow przechodzi (%d z %d)", najgorszy, math.floor(udzial * 100 + 0.5), s.trafiony, s.ciosow)
+  if ostatnia then
+    local warstwa = warstwaPrzedmiotu(ostatnia.przedmiot, wiersze)
+    tekst = tekst .. "; zatrzymuje najczesciej " .. ostatnia.przedmiot
+            .. (warstwa and (" [" .. skrotWarstwy(warstwa) .. "]") or "")
+    if warstwa == "ubranie" or warstwa == "bielizna" or warstwa == "przeszywka" then
+      tekst = tekst .. " - wiki: doloz warstwe wyzej"
+    elseif warstwa == "ciezka zbroja" then
+      tekst = tekst .. " - wiki: ciosy staja na ciezkiej; mozna zdjac najciezsza i uzupelnic lzejsze"
+    end
+  else
+    tekst = tekst .. " - wiki: doloz warstwe (najpierw przeszywka/lekka)"
+  end
+  return tekst
+end
+
+function Z.pokazKronike(zakres)
+  local zest = Z.zestawienie(zakres)
+  local og = zest.ogolem
+  local podpis = string.format("%s%d ciosow, %d unikow, %d parowan", zakres == "sesja" and "ta sesja: " or "",
+                               og.ciosow, og.unikow, og.parowan)
+  W.naglowek("KRONIKA RAN", podpis)
+  W.pusta()
+  if og.ciosow == 0 and og.unikow == 0 and og.parowan == 0 then
+    W.linia(W.k("drugoplan") .. "Jeszcze nic nie zapisalem - kronika pisze sie sama podczas walki.<reset>", 66)
+    W.stopka()
+    return
+  end
+  -- kolumny: slot 13 | ciosy 7 | przeszlo 12 | stanelo 8 | najczesciej
+  local function kolumny(a, b, c, d, e, kolor)
+    local t = W.pole(a, 13) .. W.pole(b, 7) .. W.pole(c, 12) .. W.pole(d, 8) .. W.skroc(e, W.WNETRZE - 40)
+    W.linia("<" .. (kolor or W.K.wartosc) .. ">" .. t .. "<reset>", W.dlugosc(t))
+  end
+  kolumny("czesc", "ciosy", "przeszlo", "stanelo", "zatrzymuje najczesciej", W.K.etykieta)
+  local wiersze = katalog()
+  for _, s in ipairs(L.SLOTY) do
+    local st = zest.sloty[s.id]
+    if st then
+      local przeszlo = st.trafiony
+      local stanelo = (st.zatrzymany or 0) + (st.wyparowany or 0) + (st.niegrozny or 0)
+      local proc = st.ciosow > 0 and math.floor(przeszlo / st.ciosow * 100 + 0.5) or 0
+      local naj = {}
+      for i = 1, math.min(2, #st.zatrzymujace) do
+        local z = st.zatrzymujace[i]
+        local warstwa = warstwaPrzedmiotu(z.przedmiot, wiersze)
+        local slowa = L.slowa(z.przedmiot)
+        local krotko = slowa[#slowa] or z.przedmiot
+        if #slowa >= 2 then krotko = slowa[#slowa - 1] .. " " .. krotko end
+        naj[#naj + 1] = krotko .. (warstwa and (" [" .. skrotWarstwy(warstwa) .. "]") or "") .. " " .. z.ile
+      end
+      local kolor = (proc >= 70 and st.ciosow >= 10) and W.K.zle or nil
+      kolumny(s.nazwa, tostring(st.ciosow), string.format("%d (%d%%)", przeszlo, proc), tostring(stanelo),
+              table.concat(naj, ", "), kolor)
+    end
+  end
+  W.przegroda()
+  wiersz("obrona przebita", tostring(og.przebic) .. "  ('przebija sie przez twoja obrone!')", W.K.drugoplan)
+  local rada = Z.rada(zest)
+  if rada then
+    W.przegroda()
+    W.linia(W.k("akcent") .. "RADA<reset>", 4)
+    W.akapit(rada, 2, W.K.wartosc)
+  end
+  W.przegroda()
+  local legenda = "przeszlo = doszedl do ciala; stanelo = warstwa, wyparowanie albo niegrozny"
+  W.linia(W.k("drugoplan") .. legenda .. "<reset>", W.dlugosc(legenda))
+  W.stopka()
+end
+
+-- ===========================================================================
+-- Po "ocen": glos zbrojmistrza
+-- ===========================================================================
+-- Wolane z zbrojownia_ui po zapisie przedmiotu (r = rekord wl.ocen,
+-- wiersz = wpis z katalogu po zapisie). Zwraca liste linii (bez prefiksu),
+-- ktore ta funkcja tez wypisuje - lista jest do testow.
+
+local function porownajBron(w, moja)
+  local pola = { { "wywazenie", "wyw" }, { "skutecznosc", "sku" }, { "parowanie", "par" },
+                 { "szybkosc", "szyb" }, { "krytyczne", "kryt" } }
+  local czesci, lepsze, gorsze = {}, 0, 0
+  for _, p in ipairs(pola) do
+    local a, b = tonumber(w[p[1]]) or 0, tonumber(moja[p[1]]) or 0
+    if a > 0 and b > 0 then
+      -- BEZ "<" i ">": cecho traktuje "<cokolwiek>" jako znacznik koloru
+      -- i zjadloby "7<9<reset>" razem z reszta linii. Stad "7 vs 9" + kolor.
+      local kolor = W.K.drugoplan
+      if a > b then kolor, lepsze = W.K.dobrze, lepsze + 1
+      elseif a < b then kolor, gorsze = W.K.zle, gorsze + 1 end
+      czesci[#czesci + 1] = p[2] .. " <" .. kolor .. ">" .. a .. " vs " .. b .. "<reset>"
+    end
+  end
+  if #czesci == 0 then return nil end
+  return table.concat(czesci, "  "), lepsze, gorsze
+end
+
+function Z.poOcenie(r, wiersz, nowy)
+  Z.licznik.ocen = Z.licznik.ocen + 1
+  local linie = {}
+  if not r or not wiersz then return linie end
+  local function dodaj(l) linie[#linie + 1] = l end
+
+  -- 1. runy nazwy + poswiata
+  local runy = L.runy(wiersz.nazwa, wiersz.opis, wiersz.rodzaj)
+  local kawalki = {}
+  for _, x in ipairs(runy) do
+    local opis = x.cecha ~= "" and x.cecha or "wiki nie podaje efektu"
+    local kolor = (x.znak == "+") and W.K.dobrze or ((x.znak == "-") and W.K.zle or W.K.wartosc)
+    local znacznik = x.ukryta and " (UKRYTA, tylko w opisie)" or (x.potwierdzone and "" or " (nie potwierdzona opisem)")
+    kawalki[#kawalki + 1] = "<" .. kolor .. ">" .. x.slowo .. "<reset> = " .. opis .. W.k("drugoplan") .. znacznik .. "<reset>"
+  end
+  if #kawalki > 0 then dodaj("runy: " .. table.concat(kawalki, W.k("atrament") .. "  |  <reset>")) end
+  if L.ileMagicznych(runy) >= 2 then dodaj(W.k("drugoplan") .. L.UWAGA_DWIE_MAGIE .. "<reset>") end
+  local p = L.poswiata(wiersz.poswiata)
+  if p then
+    dodaj("poswiata: " .. wiersz.poswiata .. " = " .. W.k("wartosc") .. (p.zywiol or "?") .. "<reset>"
+          .. (p.mocWartosc and (W.k("drugoplan") .. "  moc " .. p.mocWartosc .. "/" .. L.MOC_MAX .. "<reset>") or ""))
+  end
+
+  -- 2. legenda z wiki
+  local u = L.unikat(wiersz.nazwa)
+  if u then
+    dodaj(W.k("tytul") .. "* LEGENDA<reset> (wiki): " .. W.skroc(L.unikatKrotko(u), 80))
+  end
+
+  -- 3. typ broni + porownanie z tym, co dzierzysz
+  if wiersz.rodzaj == "bron" then
+    local typ = L.typBroni(wiersz.typBroni, wiersz.nazwa)
+    if typ then
+      local t = "typ: " .. typ.dane.nazwa .. (typ.pewne and "" or " (domysl z nazwy)")
+      if not L.MOJE_TYPY[typ.id] then
+        t = t .. W.k("uwaga") .. "  ocena niepewna - nie Twoj typ broni (wiki: 2/3 oceny to bieglosc)<reset>"
+      end
+      dodaj(t)
+    end
+    for _, b in ipairs(Z.stan.ja.trzymane) do
+      local moja = Z.wKatalogu(b.nazwa)
+      if moja and moja.klucz ~= wiersz.klucz and (tonumber(moja.suma) or 0) > 0 then
+        local t, lepsze, gorsze = porownajBron(wiersz, moja)
+        if t then
+          local werdykt = lepsze > gorsze and W.k("dobrze") .. "lepsza" or (gorsze > lepsze and W.k("zle") .. "gorsza" or W.k("drugoplan") .. "podobna")
+          dodaj("vs " .. W.skroc(bezPoswiaty(moja.nazwa), 30) .. " (" .. (b.reka or "?") .. "): " .. t .. "  " .. werdykt .. "<reset>")
+        end
+      end
+    end
+  end
+
+  -- 4. zbroja: porownanie z tym, co nosisz na tej samej warstwie i slocie
+  if wiersz.rodzaj == "zbroja" and (tonumber(wiersz.ochronaWartosc) or 0) > 0 then
+    local nr, warstwa = L.warstwa(wiersz.typZbroi)
+    local sloty = L.sloty(wiersz.zakladaNa)
+    if nr and #sloty > 0 then
+      local m = Z.manekin("ja")
+      local porownane = {}
+      for _, id in ipairs(sloty) do
+        for _, x in ipairs(m.sloty[id] or {}) do
+          if x.nr == nr and x.wiersz.klucz ~= wiersz.klucz and not porownane[x.nazwa] then
+            porownane[x.nazwa] = true
+            local a, b = tonumber(wiersz.ochronaWartosc) or 0, x.ochrona
+            local kolor = a > b and W.K.dobrze or (a < b and W.K.zle or W.K.drugoplan)
+            dodaj("vs " .. W.skroc(bezPoswiaty(x.nazwa), 40) .. " (" .. skrotWarstwy(warstwa) .. ", " .. id .. "): ochrona <"
+                  .. kolor .. ">" .. a .. " vs " .. b .. "<reset>"
+                  .. (a > b and (" " .. W.k("dobrze") .. "lepsza<reset>") or (a < b and (" " .. W.k("zle") .. "gorsza<reset>") or "")))
+          end
+        end
+      end
+      if next(porownane) == nil then
+        local puste = {}
+        for _, id in ipairs(sloty) do
+          if #(m.sloty[id] or {}) == 0 then puste[#puste + 1] = id end
+        end
+        if #puste > 0 and m.noszone > 0 then
+          dodaj(W.k("dobrze") .. "zapelnilaby pusty slot: " .. table.concat(puste, ", ") .. "<reset>")
+        end
+      end
+    end
+  end
+
+  -- 5. ostrzezenia
+  local ostrz = {}
+  if (tonumber(wiersz.okresWartosc) or 0) > 0 and tonumber(wiersz.okresWartosc) <= 2 then
+    ostrz[#ostrz + 1] = "dogorywa (" .. tostring(wiersz.okresZakres) .. ")"
+  end
+  local dop, slowoDop = L.dopasowanie(wiersz.dopasowanie)
+  if dop and dop ~= 0 then ostrz[#ostrz + 1] = slowoDop .. " jak na ciebie (u kowala: dopasuj)" end
+  if (tonumber(wiersz.stanWartosc) or 0) > 0 and tonumber(wiersz.stanWartosc) <= 4 then
+    ostrz[#ostrz + 1] = "do naprawy (stan " .. wiersz.stanWartosc .. "/10)"
+  end
+  if (tonumber(wiersz.ocen) or 0) >= 2 then
+    local mn, mx = tonumber(wiersz.sumaMin) or 0, tonumber(wiersz.sumaMax) or 0
+    if mn > 0 and mn ~= mx then ostrz[#ostrz + 1] = "rozrzut ocen: suma " .. mn .. "-" .. mx .. " (wiki: ocena ma element losowy)" end
+    mn, mx = tonumber(wiersz.ochronaMin) or 0, tonumber(wiersz.ochronaMax) or 0
+    if mn > 0 and mn ~= mx then ostrz[#ostrz + 1] = "rozrzut ocen: ochrona " .. mn .. "-" .. mx end
+  end
+  if #ostrz > 0 then dodaj(W.k("uwaga") .. "uwaga: " .. table.concat(ostrz, "; ") .. "<reset>") end
+
+  for _, l in ipairs(linie) do
+    cecho("\n" .. PREFIKS .. l)
+  end
+  if #linie > 0 then cecho("\n") end
+  return linie
+end
+
+-- ===========================================================================
+-- Triggery (wszystkie obserwatory - czytaja, nic nie wysylaja)
+-- ===========================================================================
+
+local function trigger(spec)
+  spec.active = true
+  spec.obserwator = true
+  if wl.checkConflicts(spec) then wl.trigger(spec) end
+end
+
+trigger{
+  path = "/nowe/zbrojmistrz/noszone", name = "zbrojmistrz-noszone",
+  patterns = { { "regex", "^[> ]*Masz na sobie (.+)\\.$" } },
+  sample = "Masz na sobie zdobiony lodowy plaszcz otoczony delikatna szara poswiata, dluga lekka tunike, skorzany zdobiony pancerz otoczony nikla szara poswiata, starozytny wytrzymaly kaptur kolczy, grafitowa skorzana pare rekawiczek otoczona nikla szara poswiata i skorzana prosta koszule otoczona nikla szara poswiata.",
+  code = function()
+    local lista = Z.noszoneZLinii(rawget(_G, "line") or "")
+    if not lista then return end
+    Z.zanotujNoszone(lista, najemnikTeraz() and "najemnik" or "ja")
+  end,
+}
+
+trigger{
+  path = "/nowe/zbrojmistrz/trzymane", name = "zbrojmistrz-trzymane",
+  patterns = { { "regex", "^[> ]*Trzymasz (.+)\\.$" } },
+  sample = "Trzymasz oburacz dlugi widmowy miecz dwureczny otoczony delikatna czarna poswiata.",
+  code = function()
+    local lista = Z.trzymaneZLinii(rawget(_G, "line") or "")
+    if not lista or #lista == 0 then return end
+    Z.zanotujTrzymane(lista, najemnikTeraz() and "najemnik" or "ja")
+  end,
+}
+
+-- Kronika: linie z " cie " (ciosy, uniki, parowania) oraz zapowiedz
+-- przebicia obrony. Wzorzec jest szeroki (w logach 1,2% linii), a rozbior
+-- w kodzie decyduje, czy to cios - " cie " pada tez w "Gorzom wspiera cie
+-- w walce", ktore rozbior po prostu pomija.
+trigger{
+  path = "/nowe/zbrojmistrz/kronika", name = "zbrojmistrz-kronika",
+  patterns = {
+    { "regex", "^[> ]*.+ cie .+" },
+    { "regex", "^[> ]*.+ przebija sie przez twoja obrone!$" },
+  },
+  sample = "Wytatuowany wychudzony hobgoblin tnie cie zakrzywionym stalowym mieczem w korpus, lecz jego bron przebijajac masywny starozytny plaszcz otoczony nikla szara poswiata, dluga lekka tunike i skorzany zdobiony pancerz otoczony nikla szara poswiata, zatrzymuje sie na blekitnym lodowym aketonie otoczonym delikatna szara poswiata.",
+  code = function()
+    if najemnikTeraz() then return end
+    for _, r in ipairs(Z.rozbierzLinie(rawget(_G, "line") or "")) do
+      local ok, err = pcall(Z.zapiszCios, r)
+      if not ok then wl.warn("kronika: " .. tostring(err)) end
+    end
+  end,
+}
+
+-- ===========================================================================
+-- Komendy
+-- ===========================================================================
+
+wl.komenda{
+  komenda = "manekin", regex = "^manekin$", sample = "manekin",
+  grupa = "zbrojmistrz", opis = "co masz na sobie, warstwa po warstwie; dziury i co je zapelni",
+  code = function() Z.pokazManekin("ja") end,
+}
+
+wl.komenda{
+  komenda = "manekin najemnik", regex = "^manekin najemnik$", sample = "manekin najemnik",
+  grupa = "zbrojmistrz", opis = "to samo dla najemnika (po 'narozkaz inwentarz')",
+  code = function() Z.pokazManekin("najemnik") end,
+}
+
+wl.komenda{
+  komenda = "kronika", regex = "^kronika$", sample = "kronika",
+  grupa = "zbrojmistrz", opis = "kronika ran: gdzie trafiaja ciosy i na ktorej warstwie staja",
+  podkomendy = {
+    { "kronika sesja",       "tylko od ostatniego reload" },
+    { "kronika wyczysc",     "pyta, ile zapisow by przepadlo" },
+    { "kronika wyczysc tak", "kasuje trwala kronike (sesja zostaje)" },
+  },
+  code = function() Z.pokazKronike("ogolem") end,
+}
+
+wl.komenda{
+  komenda = "kronika [co]", regex = "^kronika (.+)$", sample = "kronika sesja", ukryta = true,
+  grupa = "zbrojmistrz", opis = "warianty komendy kronika (sesja / wyczysc)",
+  code = function()
+    local arg = txt.norm(matches[2] or "")
+    if arg == "sesja" then return Z.pokazKronike("sesja") end
+    if arg == "wyczysc" then
+      wl.info("to skasuje " .. ciosyDb:ile() .. " zapisow kroniki ran.")
+      cecho("\n    potwierdz: " .. W.k("komenda") .. "kronika wyczysc tak<reset>\n")
+      return
+    end
+    if arg == "wyczysc tak" then
+      local ile = ciosyDb:usun({})
+      wl.info("kronika ran wyczyszczona: " .. ile .. " zapisow")
+      return
+    end
+    wl.info("kronika: nie znam '" .. tostring(matches[2]) .. "' - jest: kronika, kronika sesja, kronika wyczysc")
+  end,
+}
+
+wl.komenda{
+  komenda = "wl zbrojmistrz", regex = "^wl zbrojmistrz$", sample = "wl zbrojmistrz",
+  grupa = "zbrojmistrz", opis = "stan zbrojmistrza: co pamieta, liczniki, ostatnie 'i'",
+  code = function()
+    W.naglowek("ZBROJMISTRZ", "stan")
+    W.pusta()
+    wiersz("na sobie", #Z.stan.ja.noszone .. " rzeczy" .. (Z.stan.ja.kiedy and ("  (z " .. tostring(Z.stan.ja.kiedy) .. ")") or "  - wpisz: i"))
+    local bronie = {}
+    for _, b in ipairs(Z.stan.ja.trzymane) do bronie[#bronie + 1] = b.nazwa .. " (" .. (b.reka or "?") .. ")" end
+    wiersz("w rekach", #bronie > 0 and table.concat(bronie, "; ") or "-")
+    wiersz("najemnik", #Z.stan.najemnik.noszone .. " rzeczy" .. (Z.stan.najemnik.kiedy and ("  (z " .. tostring(Z.stan.najemnik.kiedy) .. ")") or "  - narozkaz inwentarz"))
+    W.przegroda()
+    wiersz("linie 'i'", string.format("na sobie %d, w rekach %d, najemnika %d", Z.licznik.noszone, Z.licznik.trzymane, Z.licznik.najemnik))
+    wiersz("kronika", string.format("sesja: %d ciosow, %d unikow, %d parowan, %d przebic; trwale zapisow: %d",
+             Z.sesjaOgolem.ciosow, Z.sesjaOgolem.unikow, Z.sesjaOgolem.parowan, Z.sesjaOgolem.przebic, ciosyDb:ile()))
+    wiersz("po ocen", Z.licznik.ocen .. " x glos zbrojmistrza")
+    wiersz("baza", wl.baza.silnik())
+    W.przegroda()
+    W.linia(W.k("drugoplan") .. "komendy: manekin, manekin najemnik, kronika, kronika sesja, kronika wyczysc<reset>", 74)
+    W.stopka()
+  end,
+}
+
+end

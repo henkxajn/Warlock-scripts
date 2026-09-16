@@ -491,6 +491,13 @@ function ocen.przedmiot(linie)
       r.reka = "oburacz"
     end
   end
+  -- TYP BRONI podaje sama gra, w tym samym zdaniu o chwycie: "Zauwazasz, iz
+  -- ten MIECZ jest przystosowany...", "iz ta SZABLA...", "iz ten MLOT...".
+  -- W logach 11-16.09.2026: miecz 28x, szabla 6, mlot 6, maczuga 4, wlocznia 2,
+  -- topor 2, sztylet 1. To jedyne pewne zrodlo typu - rzeczownik z nazwy
+  -- ("gladius", "kafar", "partyzana") jest tylko domyslem (wl.legendy).
+  r.typBroni = tekst:match("Zauwazasz, iz t[ae]n?%s+(%a+)%s+jest przystosowan")
+
   r.typZbroi, r.zakladaNa = tekst:match("Jest to%s+(.-)%s+i zaklada sie na%s+(.-)%.")
 
   -- Poziom ochrony bywa WIELOSLOWNY ("chroni wyjatkowo zle przed...",

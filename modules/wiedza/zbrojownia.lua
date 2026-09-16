@@ -59,6 +59,14 @@ local przedmioty = wl.baza.otworz{
     reka = "", suma = 0,
     wywazenie = 0, skutecznosc = 0, parowanie = 0, szybkosc = 0, krytyczne = 0,
     statyOpis = "",
+    -- typ broni tak, jak nazywa go gra w zdaniu o chwycie ("ten miecz",
+    -- "ta szabla") - patrz wl.ocen; puste dla wpisow sprzed 17.09.2026
+    typBroni = "",
+    -- ROZRZUT OCEN. Wiki: ocena broni to w 2/3 bieglosc w danym typie,
+    -- w 1/3 ocena obiektu, plus element losowy - ta sama bron oceniona dwa
+    -- razy daje rozne slowa. Wpis nadpisuje sie ostatnia ocena, ale widelki
+    -- min-max zostaja, zeby bylo widac, na ile liczbie mozna ufac.
+    sumaMin = 0, sumaMax = 0, ochronaMin = 0, ochronaMax = 0,
     -- zbroja
     typZbroi = "", zakladaNa = "", ochrona = "", ochronaWartosc = 0,
     parowanieZbroi = "", parowanieZbroiWartosc = 0,
@@ -268,6 +276,17 @@ function zb.zapiszPrzedmiot(r)
   local byl = przedmioty:jeden{ klucz = r.klucz }
   local gdzie = zb.gdzieJestem()
 
+  -- widelki ocen (patrz schemat): 0 znaczy "brak oceny", nie "ocena zero"
+  local function widelki(nowa, staryMin, staryMax)
+    nowa = tonumber(nowa) or 0
+    staryMin, staryMax = tonumber(staryMin) or 0, tonumber(staryMax) or 0
+    if nowa == 0 then return staryMin, staryMax end
+    if staryMin == 0 then return nowa, math.max(nowa, staryMax) end
+    return math.min(nowa, staryMin), math.max(nowa, staryMax)
+  end
+  local sumaMin, sumaMax = widelki(r.suma, byl and byl.sumaMin, byl and byl.sumaMax)
+  local ochrMin, ochrMax = widelki(r.ochronaWartosc, byl and byl.ochronaMin, byl and byl.ochronaMax)
+
   przedmioty:zapisz{
     klucz = r.klucz,
     nazwa = r.nazwa or "",
@@ -296,6 +315,8 @@ function zb.zapiszPrzedmiot(r)
     szybkosc = stat(r, "Szybkosc"),
     krytyczne = stat(r, "Obrazenia krytyczne"),
     statyOpis = statyNaTekst(r),
+    typBroni = r.typBroni or (byl and byl.typBroni) or "",
+    sumaMin = sumaMin, sumaMax = sumaMax, ochronaMin = ochrMin, ochronaMax = ochrMax,
     typZbroi = r.typZbroi or "",
     zakladaNa = r.zakladaNa or "",
     ochrona = r.ochrona or "",
@@ -593,9 +614,16 @@ function zb.doPrzypomnienia(nazwy, terazS)
 end
 
 -- Czy ten wpis z katalogu zasluguje na uwage?
+--
+-- LEGENDA: rzecz z tabeli unikatow wiki (wl.legendy) przechodzi zawsze, tak
+-- jak UNIKAT od gry - gra nie mowi w "ocen" o "zwieksza odwage" ani "poprawia
+-- widzenie w ciemnosci", a wiki tak. Sprawdzane po nazwie, wiec dziala tez
+-- dla rzeczy, ktorych jeszcze nie ocenilismy (patrz wartoZabrac).
 function zb.warteUwagi(w)
   if not w then return false end
   if tonumber(w.unikalny) == 1 then return true, "UNIKAT" end
+  local legendy = rawget(wl, "legendy")
+  if legendy and legendy.unikat(w.nazwa) then return true, "LEGENDA" end
   if (tonumber(w.suma) or 0) >= zb.progi.suma then return true, "suma " .. w.suma end
   if (tonumber(w.ochronaWartosc) or 0) >= zb.progi.ochrona then
     return true, "ochrona " .. w.ochronaWartosc .. "/14"
@@ -653,13 +681,29 @@ function zb.wartoZabrac(mob)
           }
         end
       elseif not zGatunku then
-        nieocenione = nieocenione + 1
-        nazwy[#nazwy + 1] = z.nazwa or ""
+        -- Rzecz nieoceniona, ale z tabeli unikatow wiki: mowimy o niej jak
+        -- o wartej uwagi, z tym, co wie wiki, zamiast "nie ocenialem".
+        -- Wpis jest zastepczy (bez liczb), bo w katalogu go nie ma.
+        local legendy = rawget(wl, "legendy")
+        local legenda = legendy and legendy.unikat(z.nazwa or "")
+        if legenda then
+          warte[#warte + 1] = {
+            wpis = { nazwa = z.nazwa or "", wartosc = 0, klucz = "" },
+            powod = "LEGENDA", skad = z.skad, trafienie = z.trafienie or "dokladne",
+            uMoba = z.zrodlo or "", legenda = legenda,
+          }
+        else
+          nieocenione = nieocenione + 1
+          nazwy[#nazwy + 1] = z.nazwa or ""
+        end
       end
     end
   end
 
   table.sort(warte, function(a, b)
+    -- legendy z wiki na gorze, reszta po wartosci
+    local la, lb = a.powod == "LEGENDA", b.powod == "LEGENDA"
+    if la ~= lb then return la end
     return (tonumber(a.wpis.wartosc) or 0) > (tonumber(b.wpis.wartosc) or 0)
   end)
   return {

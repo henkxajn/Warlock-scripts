@@ -127,6 +127,16 @@ P.BRAMA_PAMIEC_S = 180
 P.PRZYLOT_S = 120
 -- Komenda wysiadania - alias gracza ("wyjdz z zeppelina;zejdz z balonu;").
 P.WYSIADKA = "/y"
+-- Kowal / platnerz (GMCP usluga = 2). Komendy z wiki Warlocka (wiedza/
+-- sprzet-wiki.md, "Starzenie i zuzywanie sie"): "napraw wszystkie zbroje"
+-- i "naostrz wszystkie bronie" oddaja hurtowo, "odbierz zbroje" / "odbierz
+-- bronie" upewniaja, ze nic nie zostalo u rzemieslnika. W logach uzytkownika
+-- pada tylko "naostrz szable" (6x) i "odbierz wszystko" (1x) - forma
+-- "wszystkie" NIE jest sprawdzona w grze. Pierwsze nacisniecie oddaje,
+-- drugie w ciagu P.KOWAL_ODBIOR_S odbiera.
+P.KOWAL_ODDANIE = { "napraw wszystkie zbroje", "naostrz wszystkie bronie" }
+P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie" }
+P.KOWAL_ODBIOR_S = 15 * 60
 -- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
 P.NA_POKLADZIE = { "kosz" }
 
@@ -143,10 +153,11 @@ P.stan = {
   strzelanie = nil, -- { czas = t }  po serii komend do bramy - czekamy na sukces
   pojazd = nil,     -- { rodzaj = "balon"|"zeppelin", czas = t }  wsiedlismy klawiszem
   przylot = nil,    -- { czas = t }  kapitan krzyknal "Dolecielismy"
+  kowal = nil,      -- { czas = t, idLokacji = id }  oddalismy rzeczy do naprawy
   ostatniaPodpowiedz = nil,
 }
 P.licznik = { nacisniec = 0, bram = 0, picia = 0, balonow = 0, wysiadek = 0, tablic = 0, wyjsc = 0,
-              pustych = 0, nauczonoBram = 0, nauczonoWody = 0 }
+              pustych = 0, nauczonoBram = 0, nauczonoWody = 0, kowali = 0, odbiorow = 0 }
 
 local function teraz()
   return os.time()
@@ -320,12 +331,24 @@ function P.akcja()
              opis = zrodlo and ("pijecie oboje " .. zrodlo) or "pijesz (f); najemnik, gdy poznam zrodlo" }
   end
 
-  -- 5. tablica ogloszen
+  -- 5. kowal / platnerz: oddaj do naprawy, a drugim nacisnieciem odbierz.
+  --    Odbior tylko w TEJ SAMEJ lokacji i tylko chwile po oddaniu - w innej
+  --    kuzni klawisz znow oddaje.
+  if S.lokacja.usluga == P.USLUGA.KOWAL then
+    local k = S.kowal
+    if k and (t - k.czas) <= P.KOWAL_ODBIOR_S and k.idLokacji == S.lokacja.id then
+      return { co = "odbior", komendy = P.KOWAL_ODBIOR, opis = "odbierz zbroje i bronie od kowala" }
+    end
+    return { co = "kowal", komendy = P.KOWAL_ODDANIE,
+             opis = "napraw wszystkie zbroje + naostrz wszystkie bronie (drugi raz: odbierz)" }
+  end
+
+  -- 6. tablica ogloszen
   if S.lokacja.usluga == P.USLUGA.TABLICA then
     return { co = "tablica", komendy = { "przejrzyj" }, opis = "przejrzyj tablice" }
   end
 
-  -- 6. wyjscie nazwane
+  -- 7. wyjscie nazwane
   local w = P.wyjscieNazwane()
   if w then
     return { co = "wyjscie", komendy = { w }, opis = "wyjscie: " .. w }
@@ -373,7 +396,7 @@ function P.nacisnij()
   local a = P.akcja()
   if not a then
     P.licznik.pustych = P.licznik.pustych + 1
-    podpowiedz("nic podrecznego w tej lokacji (brama / woda / balon / tablica / wyjscie nazwane)")
+    podpowiedz("nic podrecznego w tej lokacji (brama / woda / balon / kowal / tablica / wyjscie nazwane)")
     return nil
   end
   local t = teraz()
@@ -395,6 +418,12 @@ function P.nacisnij()
     P.stan.picie = { czas = t, dopowiedziano = a.zrodlo ~= nil }
   elseif a.co == "tablica" then
     P.licznik.tablic = P.licznik.tablic + 1
+  elseif a.co == "kowal" then
+    P.licznik.kowali = P.licznik.kowali + 1
+    P.stan.kowal = { czas = t, idLokacji = P.stan.lokacja.id }
+  elseif a.co == "odbior" then
+    P.licznik.odbiorow = P.licznik.odbiorow + 1
+    P.stan.kowal = nil
   elseif a.co == "wyjscie" then
     P.licznik.wyjsc = P.licznik.wyjsc + 1
   end
@@ -701,8 +730,8 @@ wl.komenda{
     W.przegroda()
     local Lc = P.licznik
     W.wiersz("nacisniec", tostring(Lc.nacisniec))
-    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d/%d, tablice %d, wyjscia %d, pustych %d",
-      Lc.bram, Lc.picia, Lc.balonow, Lc.wysiadek, Lc.tablic, Lc.wyjsc, Lc.pustych))
+    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d/%d, kowal %d/%d, tablice %d, wyjscia %d, pustych %d",
+      Lc.bram, Lc.picia, Lc.balonow, Lc.wysiadek, Lc.kowali, Lc.odbiorow, Lc.tablic, Lc.wyjsc, Lc.pustych))
     W.wiersz("nauczone dzis", string.format("bram %d, zrodel wody %d", Lc.nauczonoBram, Lc.nauczonoWody))
     local wszystkie = pamiec:wszystko()
     if #wszystkie > 0 then

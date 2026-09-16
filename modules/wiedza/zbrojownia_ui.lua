@@ -202,6 +202,18 @@ local function kartaPrzedmiotu(x)
       end
     end
     W.ozdobnik("suma " .. x.suma, W.K.tytul)
+    -- Typ broni wg gry ("ten miecz") i jego miejsce w tabeli wiki - bo
+    -- "szybki mlot" jest wolniejszy od "wolnego sztyletu": szybkosc jest
+    -- wzgledna dla typu. Do tego uczciwe "ocena niepewna", gdy to nie Twoj
+    -- typ (wiki: 2/3 oceny to bieglosc w danej broni).
+    local legendy = rawget(wl, "legendy")
+    local typ = legendy and legendy.typBroni(x.typBroni, x.nazwa)
+    if typ then
+      W.wiersz("typ", typ.dane.nazwa .. (typ.pewne and "" or "  (domysl z nazwy)")
+               .. (legendy.MOJE_TYPY[typ.id] and "" or "   - nie Twoj typ: ocena niepewna"),
+               legendy.MOJE_TYPY[typ.id] and nil or W.K.uwaga)
+      W.wiersz("", legendy.typSkrot(typ), W.K.drugoplan)
+    end
     W.przegroda()
   end
 
@@ -239,7 +251,42 @@ local function kartaPrzedmiotu(x)
   end
   W.wiersz("wartosc", cena(x.wartosc), W.K.tytul)
   if (x.reka or "") ~= "" then W.wiersz("chwyt", chwyt(x.reka)) end
-  if (x.poswiata or "") ~= "" then W.wiersz("poswiata", x.poswiata, "green_yellow") end
+  if (x.poswiata or "") ~= "" then
+    -- kolor poswiaty -> zywiol (wiki): blekitna = powietrze, czarna = smierc,
+    -- szara/teczowa = magia nie-zywiolowa
+    local legendy = rawget(wl, "legendy")
+    local p = legendy and legendy.poswiata(x.poswiata)
+    W.wiersz("poswiata", x.poswiata .. (p and p.zywiol and ("   = " .. p.zywiol
+             .. (p.mocWartosc and (", moc " .. p.mocWartosc .. "/" .. legendy.MOC_MAX) or "")) or ""), "green_yellow")
+  end
+
+  -- --- runy nazwy i legenda (wiedza z wiki, wl.legendy) --------------------
+  local legendy = rawget(wl, "legendy")
+  if legendy then
+    local runy = legendy.runy(x.nazwa, x.opis, x.rodzaj)
+    if #runy > 0 then
+      W.przegroda()
+      W.linia(W.k("akcent") .. "RUNY NAZWY" .. "<reset>" .. W.k("drugoplan") .. "   (przymiotnik -> cecha wg wiki)<reset>", 10 + 32)
+      for _, r in ipairs(runy) do
+        local kolor = (r.znak == "+") and W.K.dobrze or ((r.znak == "-") and W.K.zle or W.K.wartosc)
+        local opis = r.cecha ~= "" and r.cecha or "wiki nie podaje efektu"
+        if r.ukryta then opis = opis .. "   UKRYTA - tylko w opisie, nie w nazwie"
+        elseif not r.potwierdzone then opis = opis .. "   (nie potwierdzona opisem)" end
+        W.wiersz(r.slowo, W.skroc(opis, 58), kolor)
+      end
+      if legendy.ileMagicznych(runy) >= 2 then W.wiersz("", legendy.UWAGA_DWIE_MAGIE, W.K.drugoplan) end
+    end
+    local u = legendy.unikat(x.nazwa)
+    if u then
+      W.przegroda()
+      W.linia(W.k("tytul") .. "* LEGENDA" .. "<reset>" .. W.k("drugoplan") .. "   (spis unikatow z wiki)<reset>", 9 + 27)
+      if u.unikat == true then W.wiersz("unikat", "prawdziwy unikat wg wiki", W.K.tytul) end
+      if u.typ then W.wiersz("typ wg wiki", u.typ) end
+      if u.miejsce then W.wiersz("skad", W.skroc(u.miejsce, 58)) end
+      if u.info then W.akapit(u.info, 2, W.K.wartosc) end
+      if u.katalog and u.zrodlo then W.akapit("wiki: '" .. u.nazwa .. "'; " .. u.zrodlo, 2) end
+    end
+  end
 
   -- --- efekty -------------------------------------------------------------
   local efekty = tostring(x.efekty or "")
@@ -283,7 +330,14 @@ local function kartaPrzedmiotu(x)
       W.wiersz(i == 1 and "gdzie" or "", W.skroc(opis, 68))
     end
   end
-  W.wiersz("ocenione", x.ocen .. " x", "grey")
+  -- Rozrzut ocen: ta sama bron oceniona dwa razy daje rozne slowa (wiki:
+  -- 2/3 bieglosc, 1/3 ocena obiektu, plus los). Widelki mowia, na ile ufac.
+  local rozrzut = ""
+  local sMin, sMax = tonumber(x.sumaMin) or 0, tonumber(x.sumaMax) or 0
+  local oMin, oMax = tonumber(x.ochronaMin) or 0, tonumber(x.ochronaMax) or 0
+  if sMin > 0 and sMin ~= sMax then rozrzut = "   suma " .. sMin .. "-" .. sMax .. " (rozrzut ocen)" end
+  if oMin > 0 and oMin ~= oMax then rozrzut = rozrzut .. "   ochrona " .. oMin .. "-" .. oMax .. " (rozrzut ocen)" end
+  W.wiersz("ocenione", x.ocen .. " x" .. rozrzut, "grey")
 
   if (x.opis or "") ~= "" then
     W.przegroda()
@@ -393,6 +447,17 @@ wl.blok.nasluchuj{
     end
 
     if podglad.wlaczony then pokazRozbior(r) end
+
+    -- Glos zbrojmistrza (modules/zbrojmistrz.lua): runy nazwy, poswiata,
+    -- legenda z wiki, porownanie z tym, co dzierzysz, ostrzezenia. Szukany
+    -- w chwili wywolania - stoi w enabled.lua PO tym module.
+    if ok2 and wiersz then
+      local Zm = rawget(wl, "zbrojmistrz")
+      if Zm and Zm.poOcenie then
+        local ok4, err4 = pcall(Zm.poOcenie, r, wiersz, nowy)
+        if not ok4 then wl.warn("zbrojmistrz: " .. tostring(err4)) end
+      end
+    end
 
     -- ILE NAS TO KOSZTOWALO.
     --
@@ -590,6 +655,14 @@ local specZabicia = {
         if x.trafienie == "gatunkowe" then
           cecho(string.format("\n        " .. W.k("drugoplan") .. "^ u innego %s: %s<reset>",
             wl.lup.gatunek(mob), W.skroc(x.uMoba, 46)))
+        end
+        -- Rzecz z tabeli unikatow wiki: gra w "ocen" nie powie "zwieksza
+        -- odwage" ani "poprawia widzenie w ciemnosci" - wiki tak.
+        local legendy = rawget(wl, "legendy")
+        local u = x.legenda or (legendy and legendy.unikat(x.wpis.nazwa))
+        if u then
+          cecho(string.format("\n        " .. W.k("tytul") .. "* wiki:<reset> " .. W.k("wartosc") .. "%s<reset>",
+            W.skroc(legendy.unikatKrotko(u), 70)))
         end
       end
       if wynik.nieocenione > 0 then

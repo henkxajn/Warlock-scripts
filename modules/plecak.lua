@@ -313,9 +313,33 @@ local RODZAJ_NA_KATEGORIE = { bron = "bronie", zbroja = "zbroje", bizuteria = "b
 --   splugawiony  true/false
 --   kategoria  id z P.KATEGORIE
 --   kolor      kolor nazwy (monety wg kruszcu, inaczej nil = kolor kategorii)
---   dopisek    "S10" (Suma broni) / "O7" (ochrona zbroi) / gatunek ziola
+--   dopisek    "S10" (Suma broni) / "O7" (ochrona zbroi) / gatunek ziola /
+--              wielkosc kamienia "9/11" / dzialanie mikstury ("mana")
+--   legenda    true, gdy rzecz jest w tabeli unikatow wiki (wl.legendy) - "*"
 --   skad       "zielnik" / "zbrojownia" / "slowa" / "wskazowka" / "monety" / nil
 function P.rzecz(fragment, wskazowka)
+  local r = P.rzeczBezWiedzy(fragment, wskazowka)
+  -- Wiedza z wiki (wl.legendy), dokladana po klasyfikacji: nie zmienia
+  -- kategorii, tylko dopisuje. Modul dziala tez bez legend.
+  local Lg = rawget(wl, "legendy")
+  if Lg then
+    if Lg.unikat(r.nazwa) then r.legenda = true end
+    if not r.dopisek then
+      if r.kategoria == "klejnoty" then
+        -- 11 stopni wielkosci kamienia (wiki) - cena zalezy od wielkosci
+        local stopien = Lg.kamien(r.nazwa)
+        if stopien then r.dopisek = stopien .. "/" .. Lg.KAMIENIE_MAX end
+      elseif r.kategoria == "magia" or r.kategoria == "inne" then
+        -- kolor mikstury -> co robi (czerwona = kondycja, blekitna = mana...)
+        local efekt = Lg.mikstura(r.nazwa)
+        if efekt then r.dopisek = efekt end
+      end
+    end
+  end
+  return r
+end
+
+function P.rzeczBezWiedzy(fragment, wskazowka)
   local ile, bezLiczby, ileTekst = P.ilosc(txt.clean(fragment))
   local nazwa, poswiata = odetnijPoswiate(bezLiczby)
   local r = {
@@ -423,6 +447,7 @@ P.KP = {
   liczba   = "grey",           -- x2, wiele, stos
   dopisek  = "dark_khaki",     -- S10, O7
   splug    = "dark_orange",    -- "!" przy splugawionym
+  legenda  = "gold",           -- "*" przy rzeczy z tabeli unikatow wiki (wl.legendy)
   nazwa    = "antique_white",  -- nazwy przedmiotow
   gatunek  = "spring_green",   -- gatunek ziola
   trujace  = "firebrick",
@@ -638,10 +663,13 @@ local function blokKategorii(k, rzeczy, cw)
     if rz.dopisek and rz.kategoria ~= "ziola" then szerDopisku = math.max(szerDopisku, W.dlugosc(rz.dopisek)) end
     szerLiczby = math.max(szerLiczby, W.dlugosc(liczbaTekst(rz)))
   end
-  local PRAWE = 2 + (szerDopisku > 0 and (szerDopisku + 1) or 0) + (szerLiczby > 0 and (szerLiczby + 1) or 0)
+  -- Trzy znaczniki: "~" poswiata (w jej kolorze), "!" splugawienie,
+  -- "*" legenda z wiki (rzecz z tabeli unikatow - patrz wl.legendy).
+  local PRAWE = 3 + (szerDopisku > 0 and (szerDopisku + 1) or 0) + (szerLiczby > 0 and (szerLiczby + 1) or 0)
   for _, rz in ipairs(rzeczy) do
     local znaczniki = (rz.poswiata and kol(rz.poswiata, "~") or " ")
                       .. (rz.splugawiony and kol(KP.splug, "!") or " ")
+                      .. (rz.legenda and kol(KP.legenda, "*") or " ")
     local prawa = znaczniki
     if szerDopisku > 0 then
       local d = (rz.kategoria ~= "ziola" and rz.dopisek) or ""

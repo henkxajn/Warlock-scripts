@@ -327,6 +327,28 @@ ok(P.akcja().co == "tablica" and P.akcja().komendy[1] == "przejrzyj", "usluga 5 
 P.lokacjaZ({ id = "brama-i-woda", nazwa = "Rynek.", wyjscia = { "polnoc", "kuznia" }, drzwi = {}, usluga = 0 })
 ok(P.akcja().co == "wyjscie" and P.akcja().komendy[1] == "kuznia", "wyjscie nazwane 'kuznia'")
 
+-- kowal (usluga 2, wg mapper.lua paczki): oddaj, potem odbierz
+P.lokacjaZ({ id = "kuznia1", nazwa = "Kuznia.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 2 })
+local a = P.akcja()
+ok(a and a.co == "kowal" and a.komendy[1] == "napraw wszystkie zbroje" and a.komendy[2] == "naostrz wszystkie bronie",
+   "usluga 2 -> napraw wszystkie zbroje + naostrz wszystkie bronie")
+wyczysc()
+P.nacisnij()
+ok(wyslane[#wyslane] == "napraw wszystkie zbroje;naostrz wszystkie bronie", "klawisz u kowala wysyla oba naraz")
+a = P.akcja()
+ok(a and a.co == "odbior" and a.komendy[1] == "odbierz zbroje" and a.komendy[2] == "odbierz bronie",
+   "drugie nacisniecie w tej samej kuzni -> odbierz zbroje i bronie")
+P.lokacjaZ({ id = "kuznia2", nazwa = "Inna kuznia.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 2 })
+ok(P.akcja().co == "kowal", "w innej kuzni klawisz znow oddaje, nie odbiera")
+P.lokacjaZ({ id = "kuznia1", nazwa = "Kuznia.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 2 })
+ok(P.akcja().co == "odbior", "powrot do pierwszej kuzni w oknie czasu -> odbior")
+P.nacisnij()
+ok(wyslane[#wyslane] == "odbierz zbroje;odbierz bronie", "odbior wyslany")
+ok(P.akcja().co == "kowal", "po odbiorze klawisz znow oddaje")
+P.stan.kowal = { czas = os.time() - P.KOWAL_ODBIOR_S - 1, idLokacji = "kuznia1" }
+ok(P.akcja().co == "kowal", "stary odbior (po oknie) nie obowiazuje")
+P.stan.kowal = nil
+
 -- zmiana lokacji gasi kontekst
 linia("Brama prowadzaca na polnoc jest zamknieta.")
 linia("Czerwony ogromny balon laduje nieopodal.")
