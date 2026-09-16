@@ -23,7 +23,7 @@
 --     "Czerwony ogromny balon laduje nieopodal."        -> balon
 --     "Kolorowy zeppelin nadlatuje i zgrabnie laduje"   -> zeppelin
 --     "Pijesz wode z misy." / "Pijesz wode ze zrodelka." / "...wyciagasz ze
---     studni"                                          -> nazwa zrodla wody
+--     studni" / "Czerpiesz troche wody ze studni"      -> nazwa zrodla wody
 --   Wszystkie brzmienia przepisane z logow 11-16.09.2026; liczby w kodzie.
 --
 -- CO ROBI KLAWISZ (pierwsza pasujaca pozycja)
@@ -634,12 +634,19 @@ trigger{
   -- zamiast "ze?" - zaslepka rex nie zna "?", a te dwa nie nakladaja sie
   -- ("ze zrodelka" nie zaczyna sie od "z "). Wszystkie formy z 21 logow:
   -- z misy (10), ze zrodelka (3), z jeziorka (3), z buklaka (3, odsiew w kodzie).
+  -- Studnia ma DWA brzmienia: z lina i wiadrem ("Nachylasz sie i za pomoca
+  -- liny wyciagasz ze studni wiadro z woda...", 34x) oraz na placu
+  -- w Impur-kir "Czerpiesz troche wody ze studni i zaspokajasz swoje
+  -- pragnienie." (3x, log 2026-09-16#20-15-00 fiz. 5641 - klawisz wyslal "f",
+  -- gra odpowiedziala, a zestaw nie nauczyl sie niczego).
   patterns = {
     { "regex", "^[> ]*Pijesz wode (z .+)\\.$" },
     { "regex", "^[> ]*Pijesz wode (ze .+)\\.$" },
     { "regex", "^[> ]*Pijesz troche wody (z .+)\\.$" },
     { "regex", "^[> ]*Pijesz troche wody (ze .+)\\.$" },
     { "regex", "^[> ]*Nachylasz sie i za pomoca liny wyciagasz (ze studni) wiadro" },
+    { "regex", "^[> ]*Czerpiesz troche wody (z .+) i zaspokajasz swoje pragnienie\\.$" },
+    { "regex", "^[> ]*Czerpiesz troche wody (ze .+) i zaspokajasz swoje pragnienie\\.$" },
   },
   sample = "Pijesz wode z misy.",
   code = function()

@@ -234,6 +234,15 @@ rowne(ostatnie(), "narozkaz napij sie ze zrodelka", "rozkaz: napij sie ze zrodel
 wyczysc(); P.nacisnij()
 rowne(ostatnie(), "f;narozkaz napij sie ze zrodelka", "zrodelko drugi raz: oboje od razu")
 
+-- studnia na placu w Impur-kir: trzecie brzmienie (log 2026-09-16#20-15-00,
+-- fiz. 5641) - "Czerpiesz troche wody ze studni i zaspokajasz swoje pragnienie."
+P.lokacjaZ({ id = "plac-impur", nazwa = "Na placu w Impur-kir.", wyjscia = { "polnoc", "wschod", "poludnie", "zachod" }, drzwi = {}, usluga = 6 })
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f", "plac Impur-kir: klawisz wysyla f")
+linia("Czerpiesz troche wody ze studni i zaspokajasz swoje pragnienie.")
+rowne(P.znane("woda"), "ze studni", "'Czerpiesz troche wody ze studni' -> 'ze studni'")
+rowne(ostatnie(), "narozkaz napij sie ze studni", "rozkaz po czerpaniu: napij sie ze studni")
+
 -- buklak jest w plecaku, nie w lokacji
 P.lokacjaZ({ id = "las", nazwa = "Las.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 6 })
 wyczysc(); P.nacisnij()
@@ -365,6 +374,8 @@ ok(not lapie("podreczny-balon-laduje", "Czujesz jak silny podmuch wiatru uderza 
 ok(lapie("podreczny-picie", "Pijesz wode z jeziorka."), "pijesz z jeziorka")
 ok(lapie("podreczny-picie", "Pijesz wode ze zrodelka."), "pijesz ZE zrodelka (log 16.09)")
 ok(lapie("podreczny-picie", "> Pijesz wode ze zrodelka."), "pijesz ze zrodelka z przyklejonym promptem")
+ok(lapie("podreczny-picie", "Czerpiesz troche wody ze studni i zaspokajasz swoje pragnienie."), "czerpiesz ze studni (plac Impur-kir)")
+ok(not lapie("podreczny-picie", "Czerpiesz troche wody ze studni, ale jest metna."), "inne zdanie o czerpaniu NIE lapie (nie zgadujemy brzmienia)")
 ok(lapie("podreczny-picie", "Pijesz troche wody z niewielkiego buklaka, oprozniajac go zupelnie."), "pijesz z buklaka (lapie, odsiew w kodzie)")
 ok(not lapie("podreczny-picie", "Wypiles juz tak duzo, ze nie masz ochoty ani na krople wiecej!"), "'Wypiles juz' NIE lapie")
 ok(not lapie("podreczny-picie", "Nie chce ci sie pic i jestes najedzony."), "'Nie chce ci sie pic' NIE lapie")
