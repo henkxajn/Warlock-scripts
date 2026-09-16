@@ -219,6 +219,21 @@ linia("Nachylasz sie i za pomoca liny wyciagasz ze studni wiadro z woda. Przykla
 rowne(P.znane("woda"), "ze studni", "studnia -> 'ze studni'")
 rowne(ostatnie(), "narozkaz napij sie ze studni", "rozkaz: napij sie ze studni")
 
+-- zrodelko: przyimek "ZE" (log 16.09.2026, Lesne zrodelko - GMCP dalo
+-- usluga = 6, klawisz wyslal "f", gra odpowiedziala "Pijesz wode ze zrodelka."
+-- i na tym sie konczylo: wzorzec "(z .+)" nie lapal "ze", najemnik nigdy nie
+-- dostal rozkazu, a "wl podreczny" pokazywalo "zrodlo nieznane")
+P.lokacjaZ({ id = "$1$$pleg8zJVhK8sQ3QNTtGxk/", nazwa = "Lesne zrodelko.", wyjscia = { "poludniowy-wschod" }, drzwi = {}, usluga = 6 })
+a = P.akcja()
+ok(a and a.co == "woda" and a.zrodlo == nil, "zrodelko: woda z GMCP, zrodlo jeszcze nieznane")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f", "zrodelko: klawisz wysyla f")
+linia("Pijesz wode ze zrodelka.")
+rowne(P.znane("woda"), "ze zrodelka", "zrodelko -> 'ze zrodelka' (przyimek 'ze')")
+rowne(ostatnie(), "narozkaz napij sie ze zrodelka", "rozkaz: napij sie ze zrodelka")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f;narozkaz napij sie ze zrodelka", "zrodelko drugi raz: oboje od razu")
+
 -- buklak jest w plecaku, nie w lokacji
 P.lokacjaZ({ id = "las", nazwa = "Las.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 6 })
 wyczysc(); P.nacisnij()
@@ -348,6 +363,8 @@ ok(not lapie("podreczny-balon-laduje", "Balon wlatuje w chmure. Momentalnie prze
 ok(not lapie("podreczny-balon-laduje", "Czujesz jak silny podmuch wiatru uderza w balon. Wszystko zaczyna sie trzasc."),
    "'uderza w balon' NIE lapie")
 ok(lapie("podreczny-picie", "Pijesz wode z jeziorka."), "pijesz z jeziorka")
+ok(lapie("podreczny-picie", "Pijesz wode ze zrodelka."), "pijesz ZE zrodelka (log 16.09)")
+ok(lapie("podreczny-picie", "> Pijesz wode ze zrodelka."), "pijesz ze zrodelka z przyklejonym promptem")
 ok(lapie("podreczny-picie", "Pijesz troche wody z niewielkiego buklaka, oprozniajac go zupelnie."), "pijesz z buklaka (lapie, odsiew w kodzie)")
 ok(not lapie("podreczny-picie", "Wypiles juz tak duzo, ze nie masz ochoty ani na krople wiecej!"), "'Wypiles juz' NIE lapie")
 ok(not lapie("podreczny-picie", "Nie chce ci sie pic i jestes najedzony."), "'Nie chce ci sie pic' NIE lapie")

@@ -552,6 +552,8 @@ zb.progi = {
   wartosc = 100000,   -- 4 zlote monety
   nieocenione = 1,    -- od ilu nieznanych rzeczy warto powiedziec "nie wiem"
   przypomnienieS = 30 * 60,  -- o tej samej nieocenionej rzeczy - raz na pol godziny
+  okazy = 2,          -- u ilu ROZNYCH okazow gatunku trzeba widziec rzecz, zeby
+                      -- przypisac ja calemu gatunkowi (patrz zb.coWypadaZ)
 }
 
 -- ===========================================================================
@@ -713,6 +715,66 @@ local function trafiaWZrodlo(zrodlo, zapytanie)
   return false
 end
 
+-- Zostawia z trafien gatunkowych tylko te rzeczy, ktore widziano u co
+-- najmniej zb.progi.okazy ROZNYCH okazow gatunku. Trafienia dokladne
+-- i szukane przechodza bez zmian.
+--
+-- Okaz = zrodlo wiersza z dokladnoscia do przypadka: "Wielki potezny
+-- minotaur" (walka), "wielki potezny minotaur" (oglad) i "wielkiego poteznego
+-- minotaura" (rozklad) to ten sam mob - laczy je wl.lup.toSamo, tak jak
+-- wszedzie indziej w tym module. Bez tego jeden boss ogladniety i pochowany
+-- liczylby sie za dwoch.
+function zb.odsiejJednookazowe(wiersze)
+  local prog = tonumber(zb.progi.okazy) or 1
+  if prog <= 1 then return wiersze end
+
+  -- rdzen przedmiotu -> { ile = rozne okazy, kubelki = { rdzen okazu -> zrodla } }
+  --
+  -- toSamo porownuje slowo po slowie i jest drogie, a hobgoblin ma w bazie
+  -- ~330 okazow z walki: wprost "kazdy z kazdym" dawalo 90 ms na zabicie.
+  -- Dlatego okazy najpierw wpadaja do kubelkow po wl.lup.rdzen (toSamo wymaga
+  -- wspolnego poczatku >= 3 znakow w kazdym slowie, wiec dwa okazy uznane za
+  -- ten sam MUSZA miec ten sam rdzen - kubelek niczego nie gubi), a liczenie
+  -- konczy sie, gdy prog jest osiagniety.
+  local okazy = {}
+  for _, z in ipairs(wiersze) do
+    if z.trafienie == "gatunkowe" then
+      local o = okazy[z.rdzen]
+      if not o then
+        o = { ile = 0, kubelki = {} }
+        okazy[z.rdzen] = o
+      end
+      if o.ile < prog then
+        local k = wl.lup.rdzen(z.zrodlo)
+        local kubelek = o.kubelki[k]
+        if not kubelek then
+          kubelek = {}
+          o.kubelki[k] = kubelek
+        end
+        local nowy = true
+        for _, inny in ipairs(kubelek) do
+          if wl.lup.toSamo(inny, z.zrodlo) then
+            nowy = false
+            break
+          end
+        end
+        if nowy then
+          kubelek[#kubelek + 1] = z.zrodlo
+          o.ile = o.ile + 1
+        end
+      end
+    end
+  end
+
+  local out = {}
+  for _, z in ipairs(wiersze) do
+    if z.trafienie ~= "gatunkowe" or (okazy[z.rdzen] and okazy[z.rdzen].ile >= prog) then
+      out[#out + 1] = z
+    end
+  end
+  return out
+end
+
 -- Co wypada z danego moba.
 --
 -- Kazdy wiersz dostaje pole `trafienie`:
@@ -725,6 +787,20 @@ end
 -- zapas: bez tych dwoch warunkow podpowiedz po zabiciu wyskakiwala w symulacji
 -- 118 razy na 218 zabic, z czego 110 to byly dwa jednorazowe przedmioty
 -- jednego moba-wariantu, rozlane na caly gatunek.
+--
+-- CZWARTY BEZPIECZNIK (16.09.2026): rzecz widziana u JEDNEGO okazu nie jest
+-- wyposazeniem gatunku. Boss "silny wielki gobor" ("ocen" na zywo, wiec
+-- pewne = 1 i skad = oglad - oba poprzednie bezpieczniki przeszedl) nosi
+-- "matowy solidny kirys otoczony delikatna szara poswiata" - i przez to po
+-- KAZDYM z 50 zwyklych goborow w sesji stala linia "warto wziac z ciala:
+-- matowy solidny kirys ... ^ u innego gobor: silny wielki gobor". Zaden z 20
+-- rozkladow gobora w tej sesji kirysu nie mial. To samo z "Wielki potezny
+-- minotaur" (buzdygan i plaszcz z poswiata) na zwyklych minotaurach.
+-- Symulacja na bazie uzytkownika i 232 zabiciach z logow 16.09: 59 podpowiedzi
+-- "warto wziac" -> 3, i wszystkie 3 to trafienia dokladne (bossy same w sobie);
+-- zadna prawdziwa podpowiedz nie przepadla. Okazy liczymy z dokladnoscia do
+-- przypadka gramatycznego (walka daje mianownik "Wielki potezny minotaur",
+-- rozklad dopelniacz "wielkiego poteznego minotaura" - to JEDEN okaz).
 function zb.coWypadaZ(zapytanie)
   local out = {}
   local gatunekQ = wl.lup.gatunek(zapytanie)
@@ -746,6 +822,7 @@ function zb.coWypadaZ(zapytanie)
       end
     end
   end
+  out = zb.odsiejJednookazowe(out)
   -- Dokladne przed szukanym, szukane przed gatunkowym - a dopiero w obrebie
   -- jednej klasy jak dotad: po zrodle, potem po czestosci.
   local waga = { dokladne = 1, szukane = 2, gatunkowe = 3 }

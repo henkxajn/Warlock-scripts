@@ -242,7 +242,10 @@ Szuka **dokładnie → po słowie → po gatunku** (ostatnie słowo nazwy,
 na 9 gatunków w jednej sesji), a wyposażenie **noszone** jest gatunkowe
 w 100 %. Gatunkowo uogólniane są tylko `skad` z listy `zb.GATUNKOWE`
 (`rozklad`, `rozklad-pusty`, `oglad`, `walka`) — rzeczy **przy sobie**
-(klejnoty, symbole) chodzą po wielu gatunkach i nie są.
+(klejnoty, symbole) chodzą po wielu gatunkach i nie są. I tylko to, co
+widziano u **co najmniej dwóch różnych okazów** (`zb.progi.okazy`): boss
+„silny wielki gobor" z kirysem w poświacie dawał 50 fałszywych podpowiedzi
+na 50 zwykłych goborów w jednej sesji (16.09.2026).
 
 **Uwaga:** `/reload` **z ukośnikiem** to alias paczki `warlock_scripts`
 (`load_scripts(true)`) — co innego niż nasz `reload`.
@@ -252,14 +255,14 @@ w 100 %. Gatunkowo uogólniane są tylko `skad` z listy `zb.GATUNKOWE`
 ```bash
 lua5.1 tools/tests/unit.lua              # 46 asercji na rdzeniu (w tym wyciek triggerow zlozonych)
 lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 182 asercje na tekscie Z EKRANU
+lua5.1 tools/tests/ocen.lua              # 201 asercji na tekscie Z EKRANU (w tym listy czesci ciala w pancerzu)
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 116 asercji: log -> baza -> wyszukiwarka
+lua5.1 tools/tests/zbrojownia.lua        # 129 asercji: log -> baza -> wyszukiwarka (w tym regula dwoch okazow)
 lua5.1 tools/tests/lup.lua               # 113 asercji na komunikatach o łupie i kluczu gatunkowym
-lua5.1 tools/tests/wzorce.lua            # 205 asercji na SAMYCH WZORCACH triggerów
+lua5.1 tools/tests/wzorce.lua            # 278 asercji na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
-lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
-lua5.1 tools/tests/podreczny.lua         # 91 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon)
+lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii walki -> baza, sprzatanie katalogu
+lua5.1 tools/tests/podreczny.lua         # 118 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
 lua5.1 tools/tests/plecak.lua            # 131 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów

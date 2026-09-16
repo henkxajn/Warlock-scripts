@@ -22,8 +22,9 @@
 --     "Brama prowadzaca do wioski jest zamknieta."      -> brama, kierunek nieznany
 --     "Czerwony ogromny balon laduje nieopodal."        -> balon
 --     "Kolorowy zeppelin nadlatuje i zgrabnie laduje"   -> zeppelin
---     "Pijesz wode z misy." / "...wyciagasz ze studni"  -> nazwa zrodla wody
---   Wszystkie brzmienia przepisane z logow 11-15.09.2026; liczby w kodzie.
+--     "Pijesz wode z misy." / "Pijesz wode ze zrodelka." / "...wyciagasz ze
+--     studni"                                          -> nazwa zrodla wody
+--   Wszystkie brzmienia przepisane z logow 11-16.09.2026; liczby w kodzie.
 --
 -- CO ROBI KLAWISZ (pierwsza pasujaca pozycja)
 --   1. zamknieta brama      -> otwiera. Kazda brama ma inny czasownik: zwykla
@@ -627,9 +628,17 @@ trigger{
 -- bez flagi obserwatora, z bramka najemnika i oknem czasowym.
 trigger{
   path = "/nowe/podreczny/picie", name = "podreczny-picie", active = true,
+  -- Przyimek jest dwojaki: "z misy", "z jeziorka" - ale "ZE zrodelka"
+  -- (Lesne zrodelko, log 16.09.2026: 3x "Pijesz wode ze zrodelka.", ani razu
+  -- nie zlapane, wiec najemnik nigdy nie dostal rozkazu). Osobne wzorce
+  -- zamiast "ze?" - zaslepka rex nie zna "?", a te dwa nie nakladaja sie
+  -- ("ze zrodelka" nie zaczyna sie od "z "). Wszystkie formy z 21 logow:
+  -- z misy (10), ze zrodelka (3), z jeziorka (3), z buklaka (3, odsiew w kodzie).
   patterns = {
     { "regex", "^[> ]*Pijesz wode (z .+)\\.$" },
+    { "regex", "^[> ]*Pijesz wode (ze .+)\\.$" },
     { "regex", "^[> ]*Pijesz troche wody (z .+)\\.$" },
+    { "regex", "^[> ]*Pijesz troche wody (ze .+)\\.$" },
     { "regex", "^[> ]*Nachylasz sie i za pomoca liny wyciagasz (ze studni) wiadro" },
   },
   sample = "Pijesz wode z misy.",

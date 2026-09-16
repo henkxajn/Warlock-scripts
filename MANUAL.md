@@ -303,7 +303,10 @@ Zestaw uczy się sam, gdy grasz. Do bazy trafia:
 Baza rozpoznaje moba **po gatunku** (ostatnie słowo nazwy): „Okrutny chudy
 hobgoblin" i „Dumny wladczy hobgoblin" noszą to samo, więc wiedza o jednym
 działa dla drugiego. Splugawione i bossowskie warianty są pokazywane osobno,
-bo noszą co innego.
+bo noszą co innego — i żeby rzecz uznać za wyposażenie gatunku, zestaw musi
+ją zobaczyć u **co najmniej dwóch różnych** osobników. Jeden boss z kirysem
+w poświacie nie znaczy, że każdy gobor taki nosi (tak było do 16.09: po każdym
+zwykłym goborze wyskakiwała podpowiedź o kirysie „silnego wielkiego gobora").
 
 | komenda | co robi |
 |---|---|
@@ -408,7 +411,7 @@ linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzec
 | brama właśnie się otworzyła, kierunek znany | idzie przez nią |
 | „…balon laduje" / „…zeppelin nadlatuje" | `zz;wmzp;kup bilet;wejdz na [to, co przyleciało];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
 | na pokładzie, kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
-| woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy", najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
+| woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy" (albo „ze zrodelka", „z jeziorka"), najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
 | tablica ogłoszeń w lokacji | `przejrzyj` |
 | wyjście nazwane („brama", „schody", „pomost", „kuznia") | wchodzi w nie (o tym klawisz **nie** przypomina — w miastach byłoby to w co drugiej lokacji) |
 

@@ -98,3 +98,27 @@ Gorzom tnie wielkiego poteznego minotaura polyskujaca blekitna szabla otoczona n
 # 2026-09-11#11-21-46.txt  fiz. 157+2  -  'nacina cie bronia' - FALSZYWA SKLEJKA rozwin_log: w srodku jest osobne zdanie 'wyprowadza', ale w strumieniu to dwie linie
 -brak
 Zawistny krepy ork z latwoscia powierzchownie nacina cie czarna ciezka szabla trafiajac w korpus. Nikczemny chudy ork wyprowadza ciecie czarna ciezka szabla, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata.
+
+# 2026-09-15#21-07-10.txt  fiz. 1983+3  -  ozdobnik obuchowy BEZ imieslowu (siatka -ac go nie widzi)
+=Dumny wladczy splugawiony hobgoblin|plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata
+Dumny wladczy splugawiony hobgoblin z przerazliwym swistem obucha wyprowadza uderzenie plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata. Cios ciezko rani Gorzoma w lewe przedramie zostawiajac niewielkiego siniaka. Male czerwone plomienie splywaja z glowicy i wnikaja w glab rany.
+
+# 2026-09-15#21-07-10.txt  fiz. 2252+3  -  ozdobnik obuchowy z imieslowem (byl zgloszony przez siatke)
+=Dumny wladczy splugawiony hobgoblin|plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata
+Dumny wladczy splugawiony hobgoblin drac ze swistem powietrze obuchem wyprowadza uderzenie plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata. Cios niesamowicie rani cie w lewa golen zostawiajac zauwazalnego siniaka. Male czerwone plomienie splywaja z glowicy i wnikaja w glab rany.
+
+# 2026-09-15#21-07-10.txt  fiz. 2076+3  -  kreslac szeroki luk obuchem
+=Dumny wladczy splugawiony hobgoblin|plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata
+Dumny wladczy splugawiony hobgoblin kreslac szeroki luk obuchem wyprowadza uderzenie plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata. Cios ciezko rani Gorzoma w korpus zostawiajac zauwazalnego siniaka. Czerwone plomienie splywaja z glowicy i wnikaja w glab rany.
+
+# 2026-09-15#21-07-10.txt  fiz. 1935+3  -  kreslac wysoki luk obuchem
+=Dumny wladczy splugawiony hobgoblin|plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata
+Dumny wladczy splugawiony hobgoblin kreslac wysoki luk obuchem wyprowadza uderzenie plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata. Cios ciezko rani Gorzoma w korpus zostawiajac niewielkiego siniaka. Male czerwone plomienie splywaja z glowicy i wnikaja w glab rany.
+
+# 2026-09-15#21-07-10.txt  fiz. 2011+3  -  wywijajac obuchem
+=Dumny wladczy splugawiony hobgoblin|plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata
+Dumny wladczy splugawiony hobgoblin wywijajac obuchem wyprowadza uderzenie plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata. Cios powaznie rani Gorzoma w lewe udo zostawiajac niewielkiego siniaka. Male czerwone plomienie splywaja z glowicy i wnikaja w glab rany.
+
+# 2026-09-16#07-30-48.txt  fiz. 1664+1  -  konczyna zjawy to czesc ciala, nie bron
+-zwierze
+Rozmazana mglista zjawa wyprowadza uderzenie rozmyta lewa konczyna, lecz Gorzom zastawia sie lodowa kunsztowna paweza otoczona delikatna szara poswiata.

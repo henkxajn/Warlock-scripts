@@ -748,7 +748,8 @@ local function komendaZb(arg)
       "Gra indywidualizuje moby przymiotnikami - w jednej sesji 98 roznych",
       "nazw przy dziewieciu gatunkach - wiec bez tego wiekszosc pytan",
       "zostawalaby bez odpowiedzi. Ale splugawione i bossowskie warianty",
-      "nosza co innego niz reszta gatunku, dlatego to widac osobno.",
+      "nosza co innego niz reszta gatunku, dlatego to widac osobno - i na",
+      "gatunek przechodzi tylko to, co widziano u co najmniej " .. tostring(zb.progi.okazy) .. " okazow.",
     }
     -- Szerokosc liczymy W.dlugosc, nie #: w tekscie moglyby sie trafic polskie
     -- znaki, a te maja po dwa bajty i zepsulyby wyrownanie ramki.

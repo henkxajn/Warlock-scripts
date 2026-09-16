@@ -22,6 +22,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2i** | **Podręczny klawisz `ctrl+\`: brama / woda / balon / tablica z kontekstu GMCP** | ✔ **15.09.2026**, `modules/podreczny.lua`, 91 asercji — patrz sekcja 2i |
 | **2j** | **Zielnik: słownik gatunków, `ocen [pełna nazwa]`, miejsca z GMCP, karta zielnika** | ✔ **15.09.2026**, `modules/zielnik.lua` + `wiedza/ziola.lua`, 219 asercji — patrz sekcja 2j |
 | **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 131 asercji — patrz sekcja 2k |
+| **2l** | **Logi 16.09: źródełko (`ze`), reguła dwóch okazów, „ramiona" w pancerzu, ozdobniki obuchowe** | ✔ **16.09.2026 (wieczór)**, 4 usterki z logów naprawione, 13 zestawów testów zielonych — patrz sekcja 2l |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -789,6 +790,95 @@ włączyła triggera z powrotem (rysunek dwa razy).
   (`zielnik gdzie`);
 - nowe gatunki: linia „gatunek nieznany" po ocenie → dopisać do `GATUNKI`
   z cytatem.
+
+## 2l. Co pokazały logi z 16.09.2026 — ✔ poprawione tego samego dnia
+
+Trzy logi (07:30–16:42, 19:02–20:14, 20:15–20:19): 232 zabicia, 79 linii
+`(zb)`, 12 naciśnięć `ctrl+\`. Symulacja podpowiedzi po zabiciu na **prawdziwej
+bazie** użytkownika (kopia `Database_wlznaleziska.db`, 1777 wierszy, skrypt
+w scratchpadzie) odtworzyła to, co widać w logu, co do jednej linii.
+
+### Cztery usterki — naprawione
+
+1. **Źródełko.** „Lesne zrodelko" przychodzi z GMCP jako `usluga = 6` (woda —
+   **pierwsze potwierdzenie pola `usluga` w grze**, panel `wl podreczny` z 20:14),
+   klawisz wysyłał `f`, gra odpowiadała **„Pijesz wode ze zrodelka."** —
+   a wzorzec `(z .+)` zna tylko „z misy". Skutek: 3 razy w logu, zero nauki,
+   najemnik bez rozkazu, „zrodlo nieznane" w panelu. Wszystkie formy picia
+   z 21 logów: z misy (10), ze zrodelka (3), z jeziorka (3), z buklaka (3,
+   odsiew). Dwa osobne wzorce na „ze" (`modules/podreczny.lua`), bo zaślepka
+   rex nie zna `?`. **Niezweryfikowane w grze:** czy serwer przyjmie
+   `narozkaz napij sie ze zrodelka` — w logach nikt tego nie wpisał. Poznasz po
+   „Rozkazujesz Gorzomowi: napij sie ze zrodelka." i drugim „Pijesz wode ze
+   zrodelka." (o Gorzomie); „Nie masz niczego takiego." = gra chce innej formy.
+2. **Boss rozlany na gatunek.** „silny wielki gobor" (boss) był oceniony na
+   żywo (`ocen <mob>` → `skad = oglad`, `pewne = 1` — oba dotychczasowe
+   bezpieczniki przeszedł) z „matowym solidnym kirysem otoczonym delikatną
+   szarą poświatą" (470 000 > próg). Efekt: po **każdym z 50 zwykłych goborów**
+   linia „warto wziąć z ciała: matowy solidny kirys … ^ u innego gobor: silny
+   wielki gobor". Żaden z 20 rozkładów gobora w tej sesji kirysu nie miał. To
+   samo „Wielki potezny minotaur" (buzdygan + płaszcz w poświacie) na zwykłych
+   minotaurach (12 linii). **Czwarty bezpiecznik** (`zb.progi.okazy = 2`,
+   `zb.odsiejJednookazowe`): rzecz przechodzi na gatunek dopiero, gdy widziano ją
+   u dwóch **różnych** okazów; ten sam mob w mianowniku (walka), małą literą
+   (oglad) i dopełniaczu (rozkład) to jeden okaz (`wl.lup.toSamo`).
+   Symulacja na 232 zabiciach: 59 podpowiedzi „warto wziąć" → **3**, wszystkie
+   trzy to trafienia dokładne (bossy same w sobie), żadna prawdziwa nie
+   przepadła. Rozważony i odrzucony wariant „rzeczy z poświatą nie uogólniają
+   się": dawał ten sam wynik na tych logach, ale przepuściłby bossowski
+   „ozdobny starozytny buzdygan" (suma 17, bez poświaty) na wszystkie
+   minotaury, gdy tylko boss zostanie raz obejrzany.
+3. **„ramiona" jako przedmiot.** Zdanie o pancerzu wylicza części ciała
+   przecinkami: „Glowe ochrania mu rogaty ciezki helm, **ramiona, tulow oraz
+   przedramiona** - dluga ciezka kolczuga, stopy - …" — `pancerzZOgona` cięło na
+   przecinku i „ramiona" szły do katalogu jako sztuka pancerza (3 wiersze w bazie:
+   dwa orki, hobgoblin) → „nie ocenialem jeszcze: ramiona (okrutnego chudego
+   hobgoblina)" 5 razy w logu. Kawałki bez myślnika po pierwszym sklejają się
+   teraz z miejscem następnego przedmiotu (`modules/wiedza/ocen.lua`).
+4. **Walka.** „rozmyta lewa konczyna" (zjawa) weszła do katalogu jako broń —
+   rdzenie `konczyn` i `ramion` w `W.czesciCiala`. Pięć ozdobników obuchowych
+   „Dumnego wladczego splugawionego hobgoblina" (log 15.09) dopisane do
+   `W.ozdoby`; „z przerazliwym swistem obucha" nie ma imiesłowu, więc siatka
+   „-ac" go nie widziała i mob wszedł do katalogu z ozdobnikiem w nazwie.
+   **Sprzątanie przy ładowaniu** (`W.sprzatnijKatalog`, jak
+   `zb.uzupelnijGatunki`): kasuje wiersze walka/oglad z częścią ciała zamiast
+   broni, odkleja ozdobniki **ze spisu** (nie z siatki) od nazw mobów, bez
+   dubli (łączy liczniki). Na kopii bazy: −4 wiersze, 1 odklejony, 1777 → 1772.
+   `wl walka` pokazuje, ile posprzątał.
+
+### Co z listy „do sprawdzenia" (sekcja 2i) — potwierdzone
+
+- Restart Mudleta (log 19:02, `zaladowanie #1` bez „sprzatniete"): 232 zabicia,
+  **zero** podwójnych `(zb)`. Sieroty temp-triggerów zniknęły.
+- GMCP: `usluga = 6` przy wodzie — tak. `drzwi` — w tych logach ani jednej
+  bramy, nadal niezweryfikowane. Balon, tablica — też nie było okazji.
+- Klawisz przy studni: `f;narozkaz napij sie ze studni` w jednym, 3 razy,
+  za każdym razem oba piją. Nauczone dotąd: 2 bramy (Erebor, Samotna Góra),
+  2 źródła (misa, studnia) — panel `wl podreczny`.
+- Plecak: rysunek dokładnie raz na `ob plecak` (4/4); paczka nie odżyła.
+  W logu `.txt` linia „Napisz <odbezpiecz plecak>…" stoi **dwa razy** — to
+  logger Mudleta po `deleteLine()` (przed plecak.lua: 1 na `ob plecak`,
+  od 15.09 21:07: 2). Na ekranie jest raz; w logu nie ma linii „zawiera".
+- Zielnik: zero „Znajdujesz <ziolo>" w tych logach (dwa „Znajdujesz sie
+  wewnatrz kurhanu" — opis lokacji, wzorzec `(?!sie\b)` je odsiał). Nadal
+  nic do sprawdzenia.
+
+### Znalezione, ale NIE ruszane — do decyzji
+
+- **Ocena przez ślepca.** W „Schowku w podziemiach" `ocen <rzecz>` nie zaczyna
+  się od „Starannie oceniasz", tylko od „Zgarbiony slepy czlowiek bierze … /
+  chrypi: Oto sekrety <rzeczy w dopełniaczu>." — dalej ten sam opis. Nasłuch
+  `ocen-przedmiot` startuje tylko na „Starannie oceniasz", więc **takie oceny
+  nie trafiają do zbrojowni** (4 w 21 logach: kirys lodowy, kirys czerniony,
+  książka morska, ostrze — wszystkie i tak ocenione też zwykłą drogą).
+  Poprawka to drugi wzorzec startu + nazwa z linii „Oceniasz, ze X wazy"
+  (mianownik) zamiast z pierwszej. Czekam na decyzję, czy to w ogóle potrzebne.
+- **„Wez co?"** po podpowiedzi przy widmowym rycerzu (07:30, ok. 8960) —
+  wpisałeś `wez` bez nazwy? Jeśli podpowiedź ma od razu dawać komendę
+  `wez [rzecz] z ciala` do przeklejenia — powiedz.
+- `przecisnij sie przez korzenie` po pustym `ctrl+\` w „Zniszczonych ruinach"
+  — przejście spoza `wyjscia` GMCP. Klawisz mógłby się uczyć takich przejść per
+  lokacja, ale to wysyłanie komend bez wzorca z gry — nie bez Twojej decyzji.
 
 ### Koniec sesji 15/16.09.2026 — stan i pierwsze kroki następnej
 

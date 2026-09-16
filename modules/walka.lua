@@ -44,15 +44,17 @@
 --
 --    Bez odciecia ozdobnika jeden mob rozpada sie na piec "roznych mobow".
 --    Na wszystkich 13 logach w profilu (79 116 linii logicznych, 15.09.2026)
---    jest DOKLADNIE trzynascie takich zwrotow (spis ponizej) - jedenascie
---    konczy sie imieslowem na "-ac", dwa ("oszczednym ruchem nadgarstka",
---    "z szybkiego wypadu") nie maja imieslowu wcale. Dlatego spis jest
---    wypisany z nazwy, a regula "-ac" sluzy tylko jako siatka na to, czego
---    jeszcze nie widzielismy - i wtedy modul mowi o tym glosno, zamiast po
---    cichu zapisac smiec. Piec ostatnich zwrotow ma tylko jeden przeciwnik:
---    Eoman, "Wedrowny Mistrz Szabli" z logu 12.09 (wczesniej widziany jako
---    "Lysy brodaty czlowiek") - i wlasnie "z szybkiego wypadu" bez spisu
---    dawalo w katalogu moba "Eoman z szybkiego wypadu".
+--    bylo DOKLADNIE trzynascie takich zwrotow - jedenascie konczy sie
+--    imieslowem na "-ac", dwa ("oszczednym ruchem nadgarstka", "z szybkiego
+--    wypadu") nie maja imieslowu wcale. 16.09 doszlo piec obuchowych (spis
+--    ponizej, razem osiemnascie), w tym trzeci bez imieslowu. Dlatego spis
+--    jest wypisany z nazwy, a regula "-ac" sluzy tylko jako siatka na to,
+--    czego jeszcze nie widzielismy - i wtedy modul mowi o tym glosno, zamiast
+--    po cichu zapisac smiec. Piec zwrotow szablowych ma tylko jednego
+--    przeciwnika: Eoman, "Wedrowny Mistrz Szabli" z logu 12.09 (wczesniej
+--    widziany jako "Lysy brodaty czlowiek") - i wlasnie "z szybkiego wypadu"
+--    bez spisu dawalo w katalogu moba "Eoman z szybkiego wypadu". Ten sam
+--    ksztalt bledu powtorzyl sie 15.09 z "z przerazliwym swistem obucha".
 --
 --    MIANOWNIK A KLUCZ GATUNKOWY. Podmiot zdania przychodzi w mianowniku,
 --    a reszta zbrojowni zna moby z biernika ("Zabiles X") i dopelniacza
@@ -127,6 +129,16 @@ W.ozdoby = {
   "krecac mlynka ostrzem",                --   1
   "prowadzac bron ukosnie",               --   2
   "z szybkiego wypadu",                   --   2  (BEZ imieslowu)
+  -- Obuch: "Dumny wladczy splugawiony hobgoblin" z buzdyganem
+  -- (log 2026-09-15#21-07-10, fiz. 1935-2289). Cztery pierwsze zlapala
+  -- siatka na "-ac" (zgloszone przez wl.warn), piaty NIE MA imieslowu
+  -- i wszedl do katalogu jako czesc nazwy moba: "Dumny wladczy splugawiony
+  -- hobgoblin z przerazliwym swistem obucha".
+  "kreslac szeroki luk obuchem",          --   3
+  "kreslac wysoki luk obuchem",           --   2
+  "wywijajac obuchem",                    --   2
+  "drac ze swistem powietrze obuchem",    --   2
+  "z przerazliwym swistem obucha",        --   2  (BEZ imieslowu)
 }
 
 -- Czesci ciala udajace bron. Porownujemy poczatek slowa, bo gra odmienia
@@ -136,8 +148,13 @@ W.ozdoby = {
 --
 -- Pierwsze cztery rdzenie sa ZMIERZONE - takie ataki sa w logu. Pozostale
 -- dolozone przez analogie; nie trafily jeszcze w nic, ani dobrze, ani zle.
+-- "konczyn": "Rozmazana mglista zjawa wyprowadza uderzenie rozmyta lewa
+-- konczyna" (log 2026-09-16#07-30-48, fiz. 1664) - do 16.09 "rozmyta lewa
+-- konczyna" siedziala w katalogu jako bron i wracala w podpowiedzi
+-- "nie ocenialem jeszcze". "ramion": tak samo "ramiona" z rozbioru "ocen"
+-- (patrz W.sprzatnijKatalog).
 W.czesciCiala = {
-  "lap", "piesc", "paszcz", "stop",                            -- zmierzone
+  "lap", "piesc", "paszcz", "stop", "konczyn", "ramion",      -- zmierzone
   "zeb", "pazur", "kiel", "ogon", "kopyt", "szpon", "dziob",   -- z analogii
 }
 local LUZ_ODMIANY = 4   -- ile liter moze doklein odmiana ("lap" + "ami")
@@ -350,6 +367,70 @@ function W.zapisz(rek)
   return true
 end
 
+-- Sprzatanie po dawnych przeciekach w katalogu znalezisk. Dwa rodzaje:
+--
+--   * wiersze, w ktorych "przedmiotem" jest czesc ciala. Do 16.09.2026 weszly
+--     tam "ramiona" (trzy razy, z rozbioru "ocen <mob>" - lista miejsc
+--     "ramiona, tulow oraz przedramiona - kolczuga" ciela sie na przecinku)
+--     i "rozmyta lewa konczyna" (z walki, zanim "konczyn" trafil do
+--     W.czesciCiala). Kazdy taki wiersz wracal w podpowiedzi po zabiciu jako
+--     "nie ocenialem jeszcze: ramiona". Te kasujemy.
+--   * wiersze z walki, w ktorych do nazwy moba przykleil sie ozdobnik bez
+--     imieslowu ("Dumny wladczy splugawiony hobgoblin z przerazliwym swistem
+--     obucha"), zanim trafil do spisu W.ozdoby. Tym poprawiamy zrodlo - ale
+--     TYLKO po spisie, nie po siatce "-ac": siatka to domysl, a tu nie ma
+--     kto go sprawdzic.
+--
+-- Przebieg jest leniwy jak zb.uzupelnijGatunki: po pierwszym razie nie ma juz
+-- czego robic. Dotyka tylko wierszy z rodzajow, ktore te dwa moduly pisza
+-- (walka, oglad) - reszty katalogu nie ocenia.
+function W.sprzatnijKatalog()
+  local wynik = { czesci = 0, ozdobniki = 0 }
+  local zb = rawget(wl, "zbrojownia")
+  local tabela = type(zb) == "table" and zb.znaleziska or nil
+  if type(tabela) ~= "table" or type(tabela.wszystko) ~= "function" then return wynik end
+
+  local function bezZnanegoOzdobnika(nazwa)
+    local n = wl.txt.norm(nazwa)
+    for _, ozdoba in ipairs(W.ozdoby) do
+      local ogon = " " .. ozdoba
+      if #n > #ogon and n:sub(-#ogon) == ogon then
+        -- Nazwy z gry sa ASCII z pojedynczymi spacjami, wiec norm nie zmienia
+        -- dlugosci i mozna ciac oryginal (zostaje wielka litera). Gdyby
+        -- jednak zmienil - tniemy znormalizowana, byle nie zgadywac.
+        local zrodlo = (#n == #nazwa) and nazwa or n
+        return wl.txt.trim(zrodlo:sub(1, #zrodlo - #ogon))
+      end
+    end
+    return nil
+  end
+
+  for _, z in ipairs(tabela:wszystko()) do
+    if (z.skad == "walka" or z.skad == "oglad") and W.czescCiala(z.nazwa or "") then
+      wynik.czesci = wynik.czesci + tabela:usun{ skad = z.skad, zrodlo = z.zrodlo, nazwa = z.nazwa }
+    elseif z.skad == "walka" then
+      local czyste = bezZnanegoOzdobnika(z.zrodlo or "")
+      if czyste and czyste ~= "" and type(tabela.silnik) == "table" then
+        -- Gdy ten sam mob z ta sama bronia juz jest pod czysta nazwa (bo inne
+        -- jego ciosy nie mialy ozdobnika), nie robimy dubla: dolaczamy licznik
+        -- do istniejacego wiersza i kasujemy przyklejony.
+        local juz = tabela:jeden{ skad = "walka", zrodlo = czyste, rdzen = z.rdzen }
+        if juz then
+          juz.ile = (tonumber(juz.ile) or 0) + (tonumber(z.ile) or 1)
+          tabela.silnik:aktualizuj(juz)
+          tabela:usun{ skad = z.skad, zrodlo = z.zrodlo, nazwa = z.nazwa }
+        else
+          z.zrodlo = czyste
+          z.gatunek = wl.lup.gatunek(czyste)
+          tabela.silnik:aktualizuj(z)
+        end
+        wynik.ozdobniki = wynik.ozdobniki + 1
+      end
+    end
+  end
+  return wynik
+end
+
 -- ===========================================================================
 -- Trigger
 -- ===========================================================================
@@ -462,6 +543,12 @@ wl.komenda{
     if L.bezBazy > 0 then
       licznik("przepadlo (brak zbrojowni)", L.bezBazy, V and V.k("zle") or "<orange>")
     end
+    if W.sprzatnieto and W.sprzatnieto.czesci > 0 then
+      licznik("usuniete czesci ciala (przy ladowaniu)", W.sprzatnieto.czesci)
+    end
+    if W.sprzatnieto and W.sprzatnieto.ozdobniki > 0 then
+      licznik("odklejone ozdobniki (przy ladowaniu)", W.sprzatnieto.ozdobniki)
+    end
 
     if #W.pary == 0 then
       if V then V.pusta() end
@@ -491,5 +578,14 @@ wl.komenda{
     stopka()
   end,
 }
+
+-- Sprzatanie katalogu po dawnych przeciekach (patrz W.sprzatnijKatalog).
+-- Raz przy ladowaniu; gdy nie ma czego, milczy.
+W.sprzatnieto = W.sprzatnijKatalog()
+if W.sprzatnieto.czesci > 0 or W.sprzatnieto.ozdobniki > 0 then
+  wl.info("walka: katalog znalezisk - usunieto " .. W.sprzatnieto.czesci
+          .. " wierszy z czescia ciala zamiast broni, odklejono ozdobnik od "
+          .. W.sprzatnieto.ozdobniki .. " nazw mobow")
+end
 
 end

@@ -443,13 +443,46 @@ print("\n-- klucz gatunkowy (log z 14.09.2026) --")
 zb.zapiszLup(wl.lup.linia(
   "Cialo dlugowlosego chudego hobgoblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci wysokiej wojskowej pary butow i krotkiej bojowej wloczni."))
 
+-- JEDEN okaz to za malo na regule gatunku (czwarty bezpiecznik, 16.09.2026):
+-- boss "silny wielki gobor" z kirysem w poswiacie dawal 50 falszywych
+-- podpowiedzi na 50 zwyklych goborow w jednej sesji.
+rowne(#zb.coWypadaZ("czerwonookiego doswiadczonego hobgoblina"), 0,
+      "rzecz widziana u JEDNEGO okazu nie przechodzi na gatunek")
+
+-- Drugi okaz z tym samym wyposazeniem - teraz to wiedza o gatunku.
+zb.zapiszLup(wl.lup.linia(
+  "Cialo jednookiego wychudzonego hobgoblina rozklada sie, pozostawiajac po sobie smetne resztki, w postaci wysokiej wojskowej pary butow i zakrzywionego stalowego miecza."))
+
 -- Zapytanie o INNY okaz tego samego gatunku: pelna nazwa nie pasuje, gatunek tak.
+-- Buty widziano u dwoch okazow - przechodza; wlocznia i miecz u jednego - nie.
 local inny = zb.coWypadaZ("czerwonookiego doswiadczonego hobgoblina")
-rowne(#inny, 2, "inny okaz tego samego gatunku - obie rzeczy znalezione")
+rowne(#inny, 2, "inny okaz tego samego gatunku - buty z obu okazow, bez wloczni i miecza")
 if #inny > 0 then
   rowne(inny[1].trafienie, "gatunkowe", "oznaczone jako trafienie gatunkowe")
   rowne(inny[1].zrodlo, "dlugowlosego chudego hobgoblina", "widac, u KTOREGO okazu")
+  rowne(wl.lup.rdzen(inny[1].nazwa), wl.lup.rdzen("wysokiej wojskowej pary butow"), "przeszly buty (2 okazy)")
+  rowne(wl.lup.rdzen(inny[2].nazwa), wl.lup.rdzen("wysokiej wojskowej pary butow"), "...z obu okazow")
 end
+
+-- Ten sam okaz widziany DWA RAZY w roznych przypadkach (walka: mianownik,
+-- rozklad: dopelniacz) to nadal jeden okaz - inaczej boss ogladniety
+-- i pochowany liczylby sie za dwoch i regula bylaby dziurawa.
+zb.znaleziska:dodaj{
+  klucz = "", nazwa = "krotka bojowa wlocznia", rdzen = wl.lup.rdzen("krotka bojowa wlocznia"),
+  zrodlo = "Dlugowlosy chudy hobgoblin", skad = "walka", ile = 1, pewne = 1,
+  gatunek = wl.lup.gatunek("Dlugowlosy chudy hobgoblin"),
+  obszar = "", lokacja = "", idLokacji = "",
+}
+local poWalce = zb.coWypadaZ("czerwonookiego doswiadczonego hobgoblina")
+rowne(#poWalce, 2, "ten sam okaz w mianowniku i dopelniaczu = jeden okaz, wlocznia nadal nie przechodzi")
+zb.znaleziska:usun{ zrodlo = "Dlugowlosy chudy hobgoblin" }
+
+-- Prog jest w zb.progi.okazy - przy 1 wraca stare zachowanie (kazdy wpis
+-- pewny z rodzaju GATUNKOWE przechodzi).
+local progOkazow = zb.progi.okazy
+zb.progi.okazy = 1
+rowne(#zb.coWypadaZ("czerwonookiego doswiadczonego hobgoblina"), 4, "progi.okazy = 1: wszystkie cztery wpisy przechodza")
+zb.progi.okazy = progOkazow
 
 -- Ten sam okaz - trafienie ma byc DOKLADNE i stac przed gatunkowym.
 local ten = zb.coWypadaZ("dlugowlosego chudego hobgoblina")

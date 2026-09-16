@@ -618,18 +618,37 @@ local PANCERZ = {
 
 -- Tnie ogon zdania na pary "miejsce - przedmiot" i dopisuje je do 'out'.
 -- Pierwszy kawalek myslnika nie ma - to przedmiot dla miejsca z poczatku
--- zdania. Dalsze kawalki bez myslnika nie maja skad wziac miejsca, wiec
--- dostaja "" - lepiej puste niz zmyslone.
+-- zdania.
+--
+-- Dalszy kawalek bez myslnika to NIE jest przedmiot, tylko poczatek listy
+-- miejsc nastepnego przedmiotu - gra wylicza czesci ciala przecinkami:
+--   "Glowe ochrania mu rogaty ciezki helm, ramiona, tulow oraz przedramiona
+--    - dluga ciezka kolczuga, stopy - obreczowa prosta para butow ..."
+-- (ork, log 15.09.2026; to samo u hobgoblina: "natomiast ramiona, tulow
+-- i przedramiona - skorzana prosta koszula"). Do 16.09 "ramiona" szly do
+-- katalogu znalezisk jako przedmiot i po kazdym zabitym "okrutnym chudym
+-- hobgoblinie" stala linia "nie ocenialem jeszcze: ramiona". Takie kawalki
+-- sklejamy z powrotem az do najblizszego myslnika. Gdy myslnika do konca
+-- zdania juz nie ma, zostaje stare zachowanie: przedmiot bez miejsca -
+-- lepiej puste niz zmyslone.
 local function pancerzZOgona(miejsce, ogon, out)
   ogon = ogon:gsub("%s+natomiast%s+", ", ")
-  for _, kawalek in ipairs(wl.txt.split(ogon, ", ")) do
+  local kawalki = wl.txt.split(ogon, ", ")
+  local czekajace = {}   -- kawalki bez myslnika, ktore czekaja na swoj przedmiot
+  for i, kawalek in ipairs(kawalki) do
     local gdzie, nazwa = kawalek:match("^(.-)%s+%-%s+(.+)$")
     if nazwa then
-      out[#out + 1] = { nazwa = nazwa, miejsce = (gdzie:gsub("^na%s+", "")) }
-    else
+      czekajace[#czekajace + 1] = gdzie
+      out[#out + 1] = { nazwa = nazwa, miejsce = (table.concat(czekajace, ", "):gsub("^na%s+", "")) }
+      czekajace = {}
+    elseif i == 1 then
       out[#out + 1] = { nazwa = kawalek, miejsce = miejsce }
-      miejsce = ""
+    else
+      czekajace[#czekajace + 1] = kawalek
     end
+  end
+  for _, kawalek in ipairs(czekajace) do
+    out[#out + 1] = { nazwa = kawalek, miejsce = "" }
   end
 end
 

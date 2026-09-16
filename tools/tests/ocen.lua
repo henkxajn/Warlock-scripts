@@ -484,6 +484,61 @@ if gobor then
   end
 end
 
+-- Lista czesci ciala wyliczona PRZECINKAMI przed myslnikiem: "ramiona, tulow
+-- oraz przedramiona - dluga ciezka kolczuga". Do 16.09.2026 "ramiona" szly do
+-- katalogu jako osobny przedmiot (3 takie wiersze w bazie uzytkownika: dwa
+-- orki i hobgoblin) i po kazdym zabitym "okrutnym chudym hobgoblinie" stala
+-- linia "nie ocenialem jeszcze: ramiona". Oba zdania przepisane doslownie
+-- z logow 2026-09-15#08-21-29 (fiz. 11179) i 2026-09-15#21-07-10 (fiz. 918).
+local ork = wl.ocen.mob({
+  "Przygladasz sie z bliska odpychajacemu chudemu orkowi.",
+  "",
+  "Jest on tego samego wzrostu co ty.",
+  "Walczy z Gorzomem.",
+  "Wyglada na to, ze jest ciezko ranny.",
+  "Trzyma czarna ciezka szable w prawej rece.",
+  "Glowe ochrania mu rogaty ciezki helm, ramiona, tulow oraz przedramiona - dluga ciezka kolczuga, stopy - obreczowa prosta para butow natomiast uda i golenie - ciezkie czarne spodnie.",
+  "",
+  "Oceniasz, ze odpychajacy chudy ork wazy 100 kilogramow, zas jego objetosc wynosi 70 litrow.",
+})
+ok(ork ~= nil, "ork rozebrany")
+if ork then
+  rowne(#ork.pancerz, 4, "ork: cztery sztuki pancerza - 'ramiona' NIE jest przedmiotem")
+  local oczekiwanyOrk = {
+    { "rogaty ciezki helm",           "Glowe" },
+    { "dluga ciezka kolczuga",        "ramiona, tulow oraz przedramiona" },
+    { "obreczowa prosta para butow",  "stopy" },
+    { "ciezkie czarne spodnie",       "uda i golenie" },
+  }
+  for i, para in ipairs(oczekiwanyOrk) do
+    local p = ork.pancerz[i] or {}
+    rowne(p.nazwa, para[1], "ork: pancerz[" .. i .. "] nazwa")
+    rowne(p.miejsce, para[2], "ork: pancerz[" .. i .. "] miejsce")
+  end
+end
+
+local hobgoblin = wl.ocen.mob({
+  "Przygladasz sie z bliska okrutnemu chudemu hobgoblinowi.",
+  "",
+  "Jest on niewiele nizszy od ciebie.",
+  "Wyglada na to, ze jest pokiereszowany.",
+  "Trzyma krotka bojowa wlocznie w prawej rece.",
+  "Golenie i stopy ochrania mu wysoka wojskowa para butow natomiast ramiona, tulow i przedramiona - skorzana prosta koszula. Na biodrach i udach zauwazasz czesciowo przyslonieta skorzana wzmacniana pare spodni.",
+  "",
+  "Oceniasz, ze okrutny chudy hobgoblin wazy 80 kilogramow, zas jego objetosc wynosi 60 litrow.",
+})
+ok(hobgoblin ~= nil, "hobgoblin rozebrany")
+if hobgoblin then
+  rowne(#hobgoblin.pancerz, 3, "hobgoblin: trzy sztuki pancerza po 'natomiast ramiona, tulow i przedramiona - ...'")
+  rowne(hobgoblin.pancerz[1].nazwa, "wysoka wojskowa para butow", "hobgoblin: buty")
+  rowne(hobgoblin.pancerz[2].nazwa, "skorzana prosta koszula", "hobgoblin: koszula, nie 'ramiona'")
+  rowne(hobgoblin.pancerz[2].miejsce, "ramiona, tulow i przedramiona", "hobgoblin: miejsce koszuli to cala lista")
+  rowne(hobgoblin.pancerz[3].nazwa, "skorzana wzmacniana pare spodni", "hobgoblin: spodnie z 'Na ... zauwazasz'")
+  for _, p in ipairs(hobgoblin.pancerz) do
+    ok(p.nazwa ~= "ramiona", "hobgoblin: zadna sztuka pancerza nie nazywa sie 'ramiona'")
+  end
+end
+
 -- Cztery szyki zdania o pancerzu naraz - z materialu, ktory juz lezy w repo.
 -- Gorzom ma "Jego X oslania Y", "Glowe ochrania mu Y natomiast Z - W"
 -- i "Na X zauwazasz czesciowo przyslonieta Y" w JEDNEJ linii gry.

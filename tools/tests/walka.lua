@@ -202,6 +202,68 @@ ok(W.czescCiala("krotka bojowa wlocznia") == nil, "wlocznia NIE jest czescia cia
 ok(W.czescCiala("zakrzywionym stalowym mieczem") == nil, "miecz NIE jest czescia ciala")
 ok(W.czescCiala("popekanym lekkim mlotem") == nil, "mlot NIE jest czescia ciala")
 ok(W.czescCiala("ozdobnym starozytnym buzdyganem") == nil, "buzdygan NIE jest czescia ciala")
+rowne(W.czescCiala("rozmyta lewa konczyna"), "konczyn", "konczyna zjawy to czesc ciala (log 16.09)")
+rowne(W.czescCiala("rozmytymi konczynami"), "konczyn", "...takze w narzedniku l. mnogiej")
+rowne(W.czescCiala("ramiona"), "ramion", "'ramiona' z rozbioru 'ocen' to czesc ciala")
+ok(W.czescCiala("matowa wytrzymala para naramiennikow") == nil, "naramienniki NIE sa czescia ciala (rdzen 'ramion' nie siedzi w srodku slowa)")
+
+-- --- sprzatanie katalogu po dawnych przeciekach -----------------------------
+print("\n-- sprzatanie katalogu: czesci ciala i przyklejone ozdobniki --")
+-- Wiersze przepisane z bazy uzytkownika (Database_wlznaleziska.db, 16.09.2026):
+-- trzy "ramiona" z ogladu, "rozmyta lewa konczyna" z walki i mob z doklejonym
+-- ozdobnikiem bez imieslowu. Do tego wiersz KONTROLNY, ktorego sprzatanie nie
+-- ma prawa ruszyc.
+do
+  local function wiersz(skad, zrodlo, nazwa)
+    zb.znaleziska:dodaj{
+      klucz = "", nazwa = nazwa, rdzen = wl.lup.rdzen(nazwa), zrodlo = zrodlo,
+      skad = skad, ile = 1, pewne = 1, gatunek = wl.lup.gatunek(zrodlo),
+      obszar = "", lokacja = "", idLokacji = "",
+    }
+  end
+  wiersz("oglad", "odpychajacy chudy ork", "ramiona")
+  wiersz("oglad", "smierdzacy krostowaty ork", "ramiona")
+  wiersz("oglad", "okrutny chudy hobgoblin", "ramiona")
+  wiersz("walka", "Rozmazana mglista zjawa", "rozmyta lewa konczyna")
+  wiersz("walka", "Dumny wladczy splugawiony hobgoblin z przerazliwym swistem obucha",
+         "plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata")
+  wiersz("walka", "Okrutny chudy hobgoblin", "krotka bojowa wlocznia")   -- kontrolny
+  wiersz("cialo", "odpychajacego chudego orka", "ramiona")               -- inny rodzaj: nie ruszamy
+  local przedSprzataniem = #zb.znaleziska:wszystko()
+
+  local w = W.sprzatnijKatalog()
+  rowne(w.czesci, 4, "usuniete cztery wiersze z czescia ciala (3x ramiona, konczyna)")
+  rowne(w.ozdobniki, 1, "odklejony jeden ozdobnik")
+  rowne(#zb.znaleziska:wszystko(), przedSprzataniem - 4, "w katalogu ubylo dokladnie cztery wiersze")
+  rowne(#zb.znaleziska:znajdz{ nazwa = "ramiona", skad = "oglad" }, 0, "zadnych 'ramion' z ogladu")
+  rowne(#zb.znaleziska:znajdz{ nazwa = "ramiona", skad = "cialo" }, 1, "wiersz innego rodzaju nietkniety (nie oceniamy go)")
+  rowne(#zb.znaleziska:znajdz{ zrodlo = "Okrutny chudy hobgoblin", nazwa = "krotka bojowa wlocznia" }, 1, "wiersz kontrolny nietkniety")
+  local poprawiony = zb.znaleziska:jeden{ nazwa = "plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata" }
+  ok(poprawiony ~= nil, "wiersz z ozdobnikiem nadal jest")
+  if poprawiony then
+    rowne(poprawiony.zrodlo, "Dumny wladczy splugawiony hobgoblin", "...ale zrodlo bez ozdobnika, z wielka litera")
+    rowne(poprawiony.gatunek, wl.lup.gatunek("Dumny wladczy splugawiony hobgoblin"), "...i gatunek przeliczony")
+  end
+
+  local w2 = W.sprzatnijKatalog()
+  rowne(w2.czesci + w2.ozdobniki, 0, "drugi przebieg nie ma juz czego robic (leniwy, cichnie)")
+
+  -- W bazie uzytkownika czysta nazwa JUZ MA swoj wiersz z ta bronia (inne
+  -- ciosy szly bez ozdobnika) - wtedy nie ma byc dubla, tylko licznik.
+  wiersz("walka", "Dumny wladczy splugawiony hobgoblin z przerazliwym swistem obucha",
+         "plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata")
+  local w3 = W.sprzatnijKatalog()
+  rowne(w3.ozdobniki, 1, "przyklejony wiersz obok czystego: policzony jako odklejony")
+  local takie = zb.znaleziska:znajdz{ nazwa = "plomiennym inkrustowanym splugawionym buzdyganem otoczonym delikatna zolta poswiata" }
+  rowne(#takie, 1, "...ale bez dubla - jeden wiersz")
+  if takie[1] then
+    rowne(takie[1].zrodlo, "Dumny wladczy splugawiony hobgoblin", "...pod czysta nazwa")
+    rowne(tonumber(takie[1].ile), 2, "...z licznikiem zsumowanym (1 + 1)")
+  end
+  zb.znaleziska:usun{ nazwa = "ramiona" }
+  zb.znaleziska:usun{ zrodlo = "Dumny wladczy splugawiony hobgoblin" }
+  zb.znaleziska:usun{ zrodlo = "Okrutny chudy hobgoblin" }
+end
 
 -- --- 3: zapis do zbrojowni i odczyt w bierniku -------------------------------
 print("\n-- zapis pary do zbrojowni --")
@@ -236,13 +298,25 @@ end
 ok(znalazl ~= nil, "coWypadaZ w BIERNIKU znajduje wiersz z walki (ten sam okaz)")
 if znalazl then rowne(znalazl.trafienie, "dokladne", "...jako trafienie dokladne (lup.toSamo laczy przypadki)") end
 
--- Inny okaz tego samego gatunku - trafienie gatunkowe, bo "walka" jest w GATUNKOWE.
+-- Inny okaz tego samego gatunku - trafienie gatunkowe, bo "walka" jest
+-- w GATUNKOWE. Ale dopiero od DWOCH okazow (zb.progi.okazy): boss "Wielki
+-- potezny minotaur" sam jeden nie robi reguly gatunku (16.09.2026: jego
+-- buzdygan i plaszcz w poswiacie wracaly po kazdym zwyklym minotaurze).
 lista = zb.coWypadaZ("ogromnego posepnego minotaura")
 znalazl = nil
 for _, z in ipairs(lista) do
   if z.skad == "walka" and z.zrodlo == "Wielki potezny minotaur" then znalazl = z end
 end
-ok(znalazl ~= nil, "inny okaz gatunku widzi bron z walki")
+ok(znalazl == nil, "jeden okaz z ta bronia: inny minotaur jej NIE dostaje")
+
+local rek2 = assert(W.linia("Muskularny niebezpieczny minotaur wyprowadza uderzenie ozdobnym starozytnym buzdyganem, lecz Gorzom zastawia sie plomienista kunsztowna paweza otoczona delikatna szara poswiata."))
+ok(W.zapisz(rek2) == true, "drugi okaz z ta sama bronia idzie do katalogu")
+lista = zb.coWypadaZ("ogromnego posepnego minotaura")
+znalazl = nil
+for _, z in ipairs(lista) do
+  if z.skad == "walka" and z.zrodlo == "Wielki potezny minotaur" then znalazl = z end
+end
+ok(znalazl ~= nil, "od dwoch okazow: inny okaz gatunku widzi bron z walki")
 if znalazl then rowne(znalazl.trafienie, "gatunkowe", "...jako trafienie gatunkowe") end
 
 -- Inny gatunek NIE widzi.
