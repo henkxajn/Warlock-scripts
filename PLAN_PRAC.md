@@ -789,3 +789,17 @@ włączyła triggera z powrotem (rysunek dwa razy).
   (`zielnik gdzie`);
 - nowe gatunki: linia „gatunek nieznany" po ocenie → dopisać do `GATUNKI`
   z cytatem.
+
+### Koniec sesji 15/16.09.2026 — stan i pierwsze kroki następnej
+
+Wszystko skomitowane (HEAD `b54923c`), 13 zestawów testów zielonych
+(`unit, wspolne, ocen, surowe, zbrojownia, lup, wzorce, najemnik, walka,
+podreczny, zielnik, plecak, smoke`). Użytkownik po `reload` potwierdził plecak
+(„wygląda super"); zielnik w grze załadowany (są `Database_wlzielnik*.db`),
+oceny w logach jeszcze nie sprawdzone.
+
+1. **Profil przy zamkniętym Mudlecie:** `python tools/profil_wylacz_przejete.py
+   plan` → `zapisz` → `python tools/odswiez_kolizje.py zapisz`.
+2. **Nowe logi** — listy „Do sprawdzenia" w sekcjach 2j i 2k.
+3. **Propozycje bez decyzji:** przychód ze sprzedaży ziół; mapa wydajności
+   szukania.
