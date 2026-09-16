@@ -807,10 +807,17 @@ w scratchpadzie) odtworzyła to, co widać w logu, co do jednej linii.
    najemnik bez rozkazu, „zrodlo nieznane" w panelu. Wszystkie formy picia
    z 21 logów: z misy (10), ze zrodelka (3), z jeziorka (3), z buklaka (3,
    odsiew). Dwa osobne wzorce na „ze" (`modules/podreczny.lua`), bo zaślepka
-   rex nie zna `?`. **Niezweryfikowane w grze:** czy serwer przyjmie
-   `narozkaz napij sie ze zrodelka` — w logach nikt tego nie wpisał. Poznasz po
-   „Rozkazujesz Gorzomowi: napij sie ze zrodelka." i drugim „Pijesz wode ze
-   zrodelka." (o Gorzomie); „Nie masz niczego takiego." = gra chce innej formy.
+   rex nie zna `?`. **Potwierdzone w grze** (log 20:15–22:24, po `reload`
+   o ~21:00): przy „Trakt niedaleko skrzyzowania" `f` → „Pijesz wode ze
+   zrodelka." → automatyczny `narozkaz napij sie ze zrodelka` → „Rozkazujesz
+   Gorzomowi…" → Gorzom pije; podpowiedź zmienia się na „pijecie oboje ze
+   zrodelka". Ten sam log dał **trzecie brzmienie studni**: „Czerpiesz troche
+   wody ze studni i zaspokajasz swoje pragnienie." (plac w Impur-kir,
+   `usluga = 6`) — dopisane (`ad187eb`). Balon: jeden klawisz od „laduje
+   nieopodal" przez bilet do „Kosz." i `/y` po „Dolecielismy" — cały obieg
+   przeszedł w grze. Sprzątanie katalogu wypisało „usunieto 4 wierszy",
+   a po `reload` zniknęły podpowiedzi „^ u innego" (przed: „Monstrualny
+   tepooki ogr" rozlany na zwykłe ogry, 3×).
 2. **Boss rozlany na gatunek.** „silny wielki gobor" (boss) był oceniony na
    żywo (`ocen <mob>` → `skad = oglad`, `pewne = 1` — oba dotychczasowe
    bezpieczniki przeszedł) z „matowym solidnym kirysem otoczonym delikatną
