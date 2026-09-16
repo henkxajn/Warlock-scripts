@@ -172,6 +172,12 @@ gramatyczne muszą łapać wzorce.
   `killTrigger` **tylko oznacza** obiekt do skasowania (kasuje `doCleanup()`
   po zakończeniu przebiegu); `disableTrigger(nazwa)` wyłącza od razu wszystkie
   o tej nazwie.
+  **`getColumnCount()` to NIE szerokość linii.** Mudlet zawija tekst na
+  `wrapAt` z ustawień profilu (tu **100**; Preferences → Main display → „Wrap
+  lines at") niezależnie od szerokości okna (135 kolumn). Rysunek szerszy niż
+  `wrapAt` łamie się na dwie linie i „rozjeżdża" (plecak, 16.09.2026). Szerokość
+  = `min(getColumnCount(), getWindowWrap("main")) - 1` — obie funkcje są
+  w 4.19.1. Zwój ma 92 właśnie dlatego, że mieści się w 100.
   **Serwer Warlocka przykleja prompt `> ` do początku linii**, gdy komendy
   idą szybko po sobie — wzorce zakotwiczone na początku linii muszą to
   znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.
@@ -255,7 +261,7 @@ lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to n
 lua5.1 tools/tests/walka.lua             # 124 asercje: broń mobów z linii walki -> baza
 lua5.1 tools/tests/podreczny.lua         # 91 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon)
 lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisach z gry, obieg Znajdujesz -> ocen -> baza, import
-lua5.1 tools/tests/plecak.lua            # 125 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
+lua5.1 tools/tests/plecak.lua            # 131 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a

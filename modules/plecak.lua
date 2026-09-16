@@ -431,18 +431,68 @@ P.KP = {
 P.MIN_SZEROKOSC, P.MAX_SZEROKOSC = 80, 160
 P.KOLUMNA_MIN = 36          -- najwezsza kolumna kategorii
 
--- Szerokosc okna gry w znakach. Poza Mudletem - 92, jak zwoj.
+-- Ustawienia trwale (przezywaja restart Mudleta): reczna szerokosc rysunku.
+local ustawienia = wl.baza and wl.baza.otworz{
+  nazwa = "wlplecak", tabela = "ustawienia",
+  pola = { klucz = "", wartosc = "" }, klucz = { "klucz" },
+}
+
+local function ustawienie(klucz)
+  if not ustawienia then return nil end
+  local w = ustawienia:jeden{ klucz = klucz }
+  return w and w.wartosc ~= "" and w.wartosc or nil
+end
+
+local function ustaw(klucz, wartosc)
+  if ustawienia then ustawienia:zapisz{ klucz = klucz, wartosc = tostring(wartosc or "") } end
+end
+
+local function liczbaZ(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, v = pcall(f, ...)
+  v = ok and tonumber(v) or nil
+  if v and v > 20 then return math.floor(v) end
+  return nil
+end
+
+-- Ile znakow NAPRAWDE miesci sie w jednej linii okna gry.
+--
+-- To NIE jest sama szerokosc okna. Mudlet zawija linie na tyle znakow, ile
+-- stoi w ustawieniach profilu ("Wrap lines at", w tym profilu 100 - stad tez
+-- logi polamane na 100 znakach). Pierwsza wersja brala tylko getColumnCount()
+-- (135 znakow okna) i kazda linia rysunku lamala sie na dwie - rysunek
+-- "rozjezdzal sie" (zgloszenie z 16.09.2026). Liczy sie wiec MNIEJSZA
+-- z dwu liczb: kolumn okna i granicy zawijania. Jeden znak zapasu, zeby
+-- ostatni znak nie wyladowal na granicy.
+--
+-- "wl plecak szerokosc N" wymusza szerokosc recznie (zapamietywana);
+-- "wl plecak szerokosc auto" wraca do liczenia.
 function P.szerokosc()
+  local reczna = tonumber(ustawienie("szerokosc"))
   local w
-  local f = rawget(_G, "getColumnCount")
-  if type(f) == "function" then
-    local ok, v = pcall(f)
-    if ok and tonumber(v) and tonumber(v) > 20 then w = math.floor(tonumber(v)) - 1 end
+  if reczna then
+    w = reczna
+  else
+    local kolumny = liczbaZ(rawget(_G, "getColumnCount"))
+    local zawijanie = liczbaZ(rawget(_G, "getWindowWrap"), "main")
+                      or liczbaZ(rawget(_G, "getWindowWrap"))
+    if kolumny and zawijanie then w = math.min(kolumny, zawijanie)
+    else w = kolumny or zawijanie end
+    if w then w = w - 1 end
   end
   w = w or P.szerokoscDomyslna or 92
   if w < P.MIN_SZEROKOSC then w = P.MIN_SZEROKOSC end
   if w > P.MAX_SZEROKOSC then w = P.MAX_SZEROKOSC end
   return w
+end
+
+-- Do "wl plecak": skad wzieta szerokosc.
+function P.skadSzerokosc()
+  local reczna = tonumber(ustawienie("szerokosc"))
+  if reczna then return "recznie (wl plecak szerokosc)" end
+  local kolumny = liczbaZ(rawget(_G, "getColumnCount"))
+  local zawijanie = liczbaZ(rawget(_G, "getWindowWrap"), "main") or liczbaZ(rawget(_G, "getWindowWrap"))
+  return string.format("okno %s kolumn, zawijanie na %s", tostring(kolumny or "?"), tostring(zawijanie or "?"))
 end
 
 local function powtorz(z, n) if n <= 0 then return "" end return string.rep(z, n) end
@@ -666,7 +716,6 @@ function P.pokaz(r)
   end
 
   local linie = rysujGore(S, r, #r.rzeczy)
-  linie[#linie + 1] = wierszKorpusu(S, "", 0)
 
   if #bloki == 0 then
     local t = "pusto"
@@ -756,12 +805,13 @@ wl.komenda{
   komenda = "wl plecak", regex = "^wl plecak$", sample = "wl plecak",
   grupa = "diagnostyka", opis = "rysunek pojemnika: szerokosc, liczniki, co nie zostalo rozpoznane",
   podkomendy = {
-    { "wl plecak surowe", "zostawia oryginalna linie gry nad rysunkiem (przelacznik)" },
-    { "wl plecak test",   "rysuje ostatni pojemnik jeszcze raz (do ogladania kolorow)" },
+    { "wl plecak surowe",        "zostawia oryginalna linie gry nad rysunkiem (przelacznik)" },
+    { "wl plecak test",          "rysuje ostatni pojemnik jeszcze raz (do ogladania kolorow)" },
+    { "wl plecak szerokosc [N]", "wymusza szerokosc rysunku (80-160); 'auto' wraca do liczenia z okna" },
   },
   code = function()
-    wl.info(string.format("plecak: szerokosc %d znakow (okno: %s), pokazane %d pojemnikow, %d rzeczy, %d nierozpoznanych; surowa linia: %s",
-                          P.szerokosc(), tostring(rawget(_G, "getColumnCount") and "getColumnCount" or "brak - domyslna"),
+    wl.info(string.format("plecak: rysunek %d znakow (%s); pokazane %d pojemnikow, %d rzeczy, %d nierozpoznanych; surowa linia: %s",
+                          P.szerokosc(), P.skadSzerokosc(),
                           P.licznik.pokazane, P.licznik.rzeczy, P.licznik.nierozpoznane,
                           P.ustawienia.surowe and "zostaje" or "kasowana"))
     if P.ostatni then
@@ -782,6 +832,26 @@ wl.komenda{
   code = function()
     P.ustawienia.surowe = not P.ustawienia.surowe
     wl.info("plecak: oryginalna linia gry " .. (P.ustawienia.surowe and "zostaje na ekranie" or "jest kasowana"))
+  end,
+}
+wl.komenda{
+  komenda = "wl plecak szerokosc [N]", regex = "^wl plecak szerokosc (\S+)$", sample = "wl plecak szerokosc 99",
+  grupa = "diagnostyka", opis = "wymusza szerokosc rysunku pojemnika", ukryta = true,
+  code = function()
+    local arg = txt.norm(matches[2])
+    if arg == "auto" then
+      ustaw("szerokosc", "")
+      wl.info("plecak: szerokosc liczona z okna - teraz " .. P.szerokosc() .. " (" .. P.skadSzerokosc() .. ")")
+      return
+    end
+    local n = tonumber(arg)
+    if not n or n < P.MIN_SZEROKOSC or n > P.MAX_SZEROKOSC then
+      wl.info("plecak: podaj liczbe od " .. P.MIN_SZEROKOSC .. " do " .. P.MAX_SZEROKOSC .. " albo 'auto'")
+      return
+    end
+    ustaw("szerokosc", math.floor(n))
+    wl.info("plecak: szerokosc " .. math.floor(n) .. " zapamietana")
+    if P.ostatni then P.pokaz(P.ostatni) end
   end,
 }
 wl.komenda{

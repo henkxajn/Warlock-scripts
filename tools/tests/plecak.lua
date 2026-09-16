@@ -245,6 +245,27 @@ kolumnOkna = 300
 rowne(P.szerokosc(), 160, "za szerokie okno -> 160")
 kolumnOkna = 40
 rowne(P.szerokosc(), 80, "za waskie okno -> 80")
+-- Mudlet zawija linie na "wrapAt" z ustawien profilu (tu 100) - okno moze
+-- byc szersze, ale linia i tak sie zlamie. To byl powod "rozjezdzania sie"
+-- rysunku 16.09.2026: okno 135 kolumn, zawijanie na 100.
+function getWindowWrap(nazwa) return 100 end
+kolumnOkna = 135
+rowne(P.szerokosc(), 99, "okno 135, zawijanie 100 -> 99 (zawijanie wygrywa)")
+kolumnOkna = 90
+rowne(P.szerokosc(), 89, "okno 90, zawijanie 100 -> 89 (okno wygrywa)")
+kolumnOkna = 135
+aliasy["^wl plecak szerokosc (\S+)$"] = aliasy["^wl plecak szerokosc (\S+)$"]
+ok(aliasy["^wl plecak szerokosc (\S+)$"] ~= nil, "komenda wl plecak szerokosc zalozona")
+_G.matches = { "", "120" }
+aliasy["^wl plecak szerokosc (\S+)$"]()
+rowne(P.szerokosc(), 120, "wl plecak szerokosc 120 -> 120 mimo zawijania (reczna wygrywa)")
+_G.matches = { "", "auto" }
+aliasy["^wl plecak szerokosc (\S+)$"]()
+rowne(P.szerokosc(), 99, "wl plecak szerokosc auto -> znowu 99")
+_G.matches = { "", "500" }
+aliasy["^wl plecak szerokosc (\S+)$"]()
+rowne(P.szerokosc(), 99, "za duza liczba odrzucona")
+getWindowWrap = nil
 
 kolumnOkna = 93
 wyczysc()

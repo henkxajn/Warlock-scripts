@@ -365,8 +365,11 @@ do jednego zioła.
 
 `ob plecak` (albo `ctrl+p`), `ob sloik`, `ob kufer`, `/oslo`, `/owor` — każdy
 pojemnik rysuje się teraz jako **plecak**: szelki, klapa z klamrami i nazwą,
-w środku kategorie **obok siebie** w kolumnach (tyle, ile mieści się w Twoim
-oknie — zestaw sam sprawdza jego szerokość). Słoik i kufer dostają pokrywę
+w środku kategorie **obok siebie** w kolumnach (tyle, ile mieści się w linii
+— zestaw sam sprawdza szerokość okna **i** to, na ilu znakach Mudlet zawija
+tekst; w Twoim profilu to 100, więc rysunek ma 99 znaków i dwie kolumny.
+Chcesz trzy kolumny? W Mudlecie: **Settings → Main display → „Wrap lines at"**
+podnieś do szerokości okna, np. 135 — rysunek dostosuje się sam). Słoik i kufer dostają pokrywę
 zamiast szelek. Oryginalna ściana tekstu „plecak zawiera …" znika z ekranu
 (`wl plecak surowe` ją przywraca).
 
@@ -386,6 +389,7 @@ poświaty, `!` gdy splugawiona, liczba (`x3`, `wiele`, `stos`).
 | `wl plecak` | szerokość, liczniki, lista rzeczy, których nie rozpoznał (dopiszę je do słownika, gdy podasz) |
 | `wl plecak surowe` | zostawia oryginalną linię gry nad rysunkiem |
 | `wl plecak test` | rysuje ostatni pojemnik jeszcze raz |
+| `wl plecak szerokosc [N]` | wymusza szerokość rysunku (80–160), zapamiętywana; `wl plecak szerokosc auto` wraca do liczenia z okna |
 
 > Rysunek z paczki `warlock_scripts` („P O J E M N I K") i stary skrypt
 > „Pojemniki" są **uśpione** przy każdym ładowaniu zestawu — inaczej każdy

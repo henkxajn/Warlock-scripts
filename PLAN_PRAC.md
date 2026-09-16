@@ -21,7 +21,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2h** | **Zbrojownia II: klucz gatunkowy, bramka najemnika, broń mobów z walki, `ocen [mob]` do bazy** | ✔ **14–15.09.2026**, 9 zestawów testów zielonych — patrz sekcja 2h |
 | **2i** | **Podręczny klawisz `ctrl+\`: brama / woda / balon / tablica z kontekstu GMCP** | ✔ **15.09.2026**, `modules/podreczny.lua`, 91 asercji — patrz sekcja 2i |
 | **2j** | **Zielnik: słownik gatunków, `ocen [pełna nazwa]`, miejsca z GMCP, karta zielnika** | ✔ **15.09.2026**, `modules/zielnik.lua` + `wiedza/ziola.lua`, 219 asercji — patrz sekcja 2j |
-| **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 125 asercji — patrz sekcja 2k |
+| **2k** | **Plecak: zawartość pojemnika jako rysunek, klasyfikacja po rzeczowniku** | ✔ **15.09.2026**, `modules/plecak.lua`, 131 asercji — patrz sekcja 2k |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -768,8 +768,14 @@ z klamrami) / pokrywa dla słoika i kufra, szerokość z `getColumnCount`
 i `/owor`. Trwale: `tools/profil_wylacz_przejete.py` (rozszerzony
 o „Pojemniki" i obie kopie „plecaki").
 
-**Do sprawdzenia w następnych logach:** czy `getColumnCount()` zwraca
-sensowną szerokość (linia `wl plecak`); czy `deleteLine` nie zjada niczego
+**16.09.2026, pierwszy test w grze:** rysunek „rozjeżdżał się" — `getColumnCount()`
+dało 135 (okno), a Mudlet zawija na `wrapAt = 100` z ustawień profilu. Teraz
+szerokość = `min(getColumnCount, getWindowWrap("main")) - 1` (= 99, dwie
+kolumny) + `wl plecak szerokosc [N|auto]` zapamiętywane w bazie. Trzy kolumny
+wymagają podniesienia „Wrap lines at" w Preferences Mudleta do ≥ 118.
+
+**Do sprawdzenia w następnych logach:** czy `wl plecak` pokazuje „zawijanie na
+100" (czyli `getWindowWrap` działa); czy `deleteLine` nie zjada niczego
 poza linią „zawiera"; rzeczy w „INNE" bez rozpoznania (`wl plecak` je
 wypisuje) → dopisać do `RDZENIE`/`SLOWA`; czy paczka po aktualizacji nie
 włączyła triggera z powrotem (rysunek dwa razy).
