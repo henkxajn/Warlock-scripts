@@ -945,6 +945,49 @@ z bossem — dokładnie jedna na walkę; `bossowie` po pierwszym `reload`
 mobach. Gdy przyjdzie lista z gry — dopisać do `SPIS` z `zrodlo = "lista
 uzytkownika, domena X"`.
 
+### Koniec sesji 16.09.2026 (wieczór–noc) — stan i pierwsze kroki następnej
+
+Skomitowane (HEAD `8108510`), 14 zestawów testów zielonych (`unit, wspolne,
+ocen, surowe, zbrojownia, lup, wzorce, najemnik, walka, podreczny, zielnik,
+plecak, bossowie, smoke`). W tej sesji, po kolei:
+
+1. `70ac69c` — cztery usterki z logów 16.09 (2l): źródełko „ze", reguła
+   dwóch okazów, „ramiona" w pancerzu, ozdobniki obuchowe + sprzątanie
+   katalogu. **Potwierdzone w grze** w logu 20:15–22:24 po `reload`.
+2. `ad187eb` — trzecie brzmienie studni („Czerpiesz troche wody ze studni",
+   plac w Impur-kir). Nie sprawdzone w grze.
+3. `9e14728` — **Bossowie** (2m): słownik, dziennik zabić, alarm, karta na
+   nowym motywie `W.tablica`. Nie sprawdzone w grze.
+4. `8108510` — tabliczki kapitana: 60 przydomków, 8 dopasowanych, komendy
+   `bossowie orchia` / `bossowie srodziemie`. Nie sprawdzone w grze.
+
+**Równolegle w tym samym repo pracuje ktoś jeszcze** (druga sesja): na koniec
+tej sesji w drzewie roboczym są **niezakomitowane** zmiany nie moje —
+`modules/wiedza/ocen.lua` (`typBroni` z linii o chwycie), `modules/wiedza/
+zbrojownia.lua` (`typBroni`, `sumaMin/Max`, `ochronaMin/Max` — rozrzut ocen
+wg wiki), nowy `modules/wiedza/legendy.lua` (`wl.legendy` — wiedza o sprzęcie
+z wiki) i katalog `wiedza/` (zrzut wiki). Nie ruszałem ich i nie commitowałem;
+commity tej sesji dodają tylko własne pliki. **Następna sesja: najpierw
+`git status` i `git log`** — sprawdzić, czy tamta praca została skomitowana,
+i nie nadpisać jej.
+
+**Push:** repo nie ma skonfigurowanego zdalnego (`git remote` puste, brak
+`gh`) — patrz koniec tej sekcji, co z tym zrobiono.
+
+Pierwsze kroki następnej sesji:
+
+1. **Logi po `reload`** z 16.09 nocy / 17.09: `(boss) … zapisany w dzienniku`
+   po zabiciu bossa ze słownika; ramka `(boss) …` przy wejściu do lokacji
+   z bossem — jedna na walkę, żadnej przy zwykłych mobach; `bossowie` = 14
+   wierszy; „Czerpiesz troche wody" → `narozkaz napij sie ze studni`.
+2. **Nowi bossowie**: gdy użytkownik poda nazwę z walki i przydomek — wpis
+   w `SPIS` (`przydomek` dokładnie jak w `PRZYDOMKI`, `przydomekPewny`).
+   Sprawdzić też moje dopasowanie „Wladca Hobgoblinow z Zamku".
+3. Profil przy zamkniętym Mudlecie (`profil_wylacz_przejete.py`) — nadal
+   nie zrobione (Mudlet działał przez całą sesję).
+4. Bez odpowiedzi: ocena przez ślepca, „Wez co?", przejście przez korzenie
+   (2l), przychód ze sprzedaży ziół, mapa wydajności szukania (2j).
+
 ### Koniec sesji 15/16.09.2026 — stan i pierwsze kroki następnej
 
 Wszystko skomitowane (HEAD `b54923c`), 13 zestawów testów zielonych
