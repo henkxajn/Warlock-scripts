@@ -54,18 +54,25 @@ local function najemnikTeraz()
   return N and N.teraz and N.teraz() or false
 end
 
-local function najemnikImie()
-  local N = rawget(wl, "najemnik")
-  local imie = N and N.imie
-  if type(imie) == "string" and imie ~= "" then return imie end
-  return "najemnik"
-end
-
 -- ===========================================================================
--- Stan: co masz na sobie i w rekach
+-- Stan: co masz na sobie i w rekach - Ty i KAZDY najemnik osobno
 -- ===========================================================================
 -- Trwale (Database_wlzbrojmistrz.db), zeby po restarcie Mudleta manekin
 -- nie byl pusty do pierwszego "i".
+--
+-- WIELU NAJEMNIKOW (17.09.2026, uzytkownik: "moge miec roznych najemnikow,
+-- trzeba by to jakos rozgraniczyc"). Kazdy ma wlasny manekin pod swoim
+-- imieniem (Z.stan.najemnicy[norm(imie)]); Z.stan.najemnik wskazuje na
+-- BIEZACEGO. Biezacy przelacza sie sam, gdy gra wymieni imie:
+--   "Wzywasz Brumba, placac ..."         wezwanie      (najpewniejsze)
+--   "Brumb dolacza do twojej druzyny."   druzyna
+--   "Za toba przybywa Brumb."            towarzysz     (przy kazdym przejsciu)
+--   "Rozkazujesz Brumbowi: ..."          rozkaz
+--   "ocen najemnika" -> "Oceniasz, ze Brumb wazy ..."  (mianownik z bloku)
+-- Imiona przychodza z wl.najemnik (M.naImie) - tam jest ich rozbior; tutaj
+-- tylko przelaczenie. "nawezwij <imie>" to komenda, ktora WPISUJESZ - trigger
+-- jej nie widzi, a alias na tym slowie zablokowalby ja (CLAUDE.md: alias nie
+-- moze zajmowac slowa z gry) - dlatego zaczep jest na odpowiedzi serwera.
 
 local stanDb = wl.baza.otworz{
   nazwa = "wl_zbrojmistrz", tabela = "stan",
@@ -73,48 +80,164 @@ local stanDb = wl.baza.otworz{
   klucz = { "klucz" },
 }
 
+local function pustyStan(imie)
+  return { imie = imie, noszone = {}, trzymane = {}, sloty = {}, kiedy = nil }
+end
+
 Z.stan = {
-  ja       = { noszone = {}, trzymane = {}, kiedy = nil },
-  najemnik = { noszone = {}, trzymane = {}, kiedy = nil },
+  ja        = pustyStan(nil),
+  najemnicy = {},              -- norm(imie) -> stan
+  najemnik  = pustyStan(nil),  -- biezacy (ten sam obiekt, co w najemnicy[...])
+  biezacy   = nil,             -- norm(imie) biezacego albo nil
 }
-Z.licznik = { noszone = 0, trzymane = 0, najemnik = 0, ciosow = 0, ocen = 0 }
+Z.licznik = { noszone = 0, trzymane = 0, najemnik = 0, ciosow = 0, ocen = 0, przelaczen = 0 }
 
 local SEP = " | "
 
-local function zapiszStan(kto, pole, lista)
+-- Klucz wiersza stanu: "ja/noszone", "najemnik:brumb/trzymane", "najemnik/biezacy".
+local function kluczStanu(kto, pole)
+  if kto == "ja" then return "ja/" .. pole end
+  return "najemnik:" .. tostring(kto) .. "/" .. pole
+end
+
+local function stanKogo(kto)
+  if kto == "ja" then return Z.stan.ja end
+  if kto == "najemnik" or kto == nil then return Z.stan.najemnik end
+  local k = txt.norm(kto)
+  local st = Z.stan.najemnicy[k]
+  if not st then
+    st = pustyStan(kto)
+    Z.stan.najemnicy[k] = st
+  end
+  return st
+end
+Z.stanKogo = stanKogo
+
+local function slotyNaTekst(sloty)
   local czesci = {}
-  for _, x in ipairs(lista) do
-    czesci[#czesci + 1] = type(x) == "table" and (x.nazwa .. "#" .. (x.reka or "")) or tostring(x)
+  for nazwa, lista in pairs(sloty or {}) do
+    czesci[#czesci + 1] = nazwa .. "=" .. table.concat(lista, ",")
+  end
+  table.sort(czesci)
+  return table.concat(czesci, SEP)
+end
+
+local function slotyZTekstu(tekst)
+  local out = {}
+  for _, kawalek in ipairs(txt.split(tekst, SEP)) do
+    local nazwa, lista = kawalek:match("^(.-)=(.*)$")
+    if nazwa and nazwa ~= "" then out[nazwa] = txt.split(lista, ",") end
+  end
+  return out
+end
+
+local function zapiszStan(kto, pole, lista)
+  local wartosc
+  if pole == "sloty" then
+    wartosc = slotyNaTekst(lista)
+  else
+    local czesci = {}
+    for _, x in ipairs(lista) do
+      czesci[#czesci + 1] = type(x) == "table" and (x.nazwa .. "#" .. (x.reka or "")) or tostring(x)
+    end
+    wartosc = table.concat(czesci, SEP)
   end
   -- kiedy = wl.baza.teraz(): bez tego nadpisanie wiersza zostawia czas
   -- PIERWSZEGO zapisu (zapisz uzupelnia tylko podane pola)
-  stanDb:zapisz{ klucz = kto .. "/" .. pole, wartosc = table.concat(czesci, SEP), kiedy = wl.baza.teraz() }
+  local klucz = kluczStanu(kto == "najemnik" and (Z.stan.biezacy or "najemnik") or kto, pole)
+  stanDb:zapisz{ klucz = klucz, wartosc = wartosc, kiedy = wl.baza.teraz() }
+end
+
+local function listaZTekstu(tekst, pole)
+  local lista = {}
+  for _, kawalek in ipairs(txt.split(tekst, SEP)) do
+    kawalek = txt.trim(kawalek)
+    if kawalek ~= "" then
+      if pole == "trzymane" then
+        local nazwa, reka = kawalek:match("^(.-)#(.*)$")
+        lista[#lista + 1] = { nazwa = nazwa or kawalek, reka = (reka ~= "" and reka) or nil }
+      else
+        lista[#lista + 1] = kawalek
+      end
+    end
+  end
+  return lista
+end
+
+-- Przelacza biezacego najemnika. Zwraca true, gdy to zmiana.
+function Z.ustawNajemnika(imie, skad)
+  imie = txt.trim(tostring(imie or ""))
+  local k = txt.norm(imie)
+  if k == "" or k == "najemnik" then return false end
+  local st = stanKogo(imie)
+  if st.imie == nil or st.imie == "" or st.imie == k then st.imie = imie end
+  local zmiana = (Z.stan.biezacy ~= k)
+  Z.stan.biezacy = k
+  Z.stan.najemnik = st
+  if zmiana then
+    Z.licznik.przelaczen = Z.licznik.przelaczen + 1
+    stanDb:zapisz{ klucz = "najemnik/biezacy", wartosc = imie, kiedy = wl.baza.teraz() }
+  end
+  return zmiana
 end
 
 local function wczytajStan()
+  local biezacy = nil
   for _, w in ipairs(stanDb:wszystko()) do
-    local kto, pole = tostring(w.klucz or ""):match("^(%a+)/(%a+)$")
-    if kto and Z.stan[kto] and (pole == "noszone" or pole == "trzymane") then
-      local lista = {}
-      for _, kawalek in ipairs(txt.split(tostring(w.wartosc or ""), SEP)) do
-        kawalek = txt.trim(kawalek)
-        if kawalek ~= "" then
-          if pole == "trzymane" then
-            local nazwa, reka = kawalek:match("^(.-)#(.*)$")
-            lista[#lista + 1] = { nazwa = nazwa or kawalek, reka = (reka ~= "" and reka) or nil }
-          else
-            lista[#lista + 1] = kawalek
-          end
+    local klucz = tostring(w.klucz or "")
+    if klucz == "najemnik/biezacy" then
+      biezacy = tostring(w.wartosc or "")
+    else
+      local kto, pole = klucz:match("^(.-)/(%a+)$")
+      local st = nil
+      if kto == "ja" then st = Z.stan.ja
+      elseif kto == "najemnik" then st = nil     -- zapis sprzed 17.09 (jeden najemnik, bez imienia) - pomijamy
+      elseif kto and kto:sub(1, 9) == "najemnik:" then st = stanKogo(kto:sub(10)) end
+      if st and (pole == "noszone" or pole == "trzymane" or pole == "sloty") then
+        if pole == "sloty" then
+          st.sloty = slotyZTekstu(tostring(w.wartosc or ""))
+        else
+          st[pole] = listaZTekstu(tostring(w.wartosc or ""), pole)
         end
+        -- sqlite oddaje czas jako tablice db:Timestamp - czytamy przez wl.baza.czas
+        -- (w grze 17.09.2026 naglowek manekina pokazywal ": 0e067b78")
+        local t = wl.baza.czas(w.kiedy)
+        if t and (not st.kiedy or t > st.kiedy) then st.kiedy = t end
       end
-      Z.stan[kto][pole] = lista
-      -- sqlite oddaje czas jako tablice db:Timestamp - czytamy przez wl.baza.czas
-      -- (w grze 17.09.2026 naglowek manekina pokazywal ": 0e067b78")
-      Z.stan[kto].kiedy = wl.baza.czas(w.kiedy)
     end
+  end
+  if biezacy and biezacy ~= "" then Z.ustawNajemnika(biezacy, "baza") end
+  -- imiona z wl.najemnik.znani dostaja puste manekiny, zeby "manekin najemnicy"
+  -- pokazal, kogo znamy
+  local N = rawget(wl, "najemnik")
+  for k, z in pairs(N and N.znani or {}) do
+    if not Z.stan.najemnicy[k] then Z.stan.najemnicy[k] = pustyStan(z.imie) end
   end
 end
 wczytajStan()
+
+-- Zaczep na imiona z gry (wl.najemnik.naImie): kazde wystapienie ustawia
+-- biezacego. Jedna cicha linia przy ZMIANIE, nie przy kazdym "Za toba
+-- przybywa Brumb" (204x w jednej sesji).
+do
+  local N = rawget(wl, "najemnik")
+  if N and N.naImie then
+    N.naImie(function(imie, skad)
+      if Z.ustawNajemnika(imie, skad) then
+        cecho("\n" .. PREFIKS .. W.k("drugoplan") .. "manekin najemnika: " .. imie .. "  (" .. tostring(skad) .. ")<reset>\n")
+      end
+    end)
+  end
+end
+
+local function najemnikImie()
+  local st = Z.stan.najemnik
+  if st and st.imie and st.imie ~= "" then return st.imie end
+  local N = rawget(wl, "najemnik")
+  local imie = N and N.imie
+  if type(imie) == "string" and imie ~= "" then return imie end
+  return "najemnik"
+end
 
 -- ===========================================================================
 -- Rozbior linii z "i"
@@ -152,11 +275,12 @@ end
 
 function Z.zanotujNoszone(lista, kto)
   kto = kto or "ja"
-  Z.stan[kto].noszone = lista
-  Z.stan[kto].kiedy = os.time()
+  local st = stanKogo(kto)
+  st.noszone = lista
+  st.kiedy = os.time()
   zapiszStan(kto, "noszone", lista)
   Z.licznik.noszone = Z.licznik.noszone + 1
-  if kto == "najemnik" then Z.licznik.najemnik = Z.licznik.najemnik + 1 end
+  if kto ~= "ja" then Z.licznik.najemnik = Z.licznik.najemnik + 1 end
 end
 
 -- "ocen najemnika" (blok wl.ocen.mob z r.najemnik): pancerz z MIEJSCEM od gry
@@ -183,7 +307,12 @@ function Z.zOcenyNajemnika(r)
   for _, b in ipairs(r.bronie or {}) do
     if b.nazwa and b.nazwa ~= "" then trzymane[#trzymane + 1] = { nazwa = b.nazwa, reka = b.reka } end
   end
-  Z.stan.najemnik.sloty = sloty
+  -- "Oceniasz, ze Brumb wazy ..." - mianownik imienia: ten najemnik staje sie
+  -- biezacym, a jego manekin dostaje ocene
+  if r.nazwa and r.nazwa ~= "" and not r.nazwa:find(" ", 1, true) then Z.ustawNajemnika(r.nazwa, "ocen") end
+  local st = Z.stan.najemnik
+  st.sloty = sloty
+  zapiszStan("najemnik", "sloty", sloty)
   Z.zanotujNoszone(noszone, "najemnik")
   Z.zanotujTrzymane(trzymane, "najemnik")
   return true
@@ -191,8 +320,9 @@ end
 
 function Z.zanotujTrzymane(lista, kto)
   kto = kto or "ja"
-  Z.stan[kto].trzymane = lista
-  Z.stan[kto].kiedy = os.time()
+  local st = stanKogo(kto)
+  st.trzymane = lista
+  st.kiedy = os.time()
   zapiszStan(kto, "trzymane", lista)
   Z.licznik.trzymane = Z.licznik.trzymane + 1
 end
@@ -245,7 +375,7 @@ end
 
 function Z.manekin(kto)
   kto = kto or "ja"
-  local S = Z.stan[kto]
+  local S = stanKogo(kto)
   local wiersze = katalog()
   local m = { kto = kto, sloty = {}, nieocenione = {}, bronie = {}, waga = 0, uwagi = {}, dziury = {},
               noszone = #S.noszone, kiedy = S.kiedy }
@@ -461,11 +591,12 @@ end
 function Z.pokazManekin(kto)
   kto = kto or "ja"
   local m = Z.manekin(kto)
-  local S = Z.stan[kto]
-  local tytul = (kto == "najemnik") and ("MANEKIN: " .. najemnikImie()) or "MANEKIN"
+  local S = stanKogo(kto)
+  local tytul = "MANEKIN"
+  if kto ~= "ja" then tytul = "MANEKIN: " .. ((S.imie and S.imie ~= "") and S.imie or najemnikImie()) end
   local podpis
   if m.noszone == 0 and #S.trzymane == 0 then
-    podpis = "pusty - wpisz w grze: i"
+    podpis = (kto == "ja") and "pusty - wpisz w grze: i" or "pusty - narozkaz inwentarz / ocen najemnika"
   else
     podpis = m.noszone .. (m.noszone == 1 and " rzecz" or " rzeczy") .. (S.kiedy and ("  " .. wl.baza.czasTekst(S.kiedy, "%d.%m %H:%M")) or "")
   end
@@ -1103,10 +1234,49 @@ wl.komenda{
   code = function() Z.pokazManekin("ja") end,
 }
 
+-- Lista najemnikow, ktorych manekiny znamy.
+function Z.pokazNajemnikow()
+  W.naglowek("NAJEMNICY", (Z.stan.biezacy and ("biezacy: " .. najemnikImie())) or "zaden nie jest biezacy")
+  W.pusta()
+  local imiona = {}
+  for k, st in pairs(Z.stan.najemnicy) do imiona[#imiona + 1] = { k = k, st = st } end
+  table.sort(imiona, function(a, b) return a.k < b.k end)
+  if #imiona == 0 then
+    wiersz("", "nie znam jeszcze zadnego - wezwij kogos albo wpisz: nalista", W.K.drugoplan)
+  end
+  for _, x in ipairs(imiona) do
+    local st = x.st
+    local opis = #st.noszone .. " rzeczy, " .. #st.trzymane .. " w rekach"
+    if st.kiedy then opis = opis .. "  " .. wl.baza.czasTekst(st.kiedy, "%d.%m %H:%M") end
+    if x.k == Z.stan.biezacy then opis = opis .. "   <- biezacy" end
+    wiersz(st.imie or x.k, opis, x.k == Z.stan.biezacy and W.K.tytul or nil)
+  end
+  W.przegroda()
+  wiersz("", "manekin [imie] - manekin danego najemnika; manekin najemnik - biezacego", W.K.drugoplan)
+  W.stopka()
+end
+
 wl.komenda{
   komenda = "manekin najemnik", regex = "^manekin najemnik$", sample = "manekin najemnik",
-  grupa = "zbrojmistrz", opis = "to samo dla najemnika (po 'narozkaz inwentarz')",
+  grupa = "zbrojmistrz", opis = "to samo dla BIEZACEGO najemnika (po 'narozkaz inwentarz' albo 'ocen najemnika')",
   code = function() Z.pokazManekin("najemnik") end,
+}
+
+wl.komenda{
+  komenda = "manekin [imie]", regex = "^manekin (.+)$", sample = "manekin Brumb", ukryta = true,
+  grupa = "zbrojmistrz", opis = "manekin najemnika o tym imieniu; 'manekin najemnicy' - lista",
+  podkomendy = {
+    { "manekin najemnicy", "lista najemnikow, ktorych manekiny znam, i ktory jest biezacy" },
+    { "manekin [imie]",    "manekin konkretnego najemnika (np. manekin Brumb)" },
+  },
+  code = function()
+    local arg = txt.trim(matches[2] or "")
+    local n = txt.norm(arg)
+    if n == "najemnik" then return Z.pokazManekin("najemnik") end
+    if n == "najemnicy" then return Z.pokazNajemnikow() end
+    if Z.stan.najemnicy[n] then return Z.pokazManekin(arg) end
+    wl.info("nie znam najemnika '" .. arg .. "' - lista: manekin najemnicy")
+  end,
 }
 
 wl.komenda{
@@ -1151,7 +1321,9 @@ wl.komenda{
     local bronie = {}
     for _, b in ipairs(Z.stan.ja.trzymane) do bronie[#bronie + 1] = b.nazwa .. " (" .. (b.reka or "?") .. ")" end
     wiersz("w rekach", #bronie > 0 and table.concat(bronie, "; ") or "-")
-    wiersz("najemnik", #Z.stan.najemnik.noszone .. " rzeczy" .. (Z.stan.najemnik.kiedy and ("  (z " .. wl.baza.czasTekst(Z.stan.najemnik.kiedy) .. ")") or "  - narozkaz inwentarz / ocen najemnika"))
+    wiersz("najemnik", (Z.stan.biezacy and (najemnikImie() .. ": ") or "(zaden biezacy) ") .. #Z.stan.najemnik.noszone .. " rzeczy"
+           .. (Z.stan.najemnik.kiedy and ("  (z " .. wl.baza.czasTekst(Z.stan.najemnik.kiedy) .. ")") or "  - narozkaz inwentarz / ocen najemnika")
+           .. "; przelaczen: " .. Z.licznik.przelaczen)
     W.przegroda()
     wiersz("linie 'i'", string.format("na sobie %d, w rekach %d, najemnika %d", Z.licznik.noszone, Z.licznik.trzymane, Z.licznik.najemnik))
     local wBuforze = 0
@@ -1161,7 +1333,8 @@ wl.komenda{
     wiersz("po ocen", Z.licznik.ocen .. " x glos zbrojmistrza")
     wiersz("baza", wl.baza.silnik())
     W.przegroda()
-    W.linia(W.k("drugoplan") .. "komendy: manekin, manekin najemnik, kronika, kronika sesja, kronika wyczysc<reset>", 74)
+    local kom = "komendy: manekin, manekin najemnik, manekin najemnicy, manekin [imie], kronika"
+    W.linia(W.k("drugoplan") .. kom .. "<reset>", W.dlugosc(kom))
     W.stopka()
   end,
 }

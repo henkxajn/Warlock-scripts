@@ -480,9 +480,18 @@ manekin się zaktualizuje; stan zostaje po restarcie. Pod rysunkiem:
 - rzeczy **nie oceniane** (zestaw nie wie, gdzie się zakładają) — `ocen` je;
 - **UWAGI**: co dogorywa, co do naprawy, co nie pasuje.
 
-`manekin najemnik` — to samo dla najemnika: po `narozkaz inwentarz` **albo**
-po `ocen najemnika` (wtedy miejsca na ciele bierze wprost od gry, a rzeczy,
-których nie oceniałeś, stoją na manekinie bez ochrony — jako „pawez ?").
+`manekin najemnik` — to samo dla **bieżącego** najemnika: po `narozkaz
+inwentarz` **albo** po `ocen najemnika` (wtedy miejsca na ciele bierze wprost
+od gry, a rzeczy, których nie oceniałeś, stoją na manekinie bez ochrony —
+jako „pawez ?"). Każdy najemnik ma **własny** manekin: zestaw przełącza
+bieżącego sam, gdy gra wymieni imię — po `Wzywasz Brumba, placac…`, `Brumb
+dolacza do twojej druzyny.`, `Za toba przybywa Brumb.`, `Rozkazujesz
+Brumbowi:` i po `ocen najemnika` — i mówi o tym jedną cichą linią
+`(zbrojmistrz) manekin najemnika: Brumb (wezwanie)`. (Na samo `nawezwij`
+nie da się zaczepić: to, co wpisujesz, nie przechodzi przez triggery,
+a alias na tym słowie zablokowałby komendę.) `manekin najemnicy` — lista
+najemników, których manekiny znam, z zaznaczeniem bieżącego; `manekin Brumb`
+— manekin konkretnego, także gdy akurat nie jest z Tobą.
 
 **3. `kronika`** — kronika ran: gdzie trafiają ciosy i na której warstwie
 stają. Zestaw czyta zdania „…lecz jego bron przebijajac plaszcz i tunike,

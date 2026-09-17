@@ -244,7 +244,7 @@ ok(ile == 1, "rysunek: kazda linia zwoju tak samo szeroka (szerokosci: " .. (fun
 wypisane = {}
 Z.pokazManekin("najemnik")
 caly = table.concat(wypisane, "")
-ok(caly:find("wpisz w grze: i", 1, true) ~= nil, "pusty manekin najemnika mowi, co zrobic")
+ok(caly:find("narozkaz inwentarz / ocen najemnika", 1, true) ~= nil, "pusty manekin najemnika mowi, co zrobic")
 
 -- ===========================================================================
 print("\n-- bramka najemnika --")
@@ -263,6 +263,87 @@ rowne(Z.stan.ja.trzymane[1].reka, "oburacz", "Twoja bron nietknieta")
 linia("Trzymasz krotki blekitny gladius otoczony nikla blekitna poswiata w prawej rece.")
 rowne(Z.stan.ja.trzymane[1].nazwa, "krotki blekitny gladius otoczony nikla blekitna poswiata", "po zamknieciu bramki: znow Ty")
 linia(TRZYMASZ)
+
+-- ===========================================================================
+print("\n-- wielu najemnikow: biezacy przelacza sie po imieniu z gry --")
+-- ===========================================================================
+-- Uzytkownik 17.09.2026: "moge miec roznych najemnikow, trzeba by to jakos
+-- rozgraniczyc". Zaczep: odpowiedz serwera na wezwanie / dolaczenie /
+-- przejscie / rozkaz / ocen - nie komenda "nawezwij", ktorej trigger nie widzi.
+Z.stan.biezacy = nil
+Z.stan.najemnicy = {}
+Z.stan.najemnik = Z.stanKogo("najemnik")
+local N = wl.najemnik
+wypisane = {}
+N.zapamietajZnanego("Brumb", "wezwanie")                 -- "Wzywasz Brumba, placac ..."
+rowne(Z.stan.biezacy, "brumb", "po 'Wzywasz Brumba' biezacy = Brumb")
+ok(table.concat(wypisane, ""):find("manekin najemnika: Brumb", 1, true) ~= nil, "cicha linia o przelaczeniu")
+wypisane = {}
+N.zapamietajZnanego("Brumb", "towarzysz")                -- "Za toba przybywa Brumb." x204 - bez linii
+rowne(#wypisane, 0, "ten sam najemnik drugi raz: cisza")
+N.zapamietajZnanego("Elgir", "nalista")                  -- tabela najemnikow do wynajecia
+rowne(Z.stan.biezacy, "brumb", "wiersz 'nalista' NIE przelacza (to nie ten, kto jest z Toba)")
+ok(Z.stan.najemnicy["elgir"] == nil or #Z.stan.najemnicy["elgir"].noszone == 0, "Elgir znany z listy, bez manekina")
+
+-- inwentarz Brumba (przez bramke)
+wl.najemnik.rozkaz("Brumbowi", "inwentarz")
+rowne(Z.stan.biezacy, "brumb", "'Rozkazujesz Brumbowi' - nadal Brumb")
+linia("Trzymasz grawerowana ozdobna mizerykordie w prawej rece.")
+linia("Masz na sobie plomienista czarna pawez otoczona delikatna szara poswiata i ciezkie czarne spodnie.")
+linia("")
+rowne(#Z.stanKogo("Brumb").noszone, 2, "manekin Brumba: 2 rzeczy")
+
+-- teraz Gorzom: rozkaz przelacza
+wypisane = {}
+wl.najemnik.rozkaz("Gorzomowi", "inwentarz")
+rowne(Z.stan.biezacy, "gorzom", "'Rozkazujesz Gorzomowi' -> biezacy Gorzom")
+ok(table.concat(wypisane, ""):find("manekin najemnika: Gorzom", 1, true) ~= nil, "linia o przelaczeniu na Gorzoma")
+linia("Trzymasz polyskujaca blekitna szable w prawej rece.")
+linia("Masz na sobie plomienista kunsztowna pawez, pelna czarna zbroje plytowa, ciezka wytrzymala pare butow, matowy solidny helm i ciezkie czarne spodnie.")
+linia("")
+rowne(#Z.stanKogo("Gorzom").noszone, 5, "manekin Gorzoma: 5 rzeczy")
+rowne(#Z.stanKogo("Brumb").noszone, 2, "manekin Brumba nietkniety (2 rzeczy)")
+rowne(#Z.stan.najemnik.noszone, 5, "Z.stan.najemnik wskazuje na Gorzoma")
+
+-- karta kazdego osobno + lista
+wypisane = {}
+Z.pokazManekin("Brumb")
+caly = table.concat(wypisane, "")
+ok(caly:find("MANEKIN: Brumb", 1, true) ~= nil and caly:find("mizerykordie", 1, true) ~= nil, "manekin Brumb: tytul z imieniem, mizerykordia")
+wypisane = {}
+Z.pokazManekin("najemnik")
+ok(table.concat(wypisane, ""):find("MANEKIN: Gorzom", 1, true) ~= nil, "manekin najemnik = biezacy Gorzom")
+wypisane = {}
+Z.pokazNajemnikow()
+caly = table.concat(wypisane, "")
+ok(caly:find("N A J E M N I C Y", 1, true) ~= nil and caly:find("Brumb", 1, true) ~= nil and caly:find("Gorzom", 1, true) ~= nil,
+   "lista najemnikow: Brumb i Gorzom")
+ok(caly:find("biezacy: Gorzom", 1, true) ~= nil, "lista: biezacy Gorzom w podpisie")
+-- alias
+_G.matches = { "manekin Brumb", "Brumb" }
+wypisane = {}
+aliasy["^manekin (.+)$"]()
+ok(table.concat(wypisane, ""):find("MANEKIN: Brumb", 1, true) ~= nil, "alias 'manekin Brumb'")
+_G.matches = { "manekin najemnicy", "najemnicy" }
+wypisane = {}
+aliasy["^manekin (.+)$"]()
+ok(table.concat(wypisane, ""):find("N A J E M N I C Y", 1, true) ~= nil, "alias 'manekin najemnicy'")
+_G.matches = { "manekin Nieznany", "Nieznany" }
+wypisane = {}
+aliasy["^manekin (.+)$"]()
+ok(table.concat(wypisane, ""):find("nie znam najemnika", 1, true) ~= nil, "alias: nieznane imie -> podpowiedz")
+
+-- trwalosc: po ponownym wczytaniu stanu (jak po restarcie) kazdy najemnik ma swoje
+local zapamietane = {}
+for _, w in ipairs(Z.stan and require and {} or {}) do end
+Z.stan.najemnicy = {}; Z.stan.biezacy = nil; Z.stan.najemnik = Z.stanKogo("najemnik")
+-- symulacja restartu: nowy egzemplarz modulu na tej samej bazie
+assert(loadfile(BASE .. "/modules/zbrojmistrz.lua"))()(wl)
+Z = wl.zbrojmistrz
+rowne(Z.stan.biezacy, "gorzom", "po restarcie: biezacy Gorzom z bazy")
+rowne(#Z.stanKogo("Brumb").noszone, 2, "po restarcie: manekin Brumba z bazy (2 rzeczy)")
+rowne(#Z.stanKogo("Gorzom").noszone, 5, "po restarcie: manekin Gorzoma z bazy (5 rzeczy)")
+ok(Z.stanKogo("Brumb").kiedy ~= nil, "po restarcie: czas ostatniego zapisu Brumba")
 
 -- ===========================================================================
 print("\n-- manekin najemnika z 'ocen najemnika' --")
@@ -286,6 +367,7 @@ local rNaj = wl.ocen.mob({
 })
 ok(rNaj and rNaj.najemnik, "blok 'ocen najemnika' rozpoznany jako najemnik")
 ok(Z.zOcenyNajemnika(rNaj), "manekin najemnika z oceny")
+rowne(Z.stan.biezacy, "brumb", "'Oceniasz, ze Brumb wazy' -> biezacy Brumb (byl Gorzom)")
 rowne(#Z.stan.najemnik.noszone, 1, "najemnik: jedna rzecz (pawez) z oceny")
 rowne(Z.stan.najemnik.trzymane[1] and Z.stan.najemnik.trzymane[1].nazwa, "grawerowana ozdobna mizerykordie", "najemnik: mizerykordia w reku")
 local mn = Z.manekin("najemnik")

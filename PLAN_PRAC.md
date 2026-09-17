@@ -1102,7 +1102,26 @@ jako „nie oceniałem".
 bossowie +2 (kontrakt czasu); `sprawdz_wzorce.py` na logu 17.09: kronika
 321 + 172 (parowania), imiona 1+1+204+7.
 
-**Do sprawdzenia w następnych logach:** nagłówek manekina z datą
+**Wielu najemników (17.09, użytkownik: „mogę mieć różnych najemników,
+trzeba by to jakoś rozgraniczyć — może niech skrypt wyłapie `nawezwij imię`
+i zmienia ekran manekina"):** każdy najemnik ma własny stan
+(`Z.stan.najemnicy[norm(imie)]`, wiersze `najemnik:<imie>/noszone|trzymane|
+sloty`, `najemnik/biezacy`), `Z.stan.najemnik` wskazuje bieżącego.
+Przełączanie przez `wl.najemnik.naImie(fn)` — najemnik.lua powiadamia przy
+każdym imieniu z gry (wezwanie / drużyna / towarzysz / rozkaz), zbrojmistrz
+przełącza i mówi o tym raz na zmianę; `ocen najemnika` przełącza po
+„Oceniasz, ze Brumb wazy". `nawezwij` to komenda gracza — trigger jej nie
+widzi, a alias na tym słowie by ją zablokował (CLAUDE.md), stąd zaczep na
+odpowiedzi serwera. Komendy: `manekin najemnicy`, `manekin [imię]`. Zapis
+sprzed 17.09 (`najemnik/noszone`, bez imienia) pomijany. Log 17.09 09:16
+potwierdził: głos zbrojmistrza po `ocen plaszcz` (runy zdobiony + lodowy,
+poświata, „troche obszerny"), RADA „tulow: 100% (221 z 221)", czyszczenie
+„usunieto 12 wierszy najemnika/towarzysza", `(wl): najemnik/towarzysz
+zapamietany: Brumb (towarzysz)`.
+
+**Do sprawdzenia w następnych logach:** `(zbrojmistrz) manekin najemnika:
+Brumb (…)` dokładnie raz po wezwaniu/pierwszym „Za toba przybywa"; `manekin
+najemnicy` z listą; `manekin Brumb`; nagłówek manekina z datą
 („5 rzeczy  17.09 08:40"); `kronika` z wierszem „parowania: … szczesliwie N,
 z trudem N"; `manekin najemnik` po `ocen najemnika` z pawężą na 6 slotach;
 `(wl): najemnik/towarzysz zapamietany: Brumb (towarzysz)` raz; przy

@@ -245,6 +245,22 @@ local znaniDb = wl.baza and wl.baza.otworz{
 } or nil
 M.znani = {}         -- norm(imie) -> { imie = "Brumb", skad = "wezwanie" }
 
+-- Kto chce wiedziec, ze imie padlo w grze (zbrojmistrz przelacza po tym
+-- manekin najemnika). fn(imie, skad); skad: "wezwanie" / "druzyna" /
+-- "towarzysz" / "nalista" / "rozkaz". Wolane przy KAZDYM wystapieniu, nie
+-- tylko przy nowym imieniu - "Za toba przybywa Brumb" mowi, kto jest teraz
+-- z Toba, a to jest wlasnie ta informacja.
+M.obserwatorzy = {}
+function M.naImie(fn)
+  M.obserwatorzy[#M.obserwatorzy + 1] = fn
+end
+local function powiadom(imie, skad)
+  for _, fn in ipairs(M.obserwatorzy) do
+    local ok, err = pcall(fn, imie, skad)
+    if not ok then wl.warn("najemnik: obserwator imienia: " .. tostring(err)) end
+  end
+end
+
 local function zapamietajZnanego(imie, skad)
   imie = wl.txt.trim(imie or "")
   local k = wl.txt.norm(imie)
@@ -252,6 +268,9 @@ local function zapamietajZnanego(imie, skad)
   local nowy = M.znani[k] == nil
   M.znani[k] = { imie = imie, skad = skad }
   if nowy and znaniDb then znaniDb:zapisz{ imie = imie, skad = skad or "" } end
+  -- tabela "nalista" wymienia WSZYSTKICH do wynajecia - to nie jest "ten, ktory
+  -- jest z Toba", wiec o niej nie powiadamiamy
+  if skad ~= "nalista" then powiadom(imie, skad) end
   return nowy
 end
 M.zapamietajZnanego = zapamietajZnanego
@@ -293,6 +312,7 @@ end
 function M.rozkaz(imieForma, tresc)
   local imie = M.aktywna:rozkaz(imieForma, tresc)
   M.imie = M.aktywna.imie
+  if M.imie ~= "" then powiadom(M.imie, "rozkaz") end
   M.imieOdmiana = M.aktywna.imieOdmiana
   return imie
 end
