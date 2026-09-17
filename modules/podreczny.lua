@@ -134,7 +134,14 @@ P.WYSIADKA = "/y"
 -- pada tylko "naostrz szable" (6x) i "odbierz wszystko" (1x) - forma
 -- "wszystkie" NIE jest sprawdzona w grze. Pierwsze nacisniecie oddaje,
 -- drugie w ciagu P.KOWAL_ODBIOR_S odbiera.
-P.KOWAL_ODDANIE = { "napraw wszystkie zbroje", "naostrz wszystkie bronie" }
+--
+-- MONETY (17.09.2026, uzytkownik: "musi miec wczesniej komende wez monety
+-- z plecaka a na koniec wloz monety do plecaka"). Tak wyglada jego wlasny
+-- obieg w logach: "wmzp" -> "naostrz szable" -> "Placisz 55 srebrnych..."
+-- w TEJ SAMEJ odpowiedzi -> "wmdp". Kowal kasuje przy oddaniu, nie przy
+-- odbiorze, wiec caly ciag idzie jednym nacisnieciem: wmzp / wmdp to
+-- aliasy SERWERA (monety z / do plecaka), te same co w akcji balonu.
+P.KOWAL_ODDANIE = { "wmzp", "napraw wszystkie zbroje", "naostrz wszystkie bronie", "wmdp" }
 P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie" }
 P.KOWAL_ODBIOR_S = 15 * 60
 -- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
@@ -340,7 +347,7 @@ function P.akcja()
       return { co = "odbior", komendy = P.KOWAL_ODBIOR, opis = "odbierz zbroje i bronie od kowala" }
     end
     return { co = "kowal", komendy = P.KOWAL_ODDANIE,
-             opis = "napraw wszystkie zbroje + naostrz wszystkie bronie (drugi raz: odbierz)" }
+             opis = "monety z plecaka, napraw wszystkie zbroje + naostrz wszystkie bronie, monety do plecaka (drugi raz: odbierz)" }
   end
 
   -- 6. tablica ogloszen

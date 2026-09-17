@@ -330,11 +330,13 @@ ok(P.akcja().co == "wyjscie" and P.akcja().komendy[1] == "kuznia", "wyjscie nazw
 -- kowal (usluga 2, wg mapper.lua paczki): oddaj, potem odbierz
 P.lokacjaZ({ id = "kuznia1", nazwa = "Kuznia.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 2 })
 local a = P.akcja()
-ok(a and a.co == "kowal" and a.komendy[1] == "napraw wszystkie zbroje" and a.komendy[2] == "naostrz wszystkie bronie",
-   "usluga 2 -> napraw wszystkie zbroje + naostrz wszystkie bronie")
+ok(a and a.co == "kowal" and a.komendy[1] == "wmzp" and a.komendy[2] == "napraw wszystkie zbroje"
+   and a.komendy[3] == "naostrz wszystkie bronie" and a.komendy[4] == "wmdp",
+   "usluga 2 -> monety z plecaka, napraw wszystkie zbroje, naostrz wszystkie bronie, monety do plecaka")
 wyczysc()
 P.nacisnij()
-ok(wyslane[#wyslane] == "napraw wszystkie zbroje;naostrz wszystkie bronie", "klawisz u kowala wysyla oba naraz")
+ok(wyslane[#wyslane] == "wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp",
+   "klawisz u kowala wysyla caly ciag naraz (kowal kasuje przy oddaniu - 'Placisz' w tej samej odpowiedzi)")
 a = P.akcja()
 ok(a and a.co == "odbior" and a.komendy[1] == "odbierz zbroje" and a.komendy[2] == "odbierz bronie",
    "drugie nacisniecie w tej samej kuzni -> odbierz zbroje i bronie")
