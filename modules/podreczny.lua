@@ -120,6 +120,9 @@ P.ZRODLA_WLASNE = { "buklak", "bukłak", "manierk", "butelk", "flaszk" }
 P.OKNO_PICIA_S = 8
 -- Ile sekund balon "stoi" po wyladowaniu, gdy nie zobaczymy odlotu (log: ~1 min).
 P.BALON_STOI_S = 150
+-- Ile sekund po zauwazeniu balonu w opisie lokacji zmiana lokacji (GMCP) go
+-- NIE kasuje - kolejnosc "opis lokacji" / "GMCP" nie jest pewna.
+P.BALON_LASKA_S = 2
 -- Po ilu sekundach komunikat "brama zamknieta" przestaje obowiazywac, gdy nie
 -- zmienilismy lokacji (bez GMCP nie wiemy, ze gracz odszedl).
 P.BRAMA_PAMIEC_S = 180
@@ -218,8 +221,14 @@ function P.lokacjaZ(glance)
   local noweId = tostring(glance.id or L.id or "")
   if noweId ~= L.id then
     -- nowa lokacja: kontekst poprzedniej nie obowiazuje
+    local balon = P.stan.balon
     P.stan.brama, P.stan.otwarta, P.stan.balon, P.stan.picie, P.stan.strzelanie = nil, nil, nil, nil, nil
     P.stan.przylot = nil
+    -- Balon, ktory STOI w lokacji, poznajemy z opisu ("Czerwony ogromny
+    -- balon.") - a nie wiemy, czy GMCP nowej lokacji przyjdzie przed ta linia,
+    -- czy po niej. Zapis sprzed chwili (P.BALON_LASKA_S) przezywa zmiane
+    -- lokacji; starszy znaczy, ze naprawde odeszlismy od balonu.
+    if balon and balon.zOpisu and (teraz() - balon.czas) <= P.BALON_LASKA_S then P.stan.balon = balon end
   end
   local nowa = noweId ~= L.id
   L.id = noweId
@@ -494,6 +503,21 @@ function P.balonPrzylecial(rodzaj)
   return P.stan.balon
 end
 
+-- Balon, ktory JUZ STOI, gdy wchodzisz do lokacji: opis wymienia go jak
+-- przedmiot - "Czerwony ogromny balon." / "Kolorowy zeppelin." (log 17.09.2026,
+-- "Droga nieopodal gory" pod Ereborem: klawisz mowil "nic podrecznego", bo
+-- znal balon tylko z "laduje nieopodal"). Ta sama akcja klawisza, co po
+-- wyladowaniu.
+function P.balonStoi(linia)
+  local l = wl.txt.norm(linia or "")
+  if l:find(" wsiada ", 1, true) or l:find(" laduje", 1, true) or l:find(" odlatuje", 1, true) then return nil end
+  local rodzaj = l:match("(%a+)%.?$")
+  if rodzaj ~= "balon" and rodzaj ~= "zeppelin" then return nil end
+  local b = P.balonPrzylecial(rodzaj)
+  if b then b.zOpisu = true end     -- tylko taki przezywa zmiane lokacji tuz po
+  return b
+end
+
 function P.balonOdlecial()
   P.stan.balon = nil
 end
@@ -637,6 +661,24 @@ trigger{
     local l = tostring(rawget(_G, "line") or "")
     P.balonPrzylecial(l:find(" zeppelin ", 1, true) and "zeppelin" or "balon")
     P.odswiezPodpowiedz()
+  end,
+}
+trigger{
+  path = "/nowe/podreczny/balon-stoi", name = "podreczny-balon-stoi", active = true,
+  obserwator = true,
+  -- Opis lokacji w trybie krotkim: kazdy przedmiot w osobnej linii, jedno
+  -- lub dwa slowa przed rzeczownikiem, kropka na koncu. "Jednooki
+  -- niezrownowazony karzel wsiada na balon." ma cztery slowa - nie pasuje
+  -- (i tak odsiewa go kod).
+  patterns = {
+    { "regex", "^[> ]*[A-Z][a-z]+ [a-z]+ balon\\.$" },
+    { "regex", "^[> ]*[A-Z][a-z]+ balon\\.$" },
+    { "regex", "^[> ]*[A-Z][a-z]+ [a-z]+ zeppelin\\.$" },
+    { "regex", "^[> ]*[A-Z][a-z]+ zeppelin\\.$" },
+  },
+  sample = "Czerwony ogromny balon.",
+  code = function()
+    if P.balonStoi(rawget(_G, "line") or "") then P.odswiezPodpowiedz() end
   end,
 }
 trigger{

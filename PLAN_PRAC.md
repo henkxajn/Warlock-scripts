@@ -1119,7 +1119,30 @@ poświata, „troche obszerny"), RADA „tulow: 100% (221 z 221)", czyszczenie
 „usunieto 12 wierszy najemnika/towarzysza", `(wl): najemnik/towarzysz
 zapamietany: Brumb (towarzysz)`.
 
-**Do sprawdzenia w następnych logach:** `(zbrojmistrz) manekin najemnika:
+**Log 17.09 10:57 (użytkownik: „zawartość urny nie jest pokazywana
+poprawnie", „miejsce pod Ereborem, gdzie ląduje balon, nie wyzwala
+`ctrl+\`"):**
+
+- **Urna (skrzynia gildii, 28 zbroi + 30 broni)** — gra dzieli zawartość na
+  kategorie w osobnych liniach: `… zawiera nastepujace zbroje: …`,
+  `Dodatkowo w srodku widzisz bronie: …`, `Oprocz tego wewnatrz zauwazasz
+  pojemniki: …`, `We wnetrzu spostrzegasz przedmioty: …` (formy z logów
+  12.09 i 17.09). Rysunek powstawał z pierwszej linii, reszta zostawała
+  surowa. Teraz pierwsza linia otwiera oczekiwanie, kontynuacje dokładają
+  rzeczy (z własną wskazówką kategorii) i są kasowane z ekranu, rysunek po
+  400 ms ciszy (`tempTimer`, `P.dokoncz`, `wl plecak dokoncz`); nowe
+  wskazówki: pojemniki, mikstury, bizuteria, trofea, kamienie, monety,
+  tarcze, przedmioty → inne. `plecak.lua` 155 asercji.
+- **Balon stojący w lokacji** („Czerwony ogromny balon." w opisie „Droga
+  nieopodal gory") — klawisz znał balon tylko z „laduje nieopodal".
+  Nowy trigger `podreczny-balon-stoi` (1–2 słowa + balon/zeppelin + kropka;
+  „karzel wsiada na balon." odsiany), ta sama akcja. Kolejność GMCP/opis
+  nie jest pewna → balon z opisu przeżywa zmianę lokacji do 2 s
+  (`P.BALON_LASKA_S`, tylko `zOpisu`). `podreczny.lua` 140 asercji.
+
+**Do sprawdzenia w następnych logach:** `ob urne` → jeden rysunek ze
+ZBROJE i BRONIE (i dalszymi), zero surowych linii „Dodatkowo…"; pod Ereborem
+po wejściu `[ctrl+\] bilet i na balon` i klawisz wsiada; `(zbrojmistrz) manekin najemnika:
 Brumb (…)` dokładnie raz po wezwaniu/pierwszym „Za toba przybywa"; `manekin
 najemnicy` z listą; `manekin Brumb`; nagłówek manekina z datą
 („5 rzeczy  17.09 08:40"); `kronika` z wierszem „parowania: … szczesliwie N,

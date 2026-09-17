@@ -411,6 +411,12 @@ poświaty, `!` gdy splugawiona, liczba (`x3`, `wiele`, `stos`).
 > pojemnik rysowałby się dwa razy. Trwałe wyłączenie w profilu wymaga
 > zamkniętego Mudleta (`tools/profil_wylacz_przejete.py`).
 
+Pojemnik z **wieloma kategoriami** (skrzynia gildii, urna: „…zawiera
+nastepujace zbroje: …", potem „Dodatkowo w srodku widzisz bronie: …",
+„Oprocz tego wewnatrz zauwazasz pojemniki: …", „We wnetrzu spostrzegasz
+przedmioty: …") trafia do **jednego** rysunku — zestaw czeka pół sekundy na
+kolejne linie i dopiero rysuje. Gdyby coś nie doszło: `wl plecak dokoncz`.
+
 ### Podręczny klawisz — `ctrl+\`
 
 Jeden klawisz, który robi to, co pasuje do miejsca, w którym stoisz.
@@ -421,7 +427,7 @@ linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzec
 |---|---|
 | gra mówi „Brama prowadzaca na … jest zamknieta" (albo GMCP widzi zamknięte drzwi) | otwiera bramę. Za pierwszym razem w danym miejscu **serią** jak Twój `/brama`; gdy któryś sposób zadziała, **zapamiętuje go dla tej lokacji** — potem jedna komenda (Erebor: `przyloz dlon do bramy`, Impur-kir: `zastukaj w brame`) |
 | brama właśnie się otworzyła, kierunek znany | idzie przez nią |
-| „…balon laduje" / „…zeppelin nadlatuje" | `zz;wmzp;kup bilet;wejdz na [to, co przyleciało];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
+| „…balon laduje" / „…zeppelin nadlatuje" **albo balon już stoi, gdy wchodzisz** („Czerwony ogromny balon." w opisie lokacji — jak pod Ereborem) | `zz;wmzp;kup bilet;wejdz na [to, co tam jest];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
 | na pokładzie, kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
 | woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy" (albo „ze zrodelka", „z jeziorka"), najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
 | kowal / płatnerz (GMCP) | `wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp` — monety z plecaka, oddanie hurtowo (tak jak radzi wiki), monety z powrotem. Kowal każe płacić od razu przy oddaniu („Placisz…" w tej samej odpowiedzi), więc całość idzie jednym naciśnięciem. **Drugie** naciśnięcie w tej samej kuźni (do 15 minut): `odbierz zbroje;odbierz bronie;/dob` — odbiór i od razu Twój alias dobycia broni (kowal bierze ją z ręki; najemnikowi na razie nie rozkazuje). Forma „wszystkie" pochodzi z wiki, w Twoich logach jest tylko `naostrz szable` — jeśli gra jej nie przyjmie, napisz |

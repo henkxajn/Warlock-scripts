@@ -320,18 +320,64 @@ local wzorzec = t and t.patterns[1][2]
 local dop = wzorzec and wl.pasuje("regex", wzorzec, t.sample)
 ok(dop == true or dop == nil, "  ...wzorzec lapie probke (albo zaslepka nie umie ocenic - sprawdza Python)")
 
--- symulacja trafienia
+-- symulacja trafienia. Rysunek powstaje po chwili ciszy (tempTimer, zeby
+-- zebrac dalsze linie "Dodatkowo w srodku widzisz ..."); zaslepka tempTimer
+-- nie odpala, wiec konczymy recznie przez P.dokoncz() - tak jak zrobilby timer.
 skasowane = 0
 wyczysc()
 _G.matches = { "", "Otwarty skorzany mocny plecak", "plecak", "przezroczysty kwarc i czerwony anataz" }
 t.code()
 rowne(skasowane, 1, "po trafieniu: oryginalna linia skasowana (deleteLine)")
+ok(P.oczekuje ~= nil and #tekstEkranu() == 0, "  ...rysunek czeka na dalsze linie (jeszcze nic na ekranie)")
+ok(P.dokoncz() ~= nil, "  ...dokoncz rysuje")
 ok(tekstEkranu():find("KLEJNOTY", 1, true) ~= nil, "  ...i narysowany plecak")
 rowne(P.licznik.pokazane, 1, "  ...licznik pokazanych")
+ok(P.dokoncz() == nil, "  ...drugi dokoncz nie ma czego rysowac")
 P.ustawienia.surowe = true
 t.code()
 rowne(skasowane, 1, "z 'wl plecak surowe': linia zostaje")
+P.dokoncz()
 P.ustawienia.surowe = false
+
+-- POJEMNIK W KILKU LINIACH (log 17.09.2026: ofiarna potezna urna = skrzynia
+-- gildii; linie kontynuacji zostawaly surowe pod rysunkiem)
+local dalej
+for _, z in ipairs(zarejestrowane) do if z.name == "plecak-zawiera-dalej" then dalej = z end end
+ok(dalej ~= nil and dalej.obserwator == true, "trigger plecak-zawiera-dalej zarejestrowany jako obserwator")
+skasowane = 0
+wyczysc()
+_G.line = "Dodatkowo w srodku widzisz bronie: zdobiony starozytny mlot i lekki niewielki toporek."
+dalej.code()
+rowne(skasowane, 0, "kontynuacja BEZ czekajacego pojemnika: linia zostaje (to nie nasz rysunek)")
+_G.matches = { "", "Ofiarna potezna urna", "urna", "nastepujace zbroje: czarny kolczasty napiersnik, matowy solidny kirys otoczony delikatna szara poswiata i pelna czarna zbroja plytowa otoczona nikla szara poswiata" }
+t.code()
+_G.line = "Dodatkowo w srodku widzisz bronie: zdobiony starozytny mlot, lekki niewielki toporek i dlugi widmowy miecz dwureczny otoczony delikatna czarna poswiata."
+dalej.code()
+_G.line = "Oprocz tego wewnatrz zauwazasz pojemniki: zamkniety skorzany mocny plecak i skorzana nabijana pochwa."
+dalej.code()
+_G.line = "We wnetrzu spostrzegasz przedmioty: cztery niewielkie okragle wegielki i 54 metalowe gwozdzie."
+dalej.code()
+rowne(skasowane, 4, "urna: cztery linie gry skasowane (zawiera + 3 kontynuacje)")
+rowne(P.oczekuje and P.oczekuje.linii, 4, "  ...cztery linie zebrane w jednym rysunku")
+local urna = P.dokoncz()
+ok(urna ~= nil and #urna.rzeczy == 10, "  ...10 rzeczy razem (3 + 3 + 2 + 2)")
+local ekranUrny = tekstEkranu()
+ok(ekranUrny:find("ZBROJE", 1, true) ~= nil and ekranUrny:find("BRONIE", 1, true) ~= nil
+   and ekranUrny:find("POJEMNIKI", 1, true) ~= nil, "  ...rysunek ma zbroje, bronie i pojemniki")
+ok(ekranUrny:find("potezna urna", 1, true) ~= nil and ekranUrny:find("10 rzeczy", 1, true) ~= nil, "  ...urna na klapie, 10 rzeczy")
+ok(ekranUrny:find("zdobiony starozytny mlot", 1, true) ~= nil, "  ...mlot z drugiej linii w rysunku")
+local katU = {}
+for _, rz in ipairs(urna.rzeczy) do katU[rz.nazwa] = rz.kategoria end
+rowne(katU["niewielkie okragle wegielki"], "inne", "  ...'przedmioty' to kategoria INNE")
+rowne(katU["skorzana nabijana pochwa"], "pojemniki", "  ...pochwa z wskazowka 'pojemniki' (gra tak mowi)")
+-- nowy pojemnik, gdy poprzedni jeszcze czeka: poprzedni rysuje sie od razu
+wyczysc()
+_G.matches = { "", "Zamkniety szklany niebieskawy sloik", "sloik", "malego zoltawego grzyba" }
+t.code()
+_G.matches = { "", "Otwarty skorzany mocny plecak", "plecak", "przezroczysty kwarc" }
+t.code()
+ok(tekstEkranu():find("sloik", 1, true) ~= nil and P.oczekuje ~= nil, "nowy pojemnik w trakcie czekania: poprzedni narysowany, nowy czeka")
+P.dokoncz()
 
 wyczysc()
 ok(aliasy["^/oslo$"] ~= nil and aliasy["^/owor$"] ~= nil, "aliasy /oslo i /owor zalozone na nowo")

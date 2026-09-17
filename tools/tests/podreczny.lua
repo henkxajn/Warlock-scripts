@@ -327,6 +327,24 @@ ok(P.akcja().co == "tablica" and P.akcja().komendy[1] == "przejrzyj", "usluga 5 
 P.lokacjaZ({ id = "brama-i-woda", nazwa = "Rynek.", wyjscia = { "polnoc", "kuznia" }, drzwi = {}, usluga = 0 })
 ok(P.akcja().co == "wyjscie" and P.akcja().komendy[1] == "kuznia", "wyjscie nazwane 'kuznia'")
 
+-- balon, ktory JUZ STOI w lokacji (log 17.09.2026, "Droga nieopodal gory" pod Ereborem)
+P.lokacjaZ({ id = "erebor-balon", nazwa = "Droga nieopodal gory.", wyjscia = { "polnoc", "poludniowy-zachod" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "przed opisem: nic")
+linia("Czerwony ogromny balon.")
+ok(P.akcja() and P.akcja().co == "balon" and P.akcja().rodzaj == "balon", "'Czerwony ogromny balon.' w opisie lokacji -> akcja balon")
+linia("Jednooki niezrownowazony karzel.")
+ok(P.akcja().co == "balon", "pilot w opisie niczego nie psuje")
+-- GMCP nowej lokacji moze przyjsc PO opisie - swiezy balon przezywa zmiane id
+P.lokacjaZ({ id = "erebor-balon-2", nazwa = "Droga nieopodal gory.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() and P.akcja().co == "balon", "zmiana lokacji tuz po opisie nie kasuje balonu (laska 2 s)")
+P.stan.balon.czas = P.stan.balon.czas - P.BALON_LASKA_S - 1
+P.lokacjaZ({ id = "dalej", nazwa = "Droga.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "starsza zmiana lokacji kasuje balon")
+ok(P.balonStoi("Jednooki niezrownowazony karzel wsiada na balon.") == nil, "'wsiada na balon' to nie balon w opisie")
+ok(P.balonStoi("Czerwony ogromny balon laduje nieopodal.") == nil, "'laduje' obsluguje osobny trigger")
+ok(P.balonStoi("Kolorowy zeppelin.") ~= nil and P.stan.balon.rodzaj == "zeppelin", "'Kolorowy zeppelin.' -> zeppelin")
+P.stan.balon = nil
+
 -- kowal (usluga 2, wg mapper.lua paczki): oddaj, potem odbierz
 P.lokacjaZ({ id = "kuznia1", nazwa = "Kuznia.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 2 })
 local a = P.akcja()

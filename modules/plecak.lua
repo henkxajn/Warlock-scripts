@@ -271,9 +271,13 @@ function P.taSamaNazwa(a, b)
 end
 
 -- Slowo z "nastepujace X:" -> kategoria.
+-- Slowa z linii kontynuacji ("Dodatkowo w srodku widzisz POJEMNIKI:",
+-- "We wnetrzu spostrzegasz PRZEDMIOTY:") tez, od 17.09.2026.
 local WSKAZOWKI = {
   bronie = "bronie", zbroje = "zbroje", kosztownosci = "klejnoty", jedzenie = "inne",
   ziola = "ziola", napoje = "inne", klejnoty = "klejnoty", magia = "magia", ksiegi = "magia",
+  pojemniki = "pojemniki", mikstury = "magia", bizuteria = "bizuteria", trofea = "trofea",
+  kamienie = "klejnoty", monety = "monety", tarcze = "tarcze", przedmioty = "inne",
 }
 
 -- Zielnik: nazwa z pojemnika (biernik, bywa w liczbie mnogiej: "dwa male
@@ -788,18 +792,113 @@ P.ustawienia = { surowe = false }
 P.ostatni = nil
 P.licznik = { pokazane = 0, rzeczy = 0, nierozpoznane = 0 }
 
-function P.zLinii(pojemnik, tresc)
-  local r = P.rozbierz(pojemnik, tresc)
+-- ---------------------------------------------------------------------------
+-- Pojemnik w KILKU LINIACH. Gra dzieli zawartosc na kategorie, kazda w osobnej
+-- linii (log 17.09.2026, ofiarna potezna urna = skrzynia gildii, 28 zbroi
+-- i 30 broni; skrzynia z 12.09: jedzenie / mikstury / pojemniki / przedmioty):
+--
+--   Ofiarna potezna urna zawiera nastepujace zbroje: A, B i C.
+--   Dodatkowo w srodku widzisz bronie: D, E i F.
+--   Oprocz tego wewnatrz zauwazasz pojemniki: G i H.
+--   We wnetrzu spostrzegasz przedmioty: I, J i K.
+--
+-- Do 17.09 rysunek powstawal z PIERWSZEJ linii, a reszta zostawala pod nim
+-- surowa. Teraz pierwsza linia otwiera rysunek "w oczekiwaniu", kazda linia
+-- kontynuacji dopisuje swoje rzeczy (z wlasna wskazowka kategorii) i wszystkie
+-- sa kasowane z ekranu; rysunek powstaje po P.OKNO_MS ciszy (tempTimer) - gra
+-- wysyla je jedna porcja. Poza Mudletem (testy) konczy P.dokoncz().
+P.OKNO_MS = 400
+P.KONTYNUACJE = {
+  "^[>%s]*Dodatkowo w srodku widzisz%s+(%a+):%s*(.+)$",
+  "^[>%s]*Oprocz tego wewnatrz zauwazasz%s+(%a+):%s*(.+)$",
+  "^[>%s]*We wnetrzu spostrzegasz%s+(%a+):%s*(.+)$",
+}
+P.oczekuje = nil        -- { r = rekord, linii = n }
+local idOkna = nil
+
+local function zapomnijTimer(id)
+  local lista = wl.ids and wl.ids.timers
+  if not lista then return end
+  for i = #lista, 1, -1 do
+    if lista[i] == id then table.remove(lista, i); break end
+  end
+end
+
+local function skasujLinie()
+  if P.ustawienia.surowe then return end
+  local del = rawget(_G, "deleteLine")
+  if type(del) == "function" then pcall(del) end
+end
+
+-- Rysuje to, co czeka. Zwraca rekord albo nil.
+function P.dokoncz()
+  if idOkna then
+    pcall(killTimer, tostring(idOkna))
+    zapomnijTimer(idOkna)
+    idOkna = nil
+  end
+  local o = P.oczekuje
+  P.oczekuje = nil
+  if not o then return nil end
+  local r = o.r
   P.ostatni = r
   P.licznik.pokazane = P.licznik.pokazane + 1
   P.licznik.rzeczy = P.licznik.rzeczy + #r.rzeczy
   P.licznik.nierozpoznane = P.licznik.nierozpoznane + r.nierozpoznane
-  if not P.ustawienia.surowe then
-    local del = rawget(_G, "deleteLine")
-    if type(del) == "function" then pcall(del) end
-  end
   P.pokaz(r)
   return r
+end
+
+local function odswiezOkno()
+  local t = rawget(_G, "tempTimer")
+  if type(t) ~= "function" then return end
+  if idOkna then
+    pcall(killTimer, tostring(idOkna))
+    zapomnijTimer(idOkna)
+  end
+  idOkna = wl.remember("timers", t(P.OKNO_MS / 1000, function()
+    idOkna = nil
+    P.dokoncz()
+  end))
+end
+
+-- Pierwsza linia ("X zawiera ...") - otwiera oczekiwanie. Gdy poprzedni
+-- pojemnik jeszcze czeka, najpierw go rysujemy.
+function P.zLinii(pojemnik, tresc)
+  if P.oczekuje then P.dokoncz() end
+  local r = P.rozbierz(pojemnik, tresc)
+  P.oczekuje = { r = r, linii = 1 }
+  skasujLinie()
+  odswiezOkno()
+  return r
+end
+
+-- Linia kontynuacji ("Dodatkowo w srodku widzisz bronie: ...") - doklada
+-- rzeczy do czekajacego pojemnika. Bez czekajacego to zwykla linia gry
+-- (moze dotyczyc pojemnika, ktorego wzorzec nie zna) - zostawiamy ja.
+function P.zKontynuacji(linia)
+  if not P.oczekuje then return false end
+  local tekst = txt.clean(linia or "")
+  for _, wz in ipairs(P.KONTYNUACJE) do
+    local wsk, lista = tekst:match(wz)
+    if wsk then
+      local r = P.oczekuje.r
+      local wskazowka = txt.norm(wsk)
+      lista = lista:gsub("%.%s*$", "")
+      for _, kawalek in ipairs(lup.rozdziel(lista)) do
+        if txt.trim(kawalek) ~= "" then
+          local rz = P.rzecz(kawalek, wskazowka)
+          r.rzeczy[#r.rzeczy + 1] = rz
+          if rz.kategoria == "inne" and rz.skad == nil then r.nierozpoznane = r.nierozpoznane + 1 end
+        end
+      end
+      P.oczekuje.linii = P.oczekuje.linii + 1
+      skasujLinie()
+      odswiezOkno()
+      return true
+    end
+  end
+  return false
 end
 
 local POJEMNIKI_WZORZEC = table.concat(P.POJEMNIKI, "|")
@@ -815,6 +914,21 @@ local spec = {
   code = function() P.zLinii(matches[2], matches[4]) end,
 }
 if wl.checkConflicts(spec) then wl.trigger(spec) end
+
+-- Kolejne kategorie tej samej zawartosci (patrz P.KONTYNUACJE). Obserwator:
+-- czyta i kasuje linie z ekranu tylko wtedy, gdy czeka rysunek.
+local specKontynuacji = {
+  path = "/nowe/plecak/zawiera-dalej", name = "plecak-zawiera-dalej", active = true,
+  obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*Dodatkowo w srodku widzisz [a-z]+: .+\\.$" },
+    { "regex", "^[> ]*Oprocz tego wewnatrz zauwazasz [a-z]+: .+\\.$" },
+    { "regex", "^[> ]*We wnetrzu spostrzegasz [a-z]+: .+\\.$" },
+  },
+  sample = "Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce.",
+  code = function() P.zKontynuacji(rawget(_G, "line") or "") end,
+}
+if wl.checkConflicts(specKontynuacji) then wl.trigger(specKontynuacji) end
 
 -- Aliasy starego skryptu "Pojemniki" (/oslo, /owor) - te same slowa, ale
 -- teraz tylko wysylaja "ob ..."; rysunek robi trigger wyzej.
@@ -835,6 +949,7 @@ wl.komenda{
   podkomendy = {
     { "wl plecak surowe",        "zostawia oryginalna linie gry nad rysunkiem (przelacznik)" },
     { "wl plecak test",          "rysuje ostatni pojemnik jeszcze raz (do ogladania kolorow)" },
+    { "wl plecak dokoncz",       "rysuje pojemnik, ktory czeka na dalsze linie (gdyby nie doszly)" },
     { "wl plecak szerokosc [N]", "wymusza szerokosc rysunku (80-160); 'auto' wraca do liczenia z okna" },
   },
   code = function()
@@ -888,6 +1003,13 @@ wl.komenda{
   code = function()
     if not P.ostatni then wl.info("plecak: jeszcze nic nie pokazalem - wpisz: ob plecak") return end
     P.pokaz(P.ostatni)
+  end,
+}
+wl.komenda{
+  komenda = "wl plecak dokoncz", regex = "^wl plecak dokoncz$", sample = "wl plecak dokoncz",
+  grupa = "diagnostyka", opis = "rysuje pojemnik czekajacy na dalsze linie", ukryta = true,
+  code = function()
+    if not P.dokoncz() then wl.info("plecak: nic nie czeka na dokonczenie") end
   end,
 }
 
