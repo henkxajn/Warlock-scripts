@@ -100,6 +100,20 @@ return {
   -- W grze: manekin, kronika, wl zbrojmistrz.
   "zbrojmistrz.lua",
 
+  -- Kalendarz Orchii: zegar gry liczony z czasu realnego (doba = 2 h, doba
+  -- zaczyna sie o nieparzystej godzinie + 20:30), fazy ksiezyca z modelu
+  -- 28-dniowego sprawdzanego kazda obserwacja, alarm i pasek na PELNIE
+  -- (kwiat paproci). Czyta "data", "czas", "ob niebo/ksiezyc", wschody
+  -- i zachody; nic nie wysyla sam (kalendarz sync / kalendarz auto - na
+  -- zyczenie). Usypia stary skrypt "Kalendarz najnowszy" z profilu.
+  -- Stoi PO zbrojowni (miejsce z GMCP do bazy). W grze: kalendarz, wl kalendarz.
+  "kalendarz.lua",
+
+  -- Skroty klawiszowe do wlasnych aliasow gracza: ctrl+w = /nw (najemnik
+  -- wspiera w walce). Klawisz rozwija alias przez expandAlias, wiec robi
+  -- dokladnie to, co wpisanie aliasu z reki. W grze: ctrl+w, "wl klawisze".
+  "klawisze.lua",
+
   -- Kolorowanie linii, ktore nie powinny umknac. Nic nie wysyla do gry -
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
