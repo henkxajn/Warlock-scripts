@@ -1152,6 +1152,54 @@ z trudem N"; `manekin najemnik` po `ocen najemnika` z pawężą na 6 slotach;
 podpowiedź o spodniach najwyżej raz na pół godziny; głos zbrojmistrza po
 `ocen` przedmiotu — wciąż niesprawdzony.
 
+### Koniec sesji 16/17.09.2026 (Zbrojmistrz) — stan i pierwsze kroki następnej
+
+Wszystko skomitowane (HEAD `6d46efa`), 15 zestawów testów + smoke zielone
+(`unit, wspolne, ocen, surowe, zbrojownia, lup, wzorce, najemnik, walka,
+podreczny, zielnik, plecak, bossowie, legendy, zbrojmistrz`). Repo nadal
+**bez zdalnego** (push czeka na URL od użytkownika — patrz sekcja sesji
+16.09 noc). Ta sesja, po kolei:
+
+1. `b53e6e9` — **Zbrojmistrz** (2n): wiki o sprzęcie w repo (`wiedza/`),
+   `wiedza/legendy.lua` (runy nazw, poświaty, 66 unikatów, typy broni,
+   warstwy/sloty), `modules/zbrojmistrz.lua` (manekin z `i`, kronika ran,
+   głos po `ocen`), karta `zb ?` z wiedzą, kowal pod `ctrl+\`, plecak
+   z legendami. Potem `a5798ba`/`90cb409`: kowal z `wmzp`/`wmdp` i `/dob`.
+2. `0f8fd0d` — logi 16/17.09 (2o): czas z sqlite to tablica (`wl.baza.czas`,
+   naprawione też w Bossach), parowania z jakością, bufor zapisu kroniki,
+   rada z remisem, manekin najemnika z `ocen najemnika`, imiona najemników
+   trwałe (Brumb), mniej szumu po zabiciu. **Potwierdzone w grze** (log
+   09:16): głos po `ocen plaszcz`, RADA tułów, czyszczenie 12 wierszy
+   najemnika, „zapamietany: Brumb".
+3. `c9e7f15` — **wielu najemników**: każdy z własnym manekinem, bieżący po
+   imieniu z gry; `manekin najemnicy`, `manekin [imię]`.
+4. `6d46efa` — urna/skrzynia gildii w kilku liniach → jeden rysunek; balon
+   stojący w opisie lokacji uzbraja `ctrl+\` (Erebor).
+
+**Fakty o grze z tej sesji:** postać walczy **oburącz** (długi widmowy miecz
+dwuręczny), nie dwoma mieczami; na sobie: kaptur kolczy, tunika, lodowy
+płaszcz, skórzany zdobiony pancerz (nieoceniony), grafitowe rękawiczki,
+lśniące nowe buty — tułów bez przeszywki/lekkiej: **221 z 221 ciosów
+przechodzi**. Nowy najemnik **Brumb** (mag powietrza, grawerowana ozdobna
+mizerykordia, płomienista czarna pawęż); Gorzom wcześniej. `nalista` = Grunlu,
+Elgir, Brumb, Krynnn, Rundar, Gorzom. Skrzynia gildii = „ofiarna potezna
+urna" (28 zbroi, 30 broni, w tym legendy z wiki).
+
+Pierwsze kroki następnej sesji:
+
+1. **Logi po `reload` z HEAD `6d46efa`** — lista „Do sprawdzenia" w sekcji
+   2o (urna jednym rysunkiem; `[ctrl+\] bilet i na balon` pod Ereborem;
+   `(zbrojmistrz) manekin najemnika: Brumb (…)` raz; `kronika` z parowaniami;
+   nagłówek manekina z datą; `manekin najemnicy`; kowal: czy gra przyjmuje
+   `napraw wszystkie zbroje` / `naostrz wszystkie bronie` / `odbierz zbroje`).
+2. **Rada dla gracza z kroniki:** tułów bez fizycznej warstwy — w katalogu
+   są: błękitny lodowy aketon (przeszywka 6/14), długa ciężka kolczuga
+   (lekka 7/14, z orka). Manekin to podpowiada; warto sprawdzić, czy
+   użytkownik z tego skorzystał (kronika: % przechodzących na tułowiu).
+3. Bez odpowiedzi (starsze): ocena przez ślepca, „Wez co?", korzenie (2l);
+   przychód ze sprzedaży ziół, mapa wydajności szukania (2j); lista bossów
+   z gry (2m); profil przy zamkniętym Mudlecie (`profil_wylacz_przejete.py`).
+
 ### Koniec sesji 16.09.2026 (wieczór–noc) — stan i pierwsze kroki następnej
 
 Skomitowane (HEAD `8108510`), 14 zestawów testów zielonych (`unit, wspolne,
