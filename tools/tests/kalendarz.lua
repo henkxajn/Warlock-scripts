@@ -10,13 +10,16 @@
 --      form odpowiedzi), slonce (3 komunikaty), ksiezyc (8 faz + "czarna
 --      plama" = now + "niewidoczny"), pora roku; linie, ktore NIE sa
 --      obserwacja ("w pelni zdrow", "swiatlo ksiezyca" w opisie lokacji);
---   4. ksiezyc: z obserwacji z logow wynika cykl 28 dni z nowiem DOY 70
---      (27 i 29 tez zgodne), pelnia 17.09 01:20-09:20 i nastepna
---      19.09 09:20-17:20; sprzeczna obserwacja daje zero modeli, a nie blad;
---      dzien rozstrzygajacy modele istnieje;
+--   4. ksiezyc: z logow wrzesniowych i zapiskow ze stycznia 2026 (dwie
+--      pelnie DOY 199 i 224 roku 265) wynika JEDEN model: cykl 28 dni,
+--      now w DOY 70 + k*28 kazdego roku (faza z dnia roku); wrzesniowe
+--      obserwacje same zostawialyby 27/28/29 - styczen je rozstrzyga;
+--      pelnia 17.09 01:20-09:20 i nastepna 19.09 09:20-17:20; sprzeczna
+--      obserwacja daje zero modeli, a nie blad;
 --   5. korekty: "data" o inny dzien przesuwa zegar o cale doby; wschod
 --      slonca 40 s po modelu trzy razy z rzedu dostraja kotwice; wschod
---      daleko od pelnej godziny NIE stroi; reset przywraca domyslne;
+--      daleko od pelnej godziny NIE stroi sam, ale dwa zgodne (restart
+--      serwera) przestawiaja zegar; "kalendarz ustaw HH:MM"; reset;
 --   6. alarm pelni: raz "przed", raz "teraz" na okno; "gra mowi pelnia"
 --      tez raz na dzien;
 --   7. komendy i triggery: 7 komend w spisie, 4 triggery-obserwatory,
@@ -190,6 +193,10 @@ end
 rowne(dobre, #SLONCE, "7 wschodow/zachodow z logow: model 04:00 / 20:00 miesci sie w przedziale kazdej linii")
 rowne(K.sezon(K.dzienAbs(273, 93)), "lato", "DOY 93 to lato (z archiwum)")
 rowne(K.sezon(K.dzienAbs(273, 25)), "wiosna", "DOY 25 to wiosna (z archiwum)")
+rowne(K.sezon(K.dzienAbs(273, 210)), "jesien", "DOY 210 to jesien (z zapiskow stycznia, rok 265 - po dniu roku)")
+rowne(K.sezon(K.dzienAbs(274, 60)), "lato", "DOY 60 przyszlego roku: lato (pory wracaja co rok)")
+-- styczen 2026: doba 2 h takze wtedy (24.01 19:38 DOY 200 0-3h -> 23:35 DOY 202 polnoc: 237 min = 2 doby)
+rowne(K.SLONCE.jesien.wschod .. "-" .. K.SLONCE.jesien.zachod, "7-17", "jesien: wschod 7, zachod 17 (przypuszczenie z zapiskow)")
 
 -- --- 3. rozbior linii -----------------------------------------------------------------
 print("\n== 3. rozbior ==")
@@ -258,11 +265,23 @@ rowne(K.godzinaZeSlow("dwudziesta"), 20, "godzina: dwudziesta")
 print("\n== 4. ksiezyc ==")
 local model, zgodne = K.wybierzModel()
 rowne(model.okres, 28, "model roboczy: cykl 28 dni")
-rowne(select(2, K.zDniaAbs(model.nowAbs)), 70, "now modelu roboczego: DOY 70")
+rowne(model.nowDoy % 28, 70 % 28, "now modelu roboczego: DOY 70 (mod 28 = 14)")
+rowne(#zgodne, 1, "styczen + wrzesien zostawiaja DOKLADNIE jeden model")
+-- same wrzesniowe obserwacje: 27, 28 i 29 - to styczen rozstrzyga
+local wrzesien = {}
+for _, o in ipairs(K.obserwacje) do if select(1, K.zDniaAbs(o.abs)) == 273 then wrzesien[#wrzesien + 1] = o end end
 local okresy = {}
-for _, m in ipairs(zgodne) do okresy[m.okres] = (okresy[m.okres] or 0) + 1 end
+for _, m in ipairs(K.modele(wrzesien)) do okresy[m.okres] = (okresy[m.okres] or 0) + 1 end
 ok(okresy[28] == 1 and okresy[27] == 1 and okresy[29] == 1 and not okresy[26] and not okresy[30],
-   "zgodne z logami: dokladnie po jednym modelu 27, 28 i 29 dni; 26 i 30 wykluczone")
+   "same logi wrzesniowe: po jednym modelu 27, 28 i 29; 26 i 30 wykluczone")
+-- styczen 2026 (rok 265) w modelu: dwie pelnie, granice faz
+rowne(K.faza(K.dzienAbs(265, 199)), "pelnia", "24.01: DOY 199 = pelnia (ostatni dzien okna 196-199)")
+rowne(K.faza(K.dzienAbs(265, 200)), "po pelni", "24.01 19:38: DOY 200 = juz po pelni (faza zmienia sie o polnocy)")
+rowne(K.faza(K.dzienAbs(265, 208)), "sierp stary", "25.01: DOY 208 = sierp stary")
+rowne(K.faza(K.dzienAbs(265, 219)), "I kwadra", "26.01: DOY 219 = I kwadra")
+rowne(K.faza(K.dzienAbs(265, 224)), "pelnia", "26.01 19:38: DOY 224 = pelnia (pierwszy dzien okna 224-227)")
+rowne(K.faza(K.dzienAbs(265, 182)), "now", "styczen: now DOY 182 = 70 + 4*28")
+rowne(K.faza(K.dzienAbs(274, 70)), "now", "przyszly rok: now znow w DOY 70 (faza z dnia roku)")
 rowne(K.faza(K.dzienAbs(273, 70)), "now", "DOY 70 = now")
 rowne(K.faza(K.dzienAbs(273, 80)), "I kwadra", "DOY 80 = I kwadra")
 rowne(K.faza(K.dzienAbs(273, 81)), "przed pelnia", "DOY 81 = przed pelnia")
@@ -278,9 +297,9 @@ p = K.pelnia(unixCEST(2026, 9, 17, 5, 0, 0))
 rowne(dataCEST(p.od) .. " - " .. dataCEST(p["do"]), "17.09 01:20 - 17.09 09:20", "pelnia trwajaca 17.09 o 5:00: 01:20-09:20 (uzytkownik: 'jakies 10 h temu')")
 p = K.pelnia(unixCEST(2026, 9, 17, 9, 20, 30))
 rowne(dataCEST(p.od), "19.09 09:20", "sekunde po koncu okna: juz nastepne")
-local r = K.dzienRozstrzygajacy(K.dzienAbs(273, 93), zgodne)
-ok(r ~= nil and r > K.dzienAbs(273, 93), "jest dzien, w ktorym modele 27/28/29 sie roznia")
-rowne(r and select(2, K.zDniaAbs(r)), 94, "rozstrzyga DOY 94 (27: sierp stary, 28/29: III kwadra)")
+rowne(K.dzienRozstrzygajacy(K.dzienAbs(273, 93), zgodne), nil, "jeden model - nie ma czego rozstrzygac")
+local r = K.dzienRozstrzygajacy(K.dzienAbs(273, 93), K.modele(wrzesien))
+rowne(r and select(2, K.zDniaAbs(r)), 94, "bez stycznia rozstrzygalby DOY 94 (27: sierp stary, 28/29: III kwadra)")
 -- sprzeczna obserwacja: now w srodku pelni
 local sprzeczne = {}
 for _, o in ipairs(K.obserwacje) do sprzeczne[#sprzeczne + 1] = o end
@@ -288,7 +307,7 @@ sprzeczne[#sprzeczne + 1] = { abs = K.dzienAbs(273, 85), faza = "now" }
 rowne(#K.modele(sprzeczne), 0, "sprzeczna obserwacja -> zero modeli, bez bledu")
 -- obserwacja z gry: pelnia DOY 114 (zgodna z 28 i 29, niezgodna z 27)
 local wynik = K.poKsiezycu("pelnia", "Na niebosklonie wisi ksiezyc w pelni.", unixCEST(2026, 9, 19, 14, 0, 0))
-ok(wynik and wynik.modeli == 2 and not wynik.sprzeczne, "pelnia DOY 114 zostawia 2 modele (28 i 29)")
+ok(wynik and wynik.modeli == 1 and not wynik.sprzeczne and wynik.przewidywana == "pelnia", "pelnia DOY 114 zgodna z modelem")
 rowne(K.ksiezyc.okres, 28, "model roboczy nadal 28")
 rowne(K.licznik.alarmow, 1, "pelnia z gry = alarm (ramka)")
 rowne(K.poKsiezycu("niewidoczny", "W tej chwili ksiezyc jest gdzies schowany za horyzontem, wiec jest niewidoczny."), "niewidoczny", "niewidoczny nie jest obserwacja fazy")
@@ -319,11 +338,45 @@ K.poSloncu("wschod", "x", start + 7200 + 4 * 300 + 40)
 local w3 = K.poSloncu("zachod", "x", start + 7200 + 20 * 300 + 40)
 ok(w3.korekta and math.abs(w3.korekta - 40) < 1, "3. pomiar: mediana +40 s -> korekta kotwicy")
 rowne(hhmmCEST(K.czasGry(t0 + 7200).startDoby), "21:21", "po korekcie polnoc gry o 21:21 (bylo 21:20:30)")
+K.duzeOdchylki = {}
 local w4 = K.poSloncu("wschod", "x", K.czasGry(t0).startDoby + 6 * 300 + 30)
-ok(w4.strojenie and w4.pelna == 6 and w4.innaGodzina, "wschod o 06:00 latem: pelna godzina stroi zegar, ale flaga 'inna godzina'")
+ok(not w4.strojenie and not w4.przestawienie and w4.cel == 4, "wschod o 06:00 latem: 2 h od znanej 04:00 - kandydat na przesuniecie, nie strojenie")
 rowne(K.SLONCE.lato.wschod, 4, "...lato zostaje przy 04:00")
+K.duzeOdchylki = {}
 local w4b = K.poSloncu("wschod", "x", K.czasGry(t0).startDoby + 5 * 300 + 150)
-ok(not w4b.strojenie, "wschod o 05:30 - 2,5 min od pelnej godziny: nie stroi")
+ok(not w4b.strojenie and not w4b.przestawienie, "wschod o 05:30 latem: kandydat (jeden pomiar) - nic")
+K.duzeOdchylki = {}
+K.SLONCE.zima = nil
+K.sezony[#K.sezony + 1] = { abs = K.czasGry(t0).abs, sezon = "zima" }
+local w4c = K.poSloncu("wschod", "x", K.czasGry(t0).startDoby + 8 * 300 - 20)
+ok(w4c.strojenie and w4c.nauczone and K.SLONCE.zima.wschod == 8, "nieznana pora (zima): wschod o 07:56 uczy 08:00 i stroi (-20 s)")
+K.sezony[#K.sezony] = nil
+-- restart serwera (jak w styczniu: +14 min realnych = +2,8 h gry): latem wschod
+-- o 06:48 zamiast 04:00, potem zachod o 22:48 zamiast 20:00 -> zegar +14 min
+K.duzeOdchylki = {}
+K.sezony[#K.sezony] = nil   -- zdejmij testowa jesien, znow lato
+local startPrzed = K.czasGry(t0).startDoby
+local r1 = K.poSloncu("wschod", "x", startPrzed + 4 * 300 + 14 * 60)
+ok(not r1.strojenie and not r1.przestawienie and math.abs(r1.odchS - 840) < 1, "1. wschod +14 min realnych (06:48): kandydat, czekamy na drugi")
+local r2 = K.poSloncu("zachod", "x", startPrzed + 20 * 300 + 14 * 60 + 30)
+ok(r2.przestawienie and math.abs(r2.przestawienie - 855) < 60, "2. pomiar (zachod +14,5 min) zgodny -> zegar przestawiony o ~+14 min")
+rowne(K.czasGry(t0).startDoby - startPrzed >= 800 and K.czasGry(t0).startDoby - startPrzed <= 900, true, "kotwica przesunieta o 14-15 min")
+-- zmiana pory roku: wschod +3 h i zachod -3 h NIE zgadzaja sie -> bez przestawienia
+K.duzeOdchylki = {}
+local startTeraz = K.czasGry(t0).startDoby
+local s1 = K.poSloncu("wschod", "x", startTeraz + 7 * 300)
+local s2 = K.poSloncu("zachod", "x", startTeraz + 17 * 300)
+ok(not s1.przestawienie and not s2.przestawienie, "wschod o 07:00 i zachod o 17:00 latem (nowa pora?) - przeciwne odchylki, zegar bez zmian")
+rowne(K.czasGry(t0).startDoby, startTeraz, "...kotwica nietknieta")
+ok(K.stan.potwierdzenie and K.stan.potwierdzenie.co:find("przestawienie", 1, true) ~= nil, "panel: zegar potwierdzony (przestawienie)")
+-- reczne: kalendarz ustaw 12:00 o t0 (model po przestawieniu mowi ~23:16)
+local przes = K.ustawGodzine(12, 0, t0)
+rowne(K.godzinaTekst(K.czasGry(t0)), "12:00", "kalendarz ustaw 12:00: teraz jest 12:00 gry")
+ok(math.abs(przes) <= 3600, "ustaw wybiera mniejsze z dwoch przesuniec (do 1 h realnej)")
+local t1 = K.czasGry(t0).startDoby + 50   -- 00:10 gry
+local przes2 = K.ustawGodzine(23, 50, t1)
+rowne(K.godzinaTekst(K.czasGry(t1)), "23:50", "z 00:10 na 23:50: teraz 23:50 (poprzedniego dnia gry)")
+rowne(math.abs(przes2), 100, "...to przesuniecie o 100 s, nie o dobe")
 K.SLONCE.jesien = nil
 K.sezony[#K.sezony + 1] = { abs = K.czasGry(t0).abs, sezon = "jesien" }
 local w5 = K.poSloncu("wschod", "x", K.czasGry(t0).startDoby + 6 * 300 + 10)
@@ -361,7 +414,12 @@ end
 ok(ilePasek == 1 and ileAuto == 1, "aliasy pasek i auto zarejestrowane")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("kalendarz", 1, true) then wSpisie = wSpisie + 1 end end
-rowne(wSpisie, 7, "7 komend kalendarza w spisie indra-pomoc")
+rowne(wSpisie, 8, "8 komend kalendarza w spisie indra-pomoc")
+matches = { "kalendarz ustaw 12:00", "12", "00" }
+local ustawRegex
+for re in pairs(aliasy) do if re:find("kalendarz ustaw", 1, true) then ustawRegex = re end end
+ok(ustawRegex ~= nil, "alias kalendarz ustaw zarejestrowany")
+matches = nil
 local obserwatory = 0
 for _, s in ipairs(zarejestrowane) do if s.path:find("/nowe/kalendarz/", 1, true) and s.obserwator then obserwatory = obserwatory + 1 end end
 rowne(obserwatory, 4, "4 triggery, wszystkie obserwatorami")
@@ -381,6 +439,8 @@ ok(linii > 8, "panel 'kalendarz' wypisuje zwoj (" .. linii .. " linii)")
 rowne(zaSzerokie, 0, "zadna linia panelu nie jest szersza niz 92 znaki")
 local tresc = table.concat(wypisane, "\n")
 ok(tresc:find("pelnia", 1, true) ~= nil and tresc:find("19.09", 1, true) ~= nil, "panel podaje termin pelni (19.09)")
+ok(tresc:find("28 dni", 1, true) ~= nil and tresc:find("modele cyklu", 1, true) == nil, "panel: jeden cykl 28 dni, bez listy modeli")
+ok(tresc:find("potwierdzony", 1, true) ~= nil, "panel mowi, kiedy zegar byl potwierdzony przez gre")
 wypisane = {}
 aliasy["^kalendarz ksiezyc$"]()
 zaSzerokie = 0

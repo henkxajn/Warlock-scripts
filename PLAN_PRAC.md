@@ -303,11 +303,15 @@ Zamiast przepisywać stary skrypt, zmierzono zegar gry na 27 logach
 „ZEGAR GRY TO CZAS REALNY"): doba = 7200 s, początek doby o nieparzystej
 godzinie + 20:30 CEST, wschód/zachód latem 04:00/20:00, księżyc zmienia fazę
 raz na dobę o północy; nów DOY 70, I kwadra 80, przed pełnią 81, po pełni 89,
-III kwadra 93 → cykl 28 dni (27 i 29 nadal możliwe — moduł trzyma wszystkie
-zgodne modele i mówi, kiedy `ob ksiezyc` je rozstrzygnie). Poprzednia pełnia:
+III kwadra 93 → cykl 28 dni. **Zapiski użytkownika ze stycznia 2026**
+(`tools/tests/logi/kalendarz_styczen_2026.txt`, dwie pełnie DOY 199 i 224
+roku 265) potwierdziły 28 i pokazały, że faza zależy od **dnia roku** (nów
+DOY 14 + k·28 co roku) oraz że **zegar gry staje w czasie przestojów serwera**
+(styczeń→wrzesień: −21 h; 24→26.01: +14 min) — stąd przestawianie z dwóch
+zgodnych wschodów/zachodów i `kalendarz ustaw HH:MM`. Poprzednia pełnia:
 17.09 01:20–09:20 (użytkownik: „jakieś 10 h temu" o 21:18 ✓). Następna:
-sob 19.09 09:20–17:20 (28) / 07:20–13:20 (27) / 13:20–21:20 (29).
-Testy: `tools/tests/kalendarz.lua` (134). Stary skrypt „Kalendarz najnowszy"
+sob 19.09 09:20–17:20 (zegar potwierdzony `data` 17.09 22:24).
+Testy: `tools/tests/kalendarz.lua` (166). Stary skrypt „Kalendarz najnowszy"
 usypiany przy ładowaniu; trwale wyłączy go `tools/profil_wylacz_przejete.py`
 (Mudlet zamknięty).
 

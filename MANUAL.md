@@ -581,11 +581,19 @@ funkcja czasu realnego:
 - **doba gry = dokładnie 2 godziny realne** (godzina = 5 min, minuta = 5 s;
   stary skrypt liczył 5,5 s — stąd dryf o kilkadziesiąt minut),
 - **nowa doba zaczyna się o nieparzystej godzinie + 20 min 30 s** (19:20:30,
-  21:20:30, 23:20:30, 01:20:30…),
-- latem słońce wschodzi o 04:00, a zachodzi o 20:00 czasu gry,
-- **faza księżyca zmienia się raz na dobę gry, o północy**; cykl to 28 dni
-  po 8 faz (nów, sierp młody, I kwadra, przed pełnią, **pełnia**, po pełni,
-  III kwadra, sierp stary), nów był w 70. dniu roku 273 (15.09.2026 ok. 21:20).
+  21:20:30, 23:20:30, 01:20:30…) — **dopóki serwer nie stanie**: Twoje
+  zapiski ze stycznia pokazują, że w czasie przestoju serwera zegar gry stoi
+  (od stycznia do września „zgubił" ok. 21 h), więc po restarcie ta minuta się
+  przesuwa. Kalendarz wykrywa to sam z wschodów i zachodów słońca (dwa zgodne
+  pomiary) i można go przestawić ręcznie (`kalendarz ustaw HH:MM`),
+- latem słońce wschodzi o 04:00, a zachodzi o 20:00 czasu gry; jesienią
+  (z zapisków) ok. 07:00 i 17:00,
+- **faza księżyca zmienia się raz na dobę gry, o północy, i zależy od dnia
+  roku**: cykl 28 dni po 8 faz (nów, sierp młody, I kwadra, przed pełnią,
+  **pełnia**, po pełni, III kwadra, sierp stary), nów w dniach 14, 42, 70, 98,
+  126 … każdego roku (**pełnia = dni 28–31, 56–59, 84–87, 112–115, …**).
+  Potwierdzone Twoimi dwiema pełniami ze stycznia (dni 199 i 224 roku 265)
+  i nowiem („czarna plama") w 70. dniu roku 273 (15.09.2026).
 
 Kalendarz sam czyta wszystko, co gra mówi o czasie (`data`, `czas`,
 `ob niebo`, `ob ksiezyc`, wschody i zachody słońca) i zapisuje to z czasem
@@ -598,6 +606,7 @@ nie wysyła**.
 | `kalendarz` | zwój: dzień i godzina gry, najbliższy wschód/zachód (czas realny), faza księżyca, **kiedy jest następna pełnia** — realna data i godzina; jeśli do obserwacji pasuje kilka długości cyklu, pokazuje wszystkie i mówi, kiedy jedno `ob ksiezyc` je rozstrzygnie |
 | `kalendarz ksiezyc` | wszystkie obserwacje księżyca (z logów i z gry) i modele, które do nich pasują |
 | `kalendarz sync` | wysyła `data`, `czas`, `ob ksiezyc` — zegar i księżyc sprawdzają się z grą |
+| `kalendarz ustaw 12:00` | po restarcie serwera: ustawia godzinę gry ręcznie (dzień zostaje); wystarczy zgrubnie, wschód/zachód dostroi resztę |
 | `kalendarz auto 10` | co 10 min wysyła `ob ksiezyc` (odpowiedź znika z ekranu); `kalendarz auto wyl` wyłącza. Gdy księżyc jest pod horyzontem albo jesteś w budynku, gra nic nie mówi — to normalne |
 | `kalendarz pasek wl` / `wyl` | jednolinijkowy pasek na dole okna: data, godzina, słońce, księżyc, termin pełni |
 | `wl kalendarz` | diagnostyka: kotwica zegara, pomiary z wschodów/zachodów, liczniki; `wl kalendarz reset` przywraca domyślną kotwicę |
@@ -606,22 +615,12 @@ Alarm pełni przychodzi sam: ramka **pół godziny przed** i **w chwili
 rozpoczęcia** okna pełni (a także gdy gra powie „ksiezyc w pelni", choć
 model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
 
-**Najbliższa pełnia** (stan na 17.09.2026): **sobota 19.09, 09:20–17:20**
-przy cyklu 28 dni. Cykle 27 i 29 dni jeszcze nie są wykluczone (07:20–13:20
-albo 13:20–21:20). Rozstrzygają dwa `ob ksiezyc` (księżyc musi być nad
-horyzontem, więc może trzeba spróbować parę razy):
-
-| kiedy (czas realny) | gra mówi | znaczy |
-|---|---|---|
-| czw 17.09, 21:20–23:20 | „sierp starego ksiezyca" | cykl 27 |
-| | „w ostatniej kwadrze" | cykl 28 albo 29 |
-| czw/pt, 23:20–01:20 | „w ostatniej kwadrze" | cykl 29 |
-| | „sierp starego ksiezyca" | cykl 28 |
-| pt 18.09, 05:20–07:20 | „czarna plama" (nów) | cykl 28 |
-| | „sierp starego ksiezyca" | cykl 29 |
-
-`kalendarz` liczy to samo na bieżąco i po każdej obserwacji zostawia tylko
-modele, które do niej pasują.
+**Najbliższa pełnia** (stan na 17.09.2026 22:24, zegar potwierdzony `data`):
+**sobota 19.09, 09:20–17:20** (dni 112–115 roku 273). Kolejne: pon 21.09
+17:20 – wt 22.09 01:20, czw 24.09 01:20–09:20 — co 56 h realnych. Jedyne, co może
+to przesunąć, to restart serwera; wtedy `kalendarz` pokaże w wierszu „zegar",
+że dawno nie był potwierdzony, a pierwszy wschód/zachód po restarcie wypisze
+„zamiast o 04:00" — drugi przestawi zegar. W wątpliwości: `kalendarz sync`.
 
 ---
 
