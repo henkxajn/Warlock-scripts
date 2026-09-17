@@ -998,7 +998,9 @@ tunika, płaszcz, rękawiczki — **bez butów i nóg**; `Masz na sobie` 122×,
   wszystkie bronie;wmdp` (17.09, prośba użytkownika: monety z plecaka przed
   i do plecaka po — jego własny obieg z logów; kowal kasuje przy oddaniu,
   „Placisz…" w tej samej odpowiedzi), drugie naciśnięcie w tej samej kuźni
-  (15 min) → `odbierz zbroje;odbierz bronie`. **„napraw/naostrz wszystkie"
+  (15 min) → `odbierz zbroje;odbierz bronie;/dob` (`/dob` = alias profilu
+  „dobadz broni;dobadz drugiej broni"; dla najemnika na razie nie —
+  decyzja użytkownika 17.09). **„napraw/naostrz wszystkie"
   z wiki, w logach tylko `naostrz szable` — do sprawdzenia w grze.**
 - `plecak.lua`: `*` przy legendzie (trzeci znacznik obok `~` i `!`),
   dopisek wielkości kamienia „8/11", dopisek działania mikstury po kolorze.

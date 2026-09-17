@@ -142,7 +142,12 @@ P.WYSIADKA = "/y"
 -- odbiorze, wiec caly ciag idzie jednym nacisnieciem: wmzp / wmdp to
 -- aliasy SERWERA (monety z / do plecaka), te same co w akcji balonu.
 P.KOWAL_ODDANIE = { "wmzp", "napraw wszystkie zbroje", "naostrz wszystkie bronie", "wmdp" }
-P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie" }
+-- Po odbiorze bron trzeba dobyc na nowo - kowal bierze ja z reki ("Opuszczasz
+-- swoja szable. Dajesz ... szable"). "/dob" to alias PROFILU uzytkownika
+-- (conflicts.lua: "^/dob$", aktywny; w logach 5x, rozwija sie w "dobadz
+-- broni;dobadz drugiej broni") - idzie przez expandAlias, tak jak "/y".
+-- Uzytkownik (17.09.2026): "chce /dob dla siebie, dla najemnika jeszcze nie".
+P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie", "/dob" }
 P.KOWAL_ODBIOR_S = 15 * 60
 -- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
 P.NA_POKLADZIE = { "kosz" }
@@ -344,7 +349,7 @@ function P.akcja()
   if S.lokacja.usluga == P.USLUGA.KOWAL then
     local k = S.kowal
     if k and (t - k.czas) <= P.KOWAL_ODBIOR_S and k.idLokacji == S.lokacja.id then
-      return { co = "odbior", komendy = P.KOWAL_ODBIOR, opis = "odbierz zbroje i bronie od kowala" }
+      return { co = "odbior", komendy = P.KOWAL_ODBIOR, opis = "odbierz zbroje i bronie od kowala, dobadz broni (/dob)" }
     end
     return { co = "kowal", komendy = P.KOWAL_ODDANIE,
              opis = "monety z plecaka, napraw wszystkie zbroje + naostrz wszystkie bronie, monety do plecaka (drugi raz: odbierz)" }

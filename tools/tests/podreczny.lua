@@ -338,14 +338,14 @@ P.nacisnij()
 ok(wyslane[#wyslane] == "wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp",
    "klawisz u kowala wysyla caly ciag naraz (kowal kasuje przy oddaniu - 'Placisz' w tej samej odpowiedzi)")
 a = P.akcja()
-ok(a and a.co == "odbior" and a.komendy[1] == "odbierz zbroje" and a.komendy[2] == "odbierz bronie",
-   "drugie nacisniecie w tej samej kuzni -> odbierz zbroje i bronie")
+ok(a and a.co == "odbior" and a.komendy[1] == "odbierz zbroje" and a.komendy[2] == "odbierz bronie" and a.komendy[3] == "/dob",
+   "drugie nacisniecie w tej samej kuzni -> odbierz zbroje i bronie, potem /dob (alias gracza)")
 P.lokacjaZ({ id = "kuznia2", nazwa = "Inna kuznia.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 2 })
 ok(P.akcja().co == "kowal", "w innej kuzni klawisz znow oddaje, nie odbiera")
 P.lokacjaZ({ id = "kuznia1", nazwa = "Kuznia.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 2 })
 ok(P.akcja().co == "odbior", "powrot do pierwszej kuzni w oknie czasu -> odbior")
 P.nacisnij()
-ok(wyslane[#wyslane] == "odbierz zbroje;odbierz bronie", "odbior wyslany")
+ok(wyslane[#wyslane] == "odbierz zbroje;odbierz bronie;/dob", "odbior wyslany razem z /dob")
 ok(P.akcja().co == "kowal", "po odbiorze klawisz znow oddaje")
 P.stan.kowal = { czas = os.time() - P.KOWAL_ODBIOR_S - 1, idLokacji = "kuznia1" }
 ok(P.akcja().co == "kowal", "stary odbior (po oknie) nie obowiazuje")
