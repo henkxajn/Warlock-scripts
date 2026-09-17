@@ -595,22 +595,62 @@ zb.progi = {
 zb.przypomniane = {}
 
 -- Zwraca te nazwy z listy, o ktorych dawno nie przypominalismy, i od razu
--- oznacza je jako przypomniane teraz.
-function zb.doPrzypomnienia(nazwy, terazS)
+-- oznacza je jako przypomniane teraz. 'pamiec' to tablica licznikow - osobna
+-- dla "nie ocenialem" (zb.przypomniane) i dla "warto wziac" (zb.przypomnianeWarte).
+function zb.doPrzypomnienia(nazwy, terazS, pamiec)
   terazS = terazS or terazSek()
+  pamiec = pamiec or zb.przypomniane
   local prog = tonumber(zb.progi.przypomnienieS) or 0
   local out = {}
   for _, n in ipairs(nazwy or {}) do
     local k = wl.txt.norm(n)
     if k ~= "" then
-      local ostatnio = zb.przypomniane[k]
+      local ostatnio = pamiec[k]
       if ostatnio == nil or (terazS - ostatnio) >= prog then
-        zb.przypomniane[k] = terazS
+        pamiec[k] = terazS
         out[#out + 1] = n
       end
     end
   end
   return out
+end
+
+-- "warto wziac" tez raz na pol godziny na rzecz. Log 16.09.2026 22:24-23:20:
+-- po KAZDYM z 22 orkow stala linia "warto wziac z ciala: ciezkie czarne
+-- spodnie ochrona 9/14" - gatunek nosi je wszystkie, gracz juz je wzial
+-- (i dal najemnikowi). Druga podpowiedz o tym samym nic nie wnosi.
+zb.przypomnianeWarte = {}
+
+-- Rzeczy, ktorych NIE MA sensu oceniac ani brac jako sprzet: klejnoty,
+-- symbole, krysztaly, monety, ziola, trofea, pojemniki. Gracz i tak zbiera je
+-- przez "wez kosztownosci z ciala", a "nie ocenialem jeszcze: splugawiony
+-- symbol / przezroczysty teczowy krysztal" (log 17.09.2026) to szum.
+-- Klasyfikacje robi plecak (modules/plecak.lua) - szukany w chwili wywolania,
+-- bo laduje sie po zbrojowni; bez niego nic nie odsiewamy.
+local NIE_SPRZET = { klejnoty = true, monety = true, magia = true, ziola = true, trofea = true, pojemniki = true }
+function zb.czyKosztownosc(nazwa)
+  local P = rawget(wl, "plecak")
+  if not P or not P.rzeczBezWiedzy then return false end
+  local ok, r = pcall(P.rzeczBezWiedzy, nazwa)
+  return ok and r and NIE_SPRZET[r.kategoria] == true or false
+end
+
+-- Czy Ty albo najemnik macie to juz na sobie / w rekach (manekin zbrojmistrza)?
+function zb.noszone(nazwa)
+  local Z = rawget(wl, "zbrojmistrz")
+  if not Z or not Z.stan then return false end
+  local L = rawget(wl, "legendy")
+  for _, kto in ipairs({ "ja", "najemnik" }) do
+    local S = Z.stan[kto]
+    for _, n in ipairs(S and S.noszone or {}) do
+      if wl.txt.norm(n) == wl.txt.norm(nazwa) or (L and L.taSamaNazwa(n, nazwa, true)) then return true end
+    end
+    for _, b in ipairs(S and S.trzymane or {}) do
+      local n = type(b) == "table" and b.nazwa or b
+      if wl.txt.norm(n) == wl.txt.norm(nazwa) or (L and L.taSamaNazwa(n, nazwa, true)) then return true end
+    end
+  end
+  return false
 end
 
 -- Czy ten wpis z katalogu zasluguje na uwage?
@@ -692,13 +732,26 @@ function zb.wartoZabrac(mob)
             powod = "LEGENDA", skad = z.skad, trafienie = z.trafienie or "dokladne",
             uMoba = z.zrodlo or "", legenda = legenda,
           }
-        else
+        elseif not zb.czyKosztownosc(z.nazwa or "") then
           nieocenione = nieocenione + 1
           nazwy[#nazwy + 1] = z.nazwa or ""
         end
       end
     end
   end
+
+  -- To, co ktos z was juz nosi, przeszlo TYLKO przez prog sumy/ochrony
+  -- (nie przez wartosc, UNIKAT ani LEGENDE) - nie ma po co brac drugiego.
+  local przesiane = {}
+  for _, x in ipairs(warte) do
+    local powodLiczbowy = x.powod ~= "UNIKAT" and x.powod ~= "LEGENDA" and x.powod ~= "wartosc"
+    if powodLiczbowy and zb.noszone(x.wpis.nazwa) then
+      x.noszone = true
+    else
+      przesiane[#przesiane + 1] = x
+    end
+  end
+  warte = przesiane
 
   table.sort(warte, function(a, b)
     -- legendy z wiki na gorze, reszta po wartosci

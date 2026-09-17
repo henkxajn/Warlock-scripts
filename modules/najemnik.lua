@@ -216,6 +216,80 @@ end
 -- (M.rozkaz / M.linia), zeby nie sprawdzac czegos innego, niz dziala w grze.
 M.aktywna = M.bramka{}
 
+-- ===========================================================================
+-- Znane imiona: najemnicy i towarzysze (to NIE sa moby)
+-- ===========================================================================
+-- Log 17.09.2026: nowy najemnik Brumb (mag powietrza), 222 linie "Brumb
+-- wyprowadza pchniecie grawerowana ozdobna mizerykordia". Imie z "Rozkazujesz
+-- Brumbowi" pada dopiero, gdy gracz wyda rozkaz - do tego czasu (i po kazdym
+-- restarcie Mudleta) walka.lua zna tylko koleine "gorzom" i wpisalaby Brumba
+-- do katalogu jako moba z mizerykordia. Gra nazywa najemnika wczesniej:
+--
+--   "Wzywasz Brumba, placac 6 zlotych i 86 srebrnych monet."   (biernik)
+--   "Brumb dolacza do twojej druzyny."                          (mianownik)
+--   "Za toba przybywa Brumb."                                   (mianownik,
+--        kazdy, kto za Toba idzie - najemnik albo towarzysz; tez nie mob)
+--   tabela "nalista":  "| Brumb  |  pryszczaty dlugobrody niziolek | ..."
+--        (wszyscy najemnicy do wynajecia - poznajemy ich, zanim ktorys
+--        cokolwiek zrobi)
+--
+-- Imiona trwale w Database_wlnajemnik.db, zeby restart Mudleta ich nie zapominal.
+-- M.imie (najemnik, ktoremu rozkazujesz) zostaje jak bylo - bramka drugiej
+-- osoby dziala tylko po "Rozkazujesz"; tutaj tylko zbior "kto nie jest mobem".
+
+-- Bez wl.baza (test samej bramki) imiona zyja tylko do przeladowania.
+local znaniDb = wl.baza and wl.baza.otworz{
+  nazwa = "wl_najemnik", tabela = "znani",
+  pola = { imie = "", skad = "", kiedy = wl.baza.CZAS },
+  klucz = { "imie" },
+} or nil
+M.znani = {}         -- norm(imie) -> { imie = "Brumb", skad = "wezwanie" }
+
+local function zapamietajZnanego(imie, skad)
+  imie = wl.txt.trim(imie or "")
+  local k = wl.txt.norm(imie)
+  if k == "" or #k < 3 then return false end
+  local nowy = M.znani[k] == nil
+  M.znani[k] = { imie = imie, skad = skad }
+  if nowy and znaniDb then znaniDb:zapisz{ imie = imie, skad = skad or "" } end
+  return nowy
+end
+M.zapamietajZnanego = zapamietajZnanego
+
+for _, w in ipairs(znaniDb and znaniDb:wszystko() or {}) do
+  local k = wl.txt.norm(w.imie)
+  if k ~= "" then M.znani[k] = { imie = w.imie, skad = w.skad } end
+end
+
+function M.czyZnany(nazwa)
+  local k = wl.txt.norm(nazwa)
+  if k == "" then return false end
+  if M.znani[k] then return true end
+  if M.imie ~= "" and wl.txt.norm(M.imie) == k then return true end
+  return false
+end
+
+-- Linia z gry -> czy nauczylismy sie nowego imienia. Czyste, do testow.
+-- "Wzywasz Brumba, placac ..." - biernik, zdejmujemy koncowe "a" (Brumba ->
+-- Brumb, Gorzoma -> Gorzom); imie konczace sie w mianowniku na "a" (jak
+-- zenskie) w bierniku mialoby "e" - takiego nie ruszamy, zostawiamy jak jest.
+function M.imieZLinii(tekst)
+  local t = wl.txt.clean(tekst or ""):gsub("^[>%s]+", "")
+  local m = t:match("^Wzywasz (%u%a+), placac ")
+  if m then
+    local rdzen = m:match("^(.-)a$")
+    return (rdzen and #rdzen >= 3) and rdzen or m, "wezwanie"
+  end
+  m = t:match("^(%u%a+) dolacza do twojej druzyny%.$")
+  if m then return m, "druzyna" end
+  m = t:match("^Za toba przybywa (%u%a+)%.$")
+  if m then return m, "towarzysz" end
+  -- wiersz tabeli "nalista": "| Brumb  |  pryszczaty dlugobrody niziolek | ..."
+  m = t:match("^|%s*(%u%a+)%s*|%s*%l[%l ]+|")
+  if m and m ~= "Imie" then return m, "nalista" end
+  return nil
+end
+
 function M.rozkaz(imieForma, tresc)
   local imie = M.aktywna:rozkaz(imieForma, tresc)
   M.imie = M.aktywna.imie
@@ -291,6 +365,29 @@ local odliczajaca = {
 }
 
 if wl.checkConflicts(odliczajaca) then wl.trigger(odliczajaca) end
+
+-- Uczenie imion (obserwator: czyta, zapisuje do wlasnej bazy, nic nie wysyla).
+local uczaca = {
+  path     = "/nowe/najemnik/imiona",
+  name     = "najemnik-imiona",
+  active   = true,
+  obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*Wzywasz [A-Z][a-z]+, placac " },
+    { "regex", "^[> ]*[A-Z][a-z]+ dolacza do twojej druzyny\\.$" },
+    { "regex", "^[> ]*Za toba przybywa [A-Z][a-z]+\\.$" },
+    { "regex", "^[> ]*[|] [A-Z][a-z]+ +[|] " },
+  },
+  sample   = "Wzywasz Brumba, placac 6 zlotych i 86 srebrnych monet.",
+  code = function()
+    local imie, skad = M.imieZLinii(rawget(_G, "line") or "")
+    if imie and zapamietajZnanego(imie, skad) then
+      wl.info("najemnik/towarzysz zapamietany: " .. imie .. " (" .. skad .. ")")
+    end
+  end,
+}
+
+if wl.checkConflicts(uczaca) then wl.trigger(uczaca) end
 
 -- ===========================================================================
 -- Komenda "wl najemnik"

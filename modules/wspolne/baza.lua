@@ -34,6 +34,51 @@ wl.baza = baza
 -- Znacznik pola "czas zapisu". Uzycie w schemacie:  kiedy = wl.baza.CZAS
 baza.CZAS = setmetatable({}, { __tostring = function() return "<czas>" end })
 
+-- ===========================================================================
+-- Czas w wierszach
+-- ===========================================================================
+-- Kolumna czasu wraca z sqlite Mudleta NIE jako tekst, tylko jako tablica
+-- db:Timestamp { _timestamp = sekundy od epoki } (DB.lua 4.19.1,
+-- db:_coerce_sheet). tostring() daje "table: 0x..." - tak manekin pokazywal
+-- w grze ": 0e067b78" zamiast daty (log 17.09.2026), a testy tego nie
+-- widzialy, bo zaslepka oddawala tekst. Silnik pamieciowy trzyma tekst
+-- "YYYY-MM-DD HH:MM:SS". Te dwie funkcje sa jedynym miejscem, ktore wie
+-- o obu postaciach:
+--
+--   wl.baza.czas(w.kiedy)              -> sekundy od epoki albo nil
+--   wl.baza.czasTekst(w.kiedy, format) -> os.date(format) albo ""
+--   wl.baza.teraz()                    -> wartosc do ZAPISU w kolumnie czasu
+--                                         (sqlite: db:Timestamp(os.time());
+--                                         db:update z tekstem konczy sie
+--                                         bledem w db:_coerce)
+
+function baza.czas(v)
+  if type(v) == "number" then return v end
+  if type(v) == "table" then
+    local t = v._timestamp
+    if type(t) == "number" then return t end
+    return nil
+  end
+  local Y, M, D, h, m, s = tostring(v or ""):match("^(%d+)%-(%d+)%-(%d+)%s+(%d+):(%d+):?(%d*)")
+  if not Y then return nil end
+  return os.time{ year = tonumber(Y), month = tonumber(M), day = tonumber(D),
+                  hour = tonumber(h), min = tonumber(m), sec = tonumber(s) or 0 }
+end
+
+function baza.czasTekst(v, format)
+  local t = baza.czas(v)
+  if not t then return "" end
+  return os.date(format or "%Y-%m-%d %H:%M:%S", t)
+end
+
+function baza.teraz()
+  local d = rawget(_G, "db")
+  if type(d) == "table" and type(d.Timestamp) == "function" then
+    return d:Timestamp(os.time())
+  end
+  return os.date("%Y-%m-%d %H:%M:%S")
+end
+
 -- Magazyn silnika pamieciowego zyje w _G.wl, wiec przezywa przeladowanie
 -- zestawu - tak samo, jak plik sqlite przezywa restart Mudleta.
 wl._bazaPamiec = wl._bazaPamiec or {}

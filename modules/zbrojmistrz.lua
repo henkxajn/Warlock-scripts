@@ -86,7 +86,9 @@ local function zapiszStan(kto, pole, lista)
   for _, x in ipairs(lista) do
     czesci[#czesci + 1] = type(x) == "table" and (x.nazwa .. "#" .. (x.reka or "")) or tostring(x)
   end
-  stanDb:zapisz{ klucz = kto .. "/" .. pole, wartosc = table.concat(czesci, SEP) }
+  -- kiedy = wl.baza.teraz(): bez tego nadpisanie wiersza zostawia czas
+  -- PIERWSZEGO zapisu (zapisz uzupelnia tylko podane pola)
+  stanDb:zapisz{ klucz = kto .. "/" .. pole, wartosc = table.concat(czesci, SEP), kiedy = wl.baza.teraz() }
 end
 
 local function wczytajStan()
@@ -106,7 +108,9 @@ local function wczytajStan()
         end
       end
       Z.stan[kto][pole] = lista
-      Z.stan[kto].kiedy = w.kiedy
+      -- sqlite oddaje czas jako tablice db:Timestamp - czytamy przez wl.baza.czas
+      -- (w grze 17.09.2026 naglowek manekina pokazywal ": 0e067b78")
+      Z.stan[kto].kiedy = wl.baza.czas(w.kiedy)
     end
   end
 end
@@ -149,16 +153,46 @@ end
 function Z.zanotujNoszone(lista, kto)
   kto = kto or "ja"
   Z.stan[kto].noszone = lista
-  Z.stan[kto].kiedy = os.date("%Y-%m-%d %H:%M:%S")
+  Z.stan[kto].kiedy = os.time()
   zapiszStan(kto, "noszone", lista)
   Z.licznik.noszone = Z.licznik.noszone + 1
   if kto == "najemnik" then Z.licznik.najemnik = Z.licznik.najemnik + 1 end
 end
 
+-- "ocen najemnika" (blok wl.ocen.mob z r.najemnik): pancerz z MIEJSCEM od gry
+-- ("Jego lewe ramie, tulow, ... oslania plomienista czarna pawez") i bron
+-- w reku. Log 17.09.2026: uzytkownik zrobil "ocen najemnika" 3x, "narozkaz
+-- inwentarz" ani razu - manekin najemnika byl pusty. Sloty z gry trzymamy
+-- obok nazw (Z.stan.najemnik.sloty), zeby rzecz spoza katalogu tez stanela
+-- na manekinie (bez warstwy i ochrony, ale na wlasciwym miejscu).
+function Z.zOcenyNajemnika(r)
+  if not r or not r.najemnik then return false end
+  local noszone, sloty = {}, {}
+  for _, c in ipairs(r.pancerz or {}) do
+    if c.nazwa and c.nazwa ~= "" then
+      noszone[#noszone + 1] = c.nazwa
+      local lista = {}
+      for kawalek in tostring(c.miejsce or ""):gsub("%s+i%s+", ", "):gmatch("[^,]+") do
+        local id = L.slotZCzesci(txt.trim(kawalek))
+        if id then lista[#lista + 1] = id end
+      end
+      if #lista > 0 then sloty[txt.norm(c.nazwa)] = lista end
+    end
+  end
+  local trzymane = {}
+  for _, b in ipairs(r.bronie or {}) do
+    if b.nazwa and b.nazwa ~= "" then trzymane[#trzymane + 1] = { nazwa = b.nazwa, reka = b.reka } end
+  end
+  Z.stan.najemnik.sloty = sloty
+  Z.zanotujNoszone(noszone, "najemnik")
+  Z.zanotujTrzymane(trzymane, "najemnik")
+  return true
+end
+
 function Z.zanotujTrzymane(lista, kto)
   kto = kto or "ja"
   Z.stan[kto].trzymane = lista
-  Z.stan[kto].kiedy = os.date("%Y-%m-%d %H:%M:%S")
+  Z.stan[kto].kiedy = os.time()
   zapiszStan(kto, "trzymane", lista)
   Z.licznik.trzymane = Z.licznik.trzymane + 1
 end
@@ -236,7 +270,16 @@ function Z.manekin(kto)
 
   for _, nazwa in ipairs(S.noszone) do
     local w = Z.wKatalogu(nazwa, wiersze)
-    if not w then
+    local slotyZGry = S.sloty and S.sloty[txt.norm(nazwa)]
+    if not w and slotyZGry then
+      -- z "ocen najemnika": miejsce zna gra, warstwy i ochrony nie znamy
+      for _, id in ipairs(slotyZGry) do
+        if m.sloty[id] then
+          table.insert(m.sloty[id], { nr = 0, warstwa = "?", nazwa = nazwa, ochrona = 0, wiersz = nil })
+        end
+      end
+      m.nieocenione[#m.nieocenione + 1] = nazwa
+    elseif not w then
       m.nieocenione[#m.nieocenione + 1] = nazwa
     else
       m.waga = m.waga + (tonumber(w.waga) or 0)
@@ -278,12 +321,15 @@ function Z.manekin(kto)
   for _, s in ipairs(L.SLOTY) do
     if s.atakowany then
       local lista = m.sloty[s.id]
-      local maFizyczna, najwyzsza = false, 0
+      local maFizyczna, najwyzsza, nieznana = false, 0, false
       for _, x in ipairs(lista) do
         if FIZYCZNE[x.nr] then maFizyczna = true end
         if x.nr > najwyzsza and x.nr <= 5 then najwyzsza = x.nr end
+        if x.nr == 0 then nieznana = true end
       end
-      if #lista == 0 then
+      if nieznana then
+        -- cos tam jest, ale nie wiemy, jaka to warstwa - nie zgadujemy
+      elseif #lista == 0 then
         m.dziury[#m.dziury + 1] = { slot = s.id, puste = true, brakuje = { "przeszywka", "lekka zbroja" } }
       elseif not maFizyczna then
         m.dziury[#m.dziury + 1] = { slot = s.id, puste = false, brakuje = { "przeszywka", "lekka zbroja" } }
@@ -377,6 +423,11 @@ local function warstwyTekst(lista, szer)
   local czesci, dl = {}, 0
   for i, x in ipairs(lista) do
     local sk = skrotWarstwy(x.warstwa)
+    if x.nr == 0 then
+      -- rzecz z "ocen najemnika" spoza katalogu: ostatnie slowo nazwy
+      local slowa = L.slowa(x.nazwa)
+      sk = slowa[#slowa] or "?"
+    end
     local liczba = x.ochrona > 0 and tostring(x.ochrona) or "?"
     local kolor = x.ochrona > 0 and W.kolorOceny(x.ochrona, 14) or "grey"
     local kawalek = W.k("etykieta") .. sk .. "<reset> <" .. kolor .. ">" .. liczba .. "<reset>"
@@ -416,7 +467,7 @@ function Z.pokazManekin(kto)
   if m.noszone == 0 and #S.trzymane == 0 then
     podpis = "pusty - wpisz w grze: i"
   else
-    podpis = m.noszone .. (m.noszone == 1 and " rzecz" or " rzeczy") .. (S.kiedy and ("  " .. tostring(S.kiedy):sub(6, 16)) or "")
+    podpis = m.noszone .. (m.noszone == 1 and " rzecz" or " rzeczy") .. (S.kiedy and ("  " .. wl.baza.czasTekst(S.kiedy, "%d.%m %H:%M")) or "")
   end
   W.naglowek(tytul, podpis)
   W.pusta()
@@ -455,7 +506,7 @@ function Z.pokazManekin(kto)
     local w = b.wiersz
     local opis = W.skroc(bezPoswiaty(b.nazwa), 46)
     if w and (tonumber(w.suma) or 0) > 0 then opis = opis .. "  suma " .. w.suma end
-    wiersz(b.reka == "oburacz" and "oburacz" or (b.reka and (b.reka .. " reka") or "w reku"), opis)
+    wiersz(b.reka == "oburacz" and "oburacz" or (b.reka and ("w " .. b.reka) or "w reku"), opis)
     if w then
       local typ = L.typBroni(w.typBroni, w.nazwa)
       if typ then wiersz("", L.typSkrot(typ), W.K.drugoplan) end
@@ -483,7 +534,12 @@ function Z.pokazManekin(kto)
       else co = "tylko tunika/plaszcz - brak przeszywki, lekkiej i ciezkiej" end
       wiersz(d.slot, co, W.K.zle)
       for _, warstwa in ipairs(d.brakuje) do
-        local p = Z.propozycja(d.slot, warstwa, S.noszone)
+        -- nie proponujemy tego, co ktos z was juz nosi (Twoj kaptur nie jest
+        -- "znaleziskiem" dla najemnika)
+        local noszonePrzezOboje = {}
+        for _, x in ipairs(Z.stan.ja.noszone) do noszonePrzezOboje[#noszonePrzezOboje + 1] = x end
+        for _, x in ipairs(Z.stan.najemnik.noszone) do noszonePrzezOboje[#noszonePrzezOboje + 1] = x end
+        local p = Z.propozycja(d.slot, warstwa, noszonePrzezOboje)
         if p then
           local nazwa = W.skroc(bezPoswiaty(p.wiersz.nazwa), 36)
           local reszta = W.skroc(skrotWarstwy(warstwa) .. " " .. p.ochrona .. "/14"
@@ -525,7 +581,10 @@ end
 --      "Uderzenie trafia cie w glowe lekko raniac." / "rani cie w korpus
 --       zostawiajac niewielka rane" / "raniac cie w <czesc>"
 --   U  "... probuje cie trafic, lecz udaje ci sie odskoczyc w bok unikajac ciosu."  unik
---   P  "..., lecz szczesliwie parujesz je <bronia>."                 parowanie
+--   P  "<Mob> wyprowadza ciecie <bronia>, lecz szczesliwie parujesz je <bronia>."
+--      parowanie - BEZ " cie " w zdaniu (710x w logach: szczesliwie 298,
+--      z trudem 127, niemrawo 117, z mozolem 74, z wysilkiem 73, pewnie 11,
+--      zgrabnie 10 - przyslowek to JAKOSC parowania, liczona osobno)
 --   D  "<Mob> przebija sie przez twoja obrone!"                      przebicie (osobna linia,
 --       zapowiedz trafienia - liczona osobno, nie jako cios)
 -- W jednej linii bywa kilka zdan (takze o Twoich ciosach) - tniemy po
@@ -546,20 +605,26 @@ local function bezTwoim(przedmiot)
 end
 
 -- Jedno zdanie -> rekord albo nil.
+local PRZYSLOWKI_PAROWANIA = { "szczesliwie", "z trudem", "niemrawo", "z mozolem", "z wysilkiem", "pewnie", "zgrabnie" }
+
 function Z.rozbierzCios(zdanie)
   zdanie = txt.clean(zdanie or "")
   if zdanie == "" then return nil end
   if zdanie:find("przebija sie przez twoja obrone", 1, true) then
     return { wynik = "przebicie" }
   end
-  if not zdanie:find(" cie ", 1, true) and not zdanie:find(" ci ", 1, true) then return nil end
-
+  -- parowanie: "..., lecz <jak> parujesz je ..." - zdanie bez " cie "
+  local jak = zdanie:match(",%s+lecz%s+(.-)%s+parujesz%s")
+  if jak or zdanie:find("parujesz", 1, true) or zdanie:find("odbijasz", 1, true) then
+    local znany = nil
+    for _, pw in ipairs(PRZYSLOWKI_PAROWANIA) do
+      if jak == pw then znany = pw end
+    end
+    return { wynik = "parowanie", przedmiot = znany or (jak and jak ~= "" and jak) or "" }
+  end
   if zdanie:find("unikajac ciosu", 1, true) or zdanie:find("udaje ci sie odskoczyc", 1, true)
      or zdanie:find("udaje ci sie uniknac", 1, true) then
     return { wynik = "unik" }
-  end
-  if zdanie:find("parujesz", 1, true) or zdanie:find("odbijasz", 1, true) then
-    return { wynik = "parowanie" }
   end
   if not zdanie:find(" cie ", 1, true) then return nil end
 
@@ -617,6 +682,54 @@ local function kluczSesji(r)
   return (r.slot or "-") .. "/" .. r.wynik .. "/" .. txt.norm(r.przedmiot or "")
 end
 
+-- BUFOR ZAPISU. Kazdy cios to linia z gry; zapis wprost do sqlite to jeden
+-- commit (fsync) na cios - w walce kilka na sekunde, a jeden "ocen" z dwoma
+-- commitami potrafil zajac 311 ms (log 16.09.2026). Liczniki rosna w pamieci,
+-- do bazy ida co ZRZUT_S sekund (tempTimer) i przy kazdym "kronika". Przy
+-- "reload" to, co nie zdazylo, przepada - najwyzej pol minuty walki.
+Z.ZRZUT_S = 30
+Z.brudne = {}          -- klucz -> { czesc, wynik, przedmiot, ile }
+local idZrzutu = nil
+
+function Z.zrzuc()
+  local ile = 0
+  for k, b in pairs(Z.brudne) do
+    local kryteria = { czesc = b.czesc, wynik = b.wynik, przedmiot = b.przedmiot }
+    local byl = ciosyDb:jeden(kryteria)
+    if byl then
+      byl.ile = (tonumber(byl.ile) or 0) + b.ile
+      byl.kiedy = wl.baza.teraz()
+      ciosyDb.silnik:aktualizuj(byl)
+    else
+      ciosyDb:dodaj{ czesc = b.czesc, wynik = b.wynik, przedmiot = b.przedmiot, ile = b.ile }
+    end
+    Z.brudne[k] = nil
+    ile = ile + 1
+  end
+  return ile
+end
+
+local function zapomnijTimer(id)
+  local lista = wl.ids and wl.ids.timers
+  if not lista then return end
+  for i = #lista, 1, -1 do
+    if lista[i] == id then table.remove(lista, i); break end
+  end
+end
+
+local function zaplanujZrzut()
+  if idZrzutu then return end
+  local t = rawget(_G, "tempTimer")
+  if type(t) ~= "function" then return end
+  idZrzutu = wl.remember("timers", t(Z.ZRZUT_S, function()
+    zapomnijTimer(idZrzutu)
+    idZrzutu = nil
+    local ok, err = pcall(Z.zrzuc)
+    if not ok then wl.warn("kronika: zrzut do bazy: " .. tostring(err)) end
+    if next(Z.brudne) then zaplanujZrzut() end
+  end))
+end
+
 function Z.zapiszCios(r)
   if not r or not r.wynik then return end
   if r.wynik == "przebicie" then Z.sesjaOgolem.przebic = Z.sesjaOgolem.przebic + 1
@@ -625,18 +738,17 @@ function Z.zapiszCios(r)
   else Z.sesjaOgolem.ciosow = Z.sesjaOgolem.ciosow + 1 end
   Z.licznik.ciosow = Z.licznik.ciosow + 1
 
-  local k = kluczSesji(r)
+  local przedmiot = txt.norm(r.przedmiot or ""):gsub("%s+otoczon%a*%s+.*$", "")
+  local k = (r.slot or "-") .. "/" .. r.wynik .. "/" .. przedmiot
   Z.sesja[k] = (Z.sesja[k] or 0) + 1
 
-  local przedmiot = txt.norm(r.przedmiot or ""):gsub("%s+otoczon%a*%s+.*$", "")
-  local kryteria = { czesc = r.slot or "-", wynik = r.wynik, przedmiot = przedmiot }
-  local byl = ciosyDb:jeden(kryteria)
-  if byl then
-    byl.ile = (tonumber(byl.ile) or 0) + 1
-    ciosyDb.silnik:aktualizuj(byl)
+  local b = Z.brudne[k]
+  if b then
+    b.ile = b.ile + 1
   else
-    ciosyDb:dodaj{ czesc = kryteria.czesc, wynik = r.wynik, przedmiot = przedmiot, ile = 1 }
+    Z.brudne[k] = { czesc = r.slot or "-", wynik = r.wynik, przedmiot = przedmiot, ile = 1 }
   end
+  zaplanujZrzut()
 end
 
 -- Zestawienie: per slot { ciosow, trafiony, zatrzymany, wyparowany, niegrozny,
@@ -649,13 +761,17 @@ function Z.zestawienie(zakres)
       wiersze[#wiersze + 1] = { czesc = slot, wynik = wynik, przedmiot = przedmiot, ile = ile }
     end
   else
+    Z.zrzuc()
     wiersze = ciosyDb:wszystko()
   end
-  local out = { sloty = {}, ogolem = { unikow = 0, parowan = 0, przebic = 0, ciosow = 0 } }
+  local out = { sloty = {}, ogolem = { unikow = 0, parowan = 0, przebic = 0, ciosow = 0 }, parowania = {} }
   for _, w in ipairs(wiersze) do
     local ile = tonumber(w.ile) or 0
     if w.wynik == "unik" then out.ogolem.unikow = out.ogolem.unikow + ile
-    elseif w.wynik == "parowanie" then out.ogolem.parowan = out.ogolem.parowan + ile
+    elseif w.wynik == "parowanie" then
+      out.ogolem.parowan = out.ogolem.parowan + ile
+      local jak = (w.przedmiot or "") ~= "" and w.przedmiot or "?"
+      out.parowania[jak] = (out.parowania[jak] or 0) + ile
     elseif w.wynik == "przebicie" then out.ogolem.przebic = out.ogolem.przebic + ile
     elseif w.czesc and w.czesc ~= "-" then
       local s = out.sloty[w.czesc]
@@ -687,11 +803,16 @@ end
 
 -- Rada wg wiki: ktory slot przepuszcza najwiecej i na czym sie zatrzymuje.
 function Z.rada(zest)
-  local najgorszy, udzial = nil, 0
+  -- najwiekszy udzial przechodzacych; przy remisie (kilka slotow po 100%)
+  -- ten z WIEKSZA liczba ciosow - w logu 17.09.2026 tulow 117/117 przegrywal
+  -- z ramionami 37/37 przez kolejnosc pairs()
+  local najgorszy, udzial, ciosow = nil, 0, 0
   for slot, s in pairs(zest.sloty) do
     if s.ciosow >= 10 then
       local u = s.trafiony / s.ciosow
-      if u > udzial then najgorszy, udzial = slot, u end
+      if u > udzial + 0.005 or (math.abs(u - udzial) <= 0.005 and s.ciosow > ciosow) then
+        najgorszy, udzial, ciosow = slot, u, s.ciosow
+      end
     end
   end
   if not najgorszy or udzial < 0.5 then return nil end
@@ -755,6 +876,24 @@ function Z.pokazKronike(zakres)
   end
   W.przegroda()
   wiersz("obrona przebita", tostring(og.przebic) .. "  ('przebija sie przez twoja obrone!')", W.K.drugoplan)
+  if og.parowan > 0 then
+    -- jakosc parowan: kolejnosc od najlepszej (przyslowki gry)
+    local czesci = {}
+    for _, pw in ipairs({ "zgrabnie", "pewnie", "szczesliwie", "z trudem", "z wysilkiem", "z mozolem", "niemrawo" }) do
+      local n = zest.parowania[pw]
+      if n and n > 0 then czesci[#czesci + 1] = pw .. " " .. n end
+    end
+    local inne = 0
+    for jak, n in pairs(zest.parowania) do
+      local znany = false
+      for _, pw in ipairs({ "zgrabnie", "pewnie", "szczesliwie", "z trudem", "z wysilkiem", "z mozolem", "niemrawo" }) do
+        if jak == pw then znany = true end
+      end
+      if not znany then inne = inne + n end
+    end
+    if inne > 0 then czesci[#czesci + 1] = "inne " .. inne end
+    wiersz("parowania", og.parowan .. ": " .. table.concat(czesci, ", "), W.K.drugoplan)
+  end
   local rada = Z.rada(zest)
   if rada then
     W.przegroda()
@@ -941,6 +1080,8 @@ trigger{
   patterns = {
     { "regex", "^[> ]*.+ cie .+" },
     { "regex", "^[> ]*.+ przebija sie przez twoja obrone!$" },
+    -- parowanie nie ma " cie ": "<Mob> wyprowadza ciecie ..., lecz szczesliwie parujesz je ..."
+    { "regex", "^[> ]*.+, lecz .+ parujesz .+" },
   },
   sample = "Wytatuowany wychudzony hobgoblin tnie cie zakrzywionym stalowym mieczem w korpus, lecz jego bron przebijajac masywny starozytny plaszcz otoczony nikla szara poswiata, dluga lekka tunike i skorzany zdobiony pancerz otoczony nikla szara poswiata, zatrzymuje sie na blekitnym lodowym aketonie otoczonym delikatna szara poswiata.",
   code = function()
@@ -991,6 +1132,7 @@ wl.komenda{
       return
     end
     if arg == "wyczysc tak" then
+      Z.brudne = {}
       local ile = ciosyDb:usun({})
       wl.info("kronika ran wyczyszczona: " .. ile .. " zapisow")
       return
@@ -1005,15 +1147,17 @@ wl.komenda{
   code = function()
     W.naglowek("ZBROJMISTRZ", "stan")
     W.pusta()
-    wiersz("na sobie", #Z.stan.ja.noszone .. " rzeczy" .. (Z.stan.ja.kiedy and ("  (z " .. tostring(Z.stan.ja.kiedy) .. ")") or "  - wpisz: i"))
+    wiersz("na sobie", #Z.stan.ja.noszone .. " rzeczy" .. (Z.stan.ja.kiedy and ("  (z " .. wl.baza.czasTekst(Z.stan.ja.kiedy) .. ")") or "  - wpisz: i"))
     local bronie = {}
     for _, b in ipairs(Z.stan.ja.trzymane) do bronie[#bronie + 1] = b.nazwa .. " (" .. (b.reka or "?") .. ")" end
     wiersz("w rekach", #bronie > 0 and table.concat(bronie, "; ") or "-")
-    wiersz("najemnik", #Z.stan.najemnik.noszone .. " rzeczy" .. (Z.stan.najemnik.kiedy and ("  (z " .. tostring(Z.stan.najemnik.kiedy) .. ")") or "  - narozkaz inwentarz"))
+    wiersz("najemnik", #Z.stan.najemnik.noszone .. " rzeczy" .. (Z.stan.najemnik.kiedy and ("  (z " .. wl.baza.czasTekst(Z.stan.najemnik.kiedy) .. ")") or "  - narozkaz inwentarz / ocen najemnika"))
     W.przegroda()
     wiersz("linie 'i'", string.format("na sobie %d, w rekach %d, najemnika %d", Z.licznik.noszone, Z.licznik.trzymane, Z.licznik.najemnik))
-    wiersz("kronika", string.format("sesja: %d ciosow, %d unikow, %d parowan, %d przebic; trwale zapisow: %d",
-             Z.sesjaOgolem.ciosow, Z.sesjaOgolem.unikow, Z.sesjaOgolem.parowan, Z.sesjaOgolem.przebic, ciosyDb:ile()))
+    local wBuforze = 0
+    for _ in pairs(Z.brudne) do wBuforze = wBuforze + 1 end
+    wiersz("kronika", string.format("sesja: %d ciosow, %d unikow, %d parowan, %d przebic; trwale: %d, w buforze: %d",
+             Z.sesjaOgolem.ciosow, Z.sesjaOgolem.unikow, Z.sesjaOgolem.parowan, Z.sesjaOgolem.przebic, ciosyDb:ile(), wBuforze))
     wiersz("po ocen", Z.licznik.ocen .. " x glos zbrojmistrza")
     wiersz("baza", wl.baza.silnik())
     W.przegroda()

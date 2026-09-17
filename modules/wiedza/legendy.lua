@@ -624,11 +624,16 @@ function L.sloty(zakladaNa)
 end
 
 -- Czesc ciala z linii walki ("lewe ramie", "prawa golen", "korpus") -> id slotu.
+-- Takze liczba mnoga - "ocen <mob>" wylicza miejsca pancerza zbiorczo
+-- ("Jego lewe ramie, tulow, lewe przedramie, lewa dlon, uda i golenie oslania
+-- ... pawez" - Brumb, log 17.09.2026).
 local CZESC_NA_SLOT = {
   glowe = "glowa", glowa = "glowa", szyje = "szyja", szyja = "szyja", kark = "szyja", twarz = "glowa",
   korpus = "tulow", brzuch = "tulow", plecy = "tulow", tulow = "tulow", biodra = "biodra", bark = "barki",
-  ramie = "ramiona", przedramie = "przedramiona", dlon = "dlonie", udo = "uda", golen = "golenie",
-  stope = "stopy", stopa = "stopy", noge = "uda", reke = "ramiona",
+  barki = "barki", ramie = "ramiona", ramiona = "ramiona", przedramie = "przedramiona",
+  przedramiona = "przedramiona", dlon = "dlonie", dlonie = "dlonie", udo = "uda", uda = "uda",
+  golen = "golenie", golenie = "golenie", stope = "stopy", stopa = "stopy", stopy = "stopy",
+  noge = "uda", nogi = "uda", reke = "ramiona", rece = "ramiona",
 }
 function L.slotZCzesci(czesc)
   local t = txt.norm(czesc or "")

@@ -268,6 +268,10 @@ function W.czyNajemnik(nazwa)
   local klucz = wl.txt.norm(nazwa)
   if klucz == "" then return false end
   if W.najemnicy[klucz] then return true end
+  -- imiona z "Wzywasz ...", "... dolacza do twojej druzyny", "Za toba
+  -- przybywa ..." i tabeli "nalista" - trwale, znane przed pierwszym rozkazem
+  -- (Brumb, log 17.09.2026: 222 linie walki przed pierwszym "Rozkazujesz")
+  if type(n) == "table" and type(n.czyZnany) == "function" and n.czyZnany(klucz) then return true end
   -- Zapasowo po pierwszym slowie: gdyby ozdobnik byl nieznany i zostal
   -- doklejony do imienia, sama nazwa i tak zaczyna sie od imienia.
   local pierwsze = klucz:match("^(%S+)")
@@ -385,7 +389,7 @@ end
 -- czego robic. Dotyka tylko wierszy z rodzajow, ktore te dwa moduly pisza
 -- (walka, oglad) - reszty katalogu nie ocenia.
 function W.sprzatnijKatalog()
-  local wynik = { czesci = 0, ozdobniki = 0 }
+  local wynik = { czesci = 0, ozdobniki = 0, najemnicy = 0 }
   local zb = rawget(wl, "zbrojownia")
   local tabela = type(zb) == "table" and zb.znaleziska or nil
   if type(tabela) ~= "table" or type(tabela.wszystko) ~= "function" then return wynik end
@@ -408,6 +412,12 @@ function W.sprzatnijKatalog()
   for _, z in ipairs(tabela:wszystko()) do
     if (z.skad == "walka" or z.skad == "oglad") and W.czescCiala(z.nazwa or "") then
       wynik.czesci = wynik.czesci + tabela:usun{ skad = z.skad, zrodlo = z.zrodlo, nazwa = z.nazwa }
+    elseif (z.skad == "walka" or z.skad == "oglad") and W.czyNajemnik(z.zrodlo or "") then
+      -- Najemnik / towarzysz zapisany jako mob: po "reload" imie z "Rozkazujesz"
+      -- znika do nastepnego rozkazu, a walka trwa (log 17.09.2026: Brumb
+      -- z mizerykordia trafil do katalogu miedzy reload a pierwszym rozkazem).
+      -- Teraz imiona sa trwale (wl.najemnik.znani), a stare wiersze wychodza tu.
+      wynik.najemnicy = wynik.najemnicy + tabela:usun{ skad = z.skad, zrodlo = z.zrodlo, nazwa = z.nazwa }
     elseif z.skad == "walka" then
       local czyste = bezZnanegoOzdobnika(z.zrodlo or "")
       if czyste and czyste ~= "" and type(tabela.silnik) == "table" then
@@ -546,6 +556,9 @@ wl.komenda{
     if W.sprzatnieto and W.sprzatnieto.czesci > 0 then
       licznik("usuniete czesci ciala (przy ladowaniu)", W.sprzatnieto.czesci)
     end
+    if W.sprzatnieto and W.sprzatnieto.najemnicy > 0 then
+      licznik("usuniete wiersze najemnika (przy ladowaniu)", W.sprzatnieto.najemnicy)
+    end
     if W.sprzatnieto and W.sprzatnieto.ozdobniki > 0 then
       licznik("odklejone ozdobniki (przy ladowaniu)", W.sprzatnieto.ozdobniki)
     end
@@ -582,10 +595,11 @@ wl.komenda{
 -- Sprzatanie katalogu po dawnych przeciekach (patrz W.sprzatnijKatalog).
 -- Raz przy ladowaniu; gdy nie ma czego, milczy.
 W.sprzatnieto = W.sprzatnijKatalog()
-if W.sprzatnieto.czesci > 0 or W.sprzatnieto.ozdobniki > 0 then
+if W.sprzatnieto.czesci > 0 or W.sprzatnieto.ozdobniki > 0 or W.sprzatnieto.najemnicy > 0 then
   wl.info("walka: katalog znalezisk - usunieto " .. W.sprzatnieto.czesci
           .. " wierszy z czescia ciala zamiast broni, odklejono ozdobnik od "
-          .. W.sprzatnieto.ozdobniki .. " nazw mobow")
+          .. W.sprzatnieto.ozdobniki .. " nazw mobow, usunieto " .. W.sprzatnieto.najemnicy
+          .. " wierszy najemnika/towarzysza zapisanego jako mob")
 end
 
 end

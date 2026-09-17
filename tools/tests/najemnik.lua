@@ -58,6 +58,9 @@ wl.stats = {}
 wl.problems = {}
 wl.loadId = 1
 assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
+local zarejestrowane = {}
+local prawdziwyTrigger = wl.trigger
+wl.trigger = function(spec) zarejestrowane[#zarejestrowane + 1] = spec return prawdziwyTrigger(spec) end
 assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/widok.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/najemnik.lua"))()(wl)
@@ -427,6 +430,50 @@ if kodKomendy then
   ok(#bufor > 0, "komenda cos wypisuje (" .. #bufor .. " wywolan cecho)")
   local calosc = table.concat(bufor, "")
   ok(calosc:find("Gorzom", 1, true) ~= nil, "wypis zawiera imie najemnika")
+end
+
+-- ===========================================================================
+print("\n-- imiona z linii gry (log 17.09.2026: nowy najemnik Brumb) --")
+-- ===========================================================================
+do
+  local M = wl.najemnik
+  local function imie(l) local i, skad = M.imieZLinii(l) return i, skad end
+  local i, skad = imie("Wzywasz Brumba, placac 6 zlotych i 86 srebrnych monet.")
+  ok(i == "Brumb" and skad == "wezwanie", "'Wzywasz Brumba, placac' -> Brumb (biernik bez -a)")
+  i = imie("Wzywasz Gorzoma, placac 30 zlotych i 48 srebrnych monet.")
+  rowne(i, "Gorzom", "'Wzywasz Gorzoma' -> Gorzom")
+  i, skad = imie("Brumb dolacza do twojej druzyny.")
+  ok(i == "Brumb" and skad == "druzyna", "'Brumb dolacza do twojej druzyny.' -> Brumb")
+  i, skad = imie("Za toba przybywa Brumb.")
+  ok(i == "Brumb" and skad == "towarzysz", "'Za toba przybywa Brumb.' -> Brumb")
+  i, skad = imie("| Brumb  |  pryszczaty dlugobrody niziolek |     doswiadczony | magia powietrza |    0 pt,    6 zl, 86 sr,    0 md |")
+  ok(i == "Brumb" and skad == "nalista", "wiersz tabeli 'nalista' -> Brumb")
+  i = imie("| Gorzom |              opalony wysoki ork | wyspecjalizowany |   tarczownictwo |    0 pt,   30 zl, 48 sr,    0 md |")
+  rowne(i, "Gorzom", "wiersz tabeli 'nalista' -> Gorzom")
+  rowne(imie("| Imie   |                          Wyglad |    Doswiadczenie |   Specjalizacja |"), nil, "naglowek tabeli to nie imie")
+  rowne(imie("Brumb wbiega lekko zdyszany."), nil, "'wbiega' nie uczy imienia")
+  rowne(imie("Za toba przybywa Gorzom i Brumb."), nil, "dwa imiona naraz - nie zgadujemy")
+  rowne(imie("Nie mozesz wezwac nikogo takiego."), nil, "odmowa wezwania to nie imie")
+
+  ok(not M.czyZnany("Brumb"), "przed nauka: Brumb nieznany")
+  ok(M.zapamietajZnanego("Brumb", "wezwanie"), "zapamietany: pierwszy raz -> true")
+  ok(not M.zapamietajZnanego("Brumb", "druzyna"), "drugi raz -> false (bez dublowania)")
+  ok(M.czyZnany("Brumb") and M.czyZnany("brumb"), "czyZnany: wielkosc liter bez znaczenia")
+  ok(not M.czyZnany("Br"), "za krotkie imie nie jest znane")
+  ok(not M.zapamietajZnanego("ab", "x"), "imie ponizej 3 liter odrzucone")
+
+  -- przez trigger: prawdziwa linia z logu
+  local kod
+  for _, t in ipairs(zarejestrowane or {}) do
+    if t.name == "najemnik-imiona" then kod = t.code end
+  end
+  if kod then
+    _G.line = "Krynnn dolacza do twojej druzyny."
+    kod()
+    ok(M.czyZnany("Krynnn"), "trigger: 'Krynnn dolacza do twojej druzyny.' zapamietany")
+  else
+    ok(false, "trigger 'najemnik-imiona' zarejestrowany")
+  end
 end
 
 -- ===========================================================================

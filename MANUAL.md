@@ -316,7 +316,19 @@ zwykłym goborze wyskakiwała podpowiedź o kirysie „silnego wielkiego gobora"
 
 Po zabiciu moba zestaw sam wypisze jedną linijkę, jeśli w bazie jest coś
 wartościowego — albo jeśli mob nosił broń, której **nigdy nie oceniłeś**.
-Ta druga podpowiedź gaśnie po jednym `ocen` tej broni.
+Ta druga podpowiedź gaśnie po jednym `ocen` tej broni. Obie padają o tej
+samej rzeczy **raz na pół godziny** (16.09 po każdym z 22 orków stała ta
+sama linia o ciężkich czarnych spodniach), a rzecz, którą Ty albo najemnik
+już nosicie, nie wraca wcale — chyba że przeszła przez wartość, UNIKAT
+albo LEGENDĘ. Kosztowności (symbole, kryształy, klejnoty) nie liczą się
+jako „nie oceniałem" — i tak zbierasz je przez `wez kosztownosci`.
+
+> **Nowy najemnik.** Zestaw uczy się imion z `Wzywasz Brumba, placac…`,
+> `Brumb dolacza do twojej druzyny.`, `Za toba przybywa Brumb.` i z tabeli
+> `nalista` — i pamięta je po restarcie. Dzięki temu Brumb z mizerykordią
+> nie trafi do bazy jako mob, nawet zanim wydasz mu pierwszy rozkaz
+> (17.09 trafił: 222 linie walki, w tym po `reload` przed rozkazem).
+> Stare takie wiersze zestaw sam usuwa przy ładowaniu.
 
 > **Najemnik.** Serwer opisuje to, co robi Gorzom, dokładnie tymi samymi
 > słowami co Twoje działania („Masz na sobie…", „Dobywasz…"). Zestaw wie,
@@ -468,15 +480,22 @@ manekin się zaktualizuje; stan zostaje po restarcie. Pod rysunkiem:
 - rzeczy **nie oceniane** (zestaw nie wie, gdzie się zakładają) — `ocen` je;
 - **UWAGI**: co dogorywa, co do naprawy, co nie pasuje.
 
-`manekin najemnik` — to samo dla Gorzoma, po `narozkaz inwentarz`.
+`manekin najemnik` — to samo dla najemnika: po `narozkaz inwentarz` **albo**
+po `ocen najemnika` (wtedy miejsca na ciele bierze wprost od gry, a rzeczy,
+których nie oceniałeś, stoją na manekinie bez ochrony — jako „pawez ?").
 
 **3. `kronika`** — kronika ran: gdzie trafiają ciosy i na której warstwie
 stają. Zestaw czyta zdania „…lecz jego bron przebijajac plaszcz i tunike,
 zatrzymuje sie na koszuli", „…wyparowany zostaje przez plaszcz", „…trafiajac
 w korpus" — per część ciała: ile ciosów, ile przeszło, ile stanęło i co je
-zatrzymuje. Na dole **RADA** wg wiki: gdy w jakieś miejsce przechodzi
-większość ciosów, a ostatnią warstwą jest koszula — dołóż warstwę.
+zatrzymuje. Liczy też **parowania** — z jakością, którą gra podaje
+przysłówkiem („zgrabnie", „szczesliwie", „z trudem", „niemrawo") — i uniki.
+Na dole **RADA** wg wiki: gdy w jakieś miejsce przechodzi większość ciosów,
+a ostatnią warstwą jest koszula — dołóż warstwę (przy remisie wygrywa
+miejsce z większą liczbą ciosów, zwykle tułów).
 `kronika sesja` — tylko od ostatniego `reload`; `kronika wyczysc` — zeruje.
+Zapis do bazy idzie co pół minuty, nie przy każdym ciosie — po `reload`
+przepada najwyżej pół minuty walki.
 
 Wszystko to **czyta**, nic nie wysyła. `wl zbrojmistrz` pokazuje, co pamięta.
 

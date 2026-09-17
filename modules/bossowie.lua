@@ -77,12 +77,12 @@ local function gdzieJestem()
   return {}
 end
 
--- "2026-09-16 19:24:40" -> sekundy (os.time) albo nil.
+-- Kolumna "kiedy" z wiersza -> sekundy (os.time) albo nil. Z sqlite Mudleta
+-- przychodzi TABLICA db:Timestamp { _timestamp = epoka }, nie tekst (patrz
+-- wl.baza.czas) - tostring() dawal "table: 0x..." i dziennik sortowal sie
+-- po adresach w pamieci.
 function B.czasZTekstu(tekst)
-  local Y, M, D, h, m, s = tostring(tekst or ""):match("^(%d+)%-(%d+)%-(%d+)%s+(%d+):(%d+):?(%d*)")
-  if not Y then return nil end
-  return os.time{ year = tonumber(Y), month = tonumber(M), day = tonumber(D),
-                  hour = tonumber(h), min = tonumber(m), sec = tonumber(s) or 0 }
+  return wl.baza.czas(tekst)
 end
 
 -- "2 dni temu", "3 godz. temu", "15 min temu", "przed chwila".
@@ -97,17 +97,17 @@ function B.ileTemu(tekst, terazS)
   return dni .. (dni == 1 and " dzien temu" or " dni temu")
 end
 
--- "2026-09-16 19:24:40" -> "16.09 19:24"
+-- kolumna "kiedy" -> "16.09 19:24"
 function B.krotkaData(tekst)
-  local M, D, h, m = tostring(tekst or ""):match("^%d+%-(%d+)%-(%d+)%s+(%d+):(%d+)")
-  if not M then return tostring(tekst or "") end
-  return D .. "." .. M .. " " .. h .. ":" .. m
+  local t = wl.baza.czas(tekst)
+  if not t then return "" end
+  return os.date("%d.%m %H:%M", t)
 end
 
 -- Zabicia danego bossa, od najnowszego.
 function B.zabicia(wpis)
   local lista = dziennik:znajdz{ boss = wpis.nazwa }
-  table.sort(lista, function(a, b) return tostring(a.kiedy) > tostring(b.kiedy) end)
+  table.sort(lista, function(a, b) return (wl.baza.czas(a.kiedy) or 0) > (wl.baza.czas(b.kiedy) or 0) end)
   return lista
 end
 
@@ -221,7 +221,7 @@ function B.gdzieWidziany(wpis)
   local najnowszy = nil
   for _, z in ipairs(wierszeBossa(wpis)) do
     if (z.obszar or "") ~= "" then
-      if not najnowszy or tostring(z.kiedy) > tostring(najnowszy.kiedy) then najnowszy = z end
+      if not najnowszy or (wl.baza.czas(z.kiedy) or 0) > (wl.baza.czas(najnowszy.kiedy) or 0) then najnowszy = z end
     end
   end
   if not najnowszy then return "", "" end
@@ -295,7 +295,7 @@ function B.trescAlarmu(wpis, terazS)
     kiedy = "zabity " .. #zabicia .. "x, ostatnio " .. B.ileTemu(zabicia[1].kiedy, terazS)
   else
     local obszar, data = B.gdzieWidziany(wpis)
-    if data and data ~= "" then kiedy = "lup ostatnio " .. B.ileTemu(data, terazS) else kiedy = "jeszcze nie zabity" end
+    if wl.baza.czas(data) then kiedy = "lup ostatnio " .. B.ileTemu(data, terazS) else kiedy = "jeszcze nie zabity" end
   end
   local kto = wpis.nazwa .. (wpis.niepewny and " (?)" or "")
   if wpis.przydomek then

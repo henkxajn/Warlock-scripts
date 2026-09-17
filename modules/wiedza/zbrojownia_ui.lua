@@ -510,6 +510,17 @@ wl.blok.nasluchuj{
       end
     end
 
+    -- "ocen najemnika": pancerz z miejscem od gry i bron w reku ida na manekin
+    -- najemnika (modules/zbrojmistrz.lua) - gracz robi to czesciej niz
+    -- "narozkaz inwentarz" (log 17.09.2026: 3 do 0).
+    if r.najemnik then
+      local Zm = rawget(wl, "zbrojmistrz")
+      if Zm and Zm.zOcenyNajemnika then
+        local ok5, err5 = pcall(Zm.zOcenyNajemnika, r)
+        if not ok5 then wl.warn("zbrojmistrz: manekin najemnika: " .. tostring(err5)) end
+      end
+    end
+
     if not podglad.wlaczony then return end
     W.naglowek(W.skroc(r.nazwa or "?", 60), "postac")
     if r.waga then W.wiersz("waga", string.format("%.0f kg / %.0f l", r.waga / 1000, (r.objetosc or 0) / 1000)) end
@@ -641,6 +652,22 @@ local specZabicia = {
 
     local ok2, wynik = pcall(zb.wartoZabrac, mob)
     if not ok2 or not wynik then return end
+
+    -- O tej samej rzeczy raz na pol godziny - inaczej po kazdym z 22 orkow
+    -- w sesji stoi ta sama linia o ciezkich czarnych spodniach. Gdy wszystko
+    -- jest wyciszone, milczymy calkiem (nie "nic wartego uwagi", bo jest).
+    if #wynik.warte > 0 then
+      local nazwy = {}
+      for _, x in ipairs(wynik.warte) do nazwy[#nazwy + 1] = x.wpis.nazwa end
+      local swieze = {}
+      for _, n in ipairs(zb.doPrzypomnienia(nazwy, nil, zb.przypomnianeWarte)) do swieze[wl.txt.norm(n)] = true end
+      local zostaja = {}
+      for _, x in ipairs(wynik.warte) do
+        if swieze[wl.txt.norm(x.wpis.nazwa)] then zostaja[#zostaja + 1] = x end
+      end
+      if #zostaja == 0 then return end
+      wynik.warte = zostaja
+    end
 
     if #wynik.warte > 0 then
       cecho("\n" .. W.k("ozdoba") .. "(zb)<reset> " .. W.k("tytul") .. "warto wziac z ciala<reset>" .. W.k("drugoplan") .. "  ("

@@ -25,6 +25,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2l** | **Logi 16.09: źródełko (`ze`), reguła dwóch okazów, „ramiona" w pancerzu, ozdobniki obuchowe** | ✔ **16.09.2026 (wieczór)**, 4 usterki z logów naprawione, 13 zestawów testów zielonych — patrz sekcja 2l |
 | **2m** | **Bossowie: słownik, dziennik zabić, alarm przed walką, karta na tablicy** | ✔ **16.09.2026 (noc)**, `modules/bossowie.lua` + `wiedza/bossowie.lua`, 147 asercji — patrz sekcja 2m; czeka na listę bossów z gry od użytkownika |
 | **2n** | **Zbrojmistrz: wiedza z wiki (runy nazw, poświaty, 66 unikatów, typy broni, warstwy), manekin z `i`, kronika ran, głos po `ocen`, kowal pod `ctrl+\`, dopiski w plecaku** | ✔ **17.09.2026 (noc)**, `wiedza/legendy.lua` + `modules/zbrojmistrz.lua`, 357 nowych asercji, 16 zestawów testów zielonych — patrz sekcja 2n; **NIE sprawdzone w grze** |
+| **2o** | **Logi 16.09 (22:24) i 17.09 (08:16): manekin i kronika działają w grze; 6 poprawek** | ✔ **17.09.2026**, 16 zestawów zielonych — patrz sekcja 2o |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -1034,6 +1035,80 @@ trzymane 11. `smoke.lua`: 3× ładowanie stabilne.
    w `podreczny.lua` na brzmienie z logu.
 6. Plecak: `*` przy szabli Eomana / masce / kirysie; `8/11` przy kamieniu
    z wielkością w nazwie.
+
+## 2o. Co pokazały logi z 16.09 (22:24–23:20) i 17.09 (08:16–09:16) — ✔ poprawione 17.09.2026
+
+Użytkownik: „nowe logi zobacz co można z tego wyciągnąć aby poprawić
+działanie naszych skryptów". Log 1 ma `reload` z Bossami (23:00) — sprzed
+Zbrojmistrza; log 2 startuje z całym zestawem (56 triggerów), ma dwa
+`reload`, `manekin`, `manekin najemnik`, `kronika` ×2, `bossowie`, `ocen
+najemnika` ×3, zero `ocen` przedmiotu (głos zbrojmistrza po `ocen`
+niesprawdzony).
+
+**Co działa w grze (potwierdzone):** `manekin` — 5 rzeczy z `i`, warstwy,
+dziury (stopy `- pusto -`), propozycje z katalogu z miejscem („dluga ciezka
+kolczuga lekka 7/14 odpychajacy chudy ork"), UWAGI o dopasowaniu ×4;
+`kronika` — 104, potem 264 ciosów, `zatrzymuje najczesciej: kapturze
+kolczym [lekka] 7`; `bossowie` na tablicy; `[ctrl+\]` podpowiedzi.
+
+**Sześć poprawek:**
+
+1. **Nagłówek manekina „5 rzeczy  : 0e067b78"** — kolumna czasu wraca
+   z sqlite Mudleta jako TABLICA `db:Timestamp { _timestamp = epoka }`
+   (`db:_coerce_sheet`), nie tekst; zaślepka `zaslepka_db.lua` oddawała
+   tekst, więc testy przechodziły. Zaślepka odwzorowuje teraz kontrakt
+   (tablica z fetch, `db:update` tylko z tablicą), `wl.baza.czas` /
+   `czasTekst` / `teraz` w `baza.lua`; naprawione użycia w `zbrojmistrz.lua`
+   **i w `bossowie.lua`** (dziennik sortował się po `tostring(tabela)`,
+   `ileTemu` dostawał tablicę — ujawniłoby się przy pierwszym zabitym bossie).
+2. **Kronika: „0 parowan" przy 172 liniach „parujesz"** — zdanie parowania
+   („<Mob> wyprowadza ciecie …, lecz szczesliwie parujesz je …") nie ma
+   „ cie ", a rozbiór tego wymagał; trigger dostał trzeci wzorzec, rozbiór
+   liczy parowania **z jakością** (przysłówek: zgrabnie / pewnie /
+   szczesliwie / z trudem / z wysilkiem / z mozolem / niemrawo — 710 linii
+   we wszystkich logach).
+3. **Kronika: zapis na każdy cios** = commit (fsync) sqlite na każdą linię
+   walki (jeden `ocen` z dwoma commitami zajął 311 ms w logu 1). Teraz bufor
+   w pamięci, zrzut do bazy co 30 s (`tempTimer`) i przy `kronika`.
+4. **RADA wskazywała „ramiona 100% (37 z 37)" zamiast „tulow 100% (117
+   z 117)"** — remis rozstrzygała kolejność `pairs()`; teraz przy remisie
+   wygrywa więcej ciosów.
+5. **Manekin najemnika pusty** — użytkownik robi `ocen najemnika` (3×),
+   nie `narozkaz inwentarz` (0×). `ocen najemnika` (blok `ocen-mob`,
+   `r.najemnik`) zasila manekin: pancerz z MIEJSCEM od gry („Jego lewe
+   ramie, tulow, lewe przedramie, lewa dlon, uda i golenie oslania …
+   pawez"), broń w ręku; rzecz spoza katalogu stoi na właściwych slotach
+   jako „pawez ?". `legendy.slotZCzesci` zna liczbę mnogą (uda, golenie,
+   stopy, dlonie, ramiona, przedramiona).
+6. **Nowy najemnik Brumb (mag powietrza, mizerykordia, pawęż)** — 222 linie
+   walki; po `reload` imię z „Rozkazujesz" znika do następnego rozkazu,
+   a Brumb atakował wcześniej → trafił do katalogu jako mob. `najemnik.lua`
+   uczy się imion z `Wzywasz Brumba, placac …` / `Brumb dolacza do twojej
+   druzyny.` / `Za toba przybywa Brumb.` / tabeli `nalista` (6 imion naraz),
+   trwale (`Database_wlnajemnik.db`, `wl.najemnik.znani`, `czyZnany`);
+   `walka.lua` odsiewa po nich i przy ładowaniu usuwa stare wiersze
+   najemnika/towarzysza z katalogu.
+
+**Szum po zabiciu (log 1: po KAŻDYM z 22 orków „warto wziac: ciezkie czarne
+spodnie ochrona 9/14"; log 2: „nie ocenialem jeszcze: splugawiony symbol /
+przezroczysty teczowy krysztal"):** „warto wziąć" raz na pół godziny na
+rzecz (`zb.przypomnianeWarte`), rzecz noszona przez Ciebie/najemnika
+(`zb.noszone`, z manekina) nie wraca, chyba że przeszła przez wartość /
+UNIKAT / LEGENDĘ; kosztowności (`zb.czyKosztownosc` przez klasyfikację
+plecaka: klejnoty, monety, magia, zioła, trofea, pojemniki) nie liczą się
+jako „nie oceniałem".
+
+**Testy:** zbrojmistrz 150, zbrojownia 144, najemnik 112, walka +4,
+bossowie +2 (kontrakt czasu); `sprawdz_wzorce.py` na logu 17.09: kronika
+321 + 172 (parowania), imiona 1+1+204+7.
+
+**Do sprawdzenia w następnych logach:** nagłówek manekina z datą
+(„5 rzeczy  17.09 08:40"); `kronika` z wierszem „parowania: … szczesliwie N,
+z trudem N"; `manekin najemnik` po `ocen najemnika` z pawężą na 6 slotach;
+`(wl): najemnik/towarzysz zapamietany: Brumb (towarzysz)` raz; przy
+ładowaniu „usunieto N wierszy najemnika/towarzysza"; po zabiciu orka
+podpowiedź o spodniach najwyżej raz na pół godziny; głos zbrojmistrza po
+`ocen` przedmiotu — wciąż niesprawdzony.
 
 ### Koniec sesji 16.09.2026 (wieczór–noc) — stan i pierwsze kroki następnej
 

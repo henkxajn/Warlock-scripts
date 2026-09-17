@@ -246,7 +246,17 @@ do
   end
 
   local w2 = W.sprzatnijKatalog()
-  rowne(w2.czesci + w2.ozdobniki, 0, "drugi przebieg nie ma juz czego robic (leniwy, cichnie)")
+  rowne(w2.czesci + w2.ozdobniki + w2.najemnicy, 0, "drugi przebieg nie ma juz czego robic (leniwy, cichnie)")
+
+  -- najemnik zapisany jako mob (log 17.09.2026: Brumb miedzy reload a rozkazem)
+  wiersz("walka", "Brumb", "grawerowana ozdobna mizerykordia")
+  wiersz("oglad", "brumb", "plomienista czarna pawez otoczona delikatna szara poswiata")
+  local wPrzed = W.sprzatnijKatalog()
+  rowne(wPrzed.najemnicy, 0, "Brumb nieznany: wiersze zostaja (nie zgadujemy, kto jest najemnikiem)")
+  wl.najemnik.zapamietajZnanego("Brumb", "wezwanie")
+  local wPo = W.sprzatnijKatalog()
+  rowne(wPo.najemnicy, 2, "Brumb znany: dwa wiersze (walka + oglad) usuniete z katalogu")
+  rowne(#zb.znaleziska:znajdz{ zrodlo = "Brumb" }, 0, "...i nie ma go w znaleziskach")
 
   -- W bazie uzytkownika czysta nazwa JUZ MA swoj wiersz z ta bronia (inne
   -- ciosy szly bez ozdobnika) - wtedy nie ma byc dubla, tylko licznik.
@@ -397,6 +407,17 @@ do
     end
   end
   ok(N.teraz() == false, "okno najemnika zamknieta pusta linia")
+
+  -- Nowy najemnik BEZ zadnego rozkazu (log 17.09.2026: Brumb, 222 linie walki):
+  -- imie z "Wzywasz Brumba, placac ..." wystarcza, zeby nie trafil do katalogu.
+  N.zapamietajZnanego("Brumb", "wezwanie")
+  local przedZ2, przedN2 = W.licznik.zapisow, W.licznik.najemnik
+  _G.line = "Brumb wyprowadza pchniecie grawerowana ozdobna mizerykordia, lecz energiczny dlugoreki goblin zastawia sie drewniana popekana tarcza."
+  _G.matches = { _G.line }
+  kod()
+  rowne(W.licznik.zapisow, przedZ2, "Brumb (znany z wezwania, bez rozkazu): nic nie poszlo do bazy")
+  rowne(W.licznik.najemnik, przedN2 + 1, "...policzony jako najemnik")
+  ok(W.czyNajemnik("Brumb"), "czyNajemnik zna Brumba przez wl.najemnik.czyZnany")
 
   _G.line = "Okrutny mlody hobgoblin wyprowadza pchniecie krotka bojowa wlocznia, lecz Gorzom szczesliwie paruje je czarna ciezka szabla."
   _G.matches = { _G.line }

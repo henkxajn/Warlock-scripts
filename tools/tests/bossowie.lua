@@ -239,7 +239,10 @@ rowne(z1.kto, "ja", "kto: ja")
 rowne(z1.domena, "Aer_morkir-Carm_morkir", "domena z GMCP")
 rowne(z1.obszar, "Ruiny", "obszar z GMCP")
 rowne(z1.lokacja, "Zniszczone ruiny.", "lokacja z GMCP")
-ok(tostring(z1.kiedy):match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d") ~= nil, "czas wypelniony przez baze")
+-- sqlite Mudleta oddaje kolumne czasu jako tablice db:Timestamp { _timestamp }
+-- (zaslepka odwzorowuje to od 17.09.2026) - czyta sie ja przez wl.baza.czas
+ok(wl.baza.czas(z1.kiedy) ~= nil and wl.baza.czasTekst(z1.kiedy):match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d") ~= nil,
+   "czas wypelniony przez baze (tablica _timestamp -> wl.baza.czas)")
 ok(tekstEkranu():find("zapisany w dzienniku: 1. raz", 1, true) ~= nil, "linia potwierdzenia: 1. raz")
 
 wyczysc()
@@ -256,7 +259,9 @@ rowne(#wypisane, 0, "...i nic nie wypisuje")
 linia("bossowie-zabicie", "Zabiles wielkiego poteznego minotaura.")
 local zabicia = B.zabicia(B.znajdz("wielki potezny minotaur"))
 rowne(#zabicia, 2, "minotaur zabity dwa razy")
-ok(tostring(zabicia[1].kiedy) >= tostring(zabicia[2].kiedy), "od najnowszego")
+ok((wl.baza.czas(zabicia[1].kiedy) or 0) >= (wl.baza.czas(zabicia[2].kiedy) or 0), "od najnowszego")
+ok(B.krotkaData(zabicia[1].kiedy):match("^%d%d%.%d%d %d%d:%d%d$") ~= nil, "krotka data z tablicy czasu: 'DD.MM HH:MM'")
+ok(B.ileTemu(zabicia[1].kiedy) == "przed chwila", "ileTemu z tablicy czasu: przed chwila")
 ok(tekstEkranu():find("2. raz", 1, true) ~= nil, "linia potwierdzenia: 2. raz")
 
 -- czas

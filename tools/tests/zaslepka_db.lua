@@ -18,6 +18,15 @@
 --     tablica musi miec _row_id.
 --   * wiersze zwracane przez fetch to KOPIE - zmiana pola w wyniku nie
 --     rusza bazy, dopoki nie wywolasz db:update.
+--   * KOLUMNY CZASU (db:Timestamp) wracaja z fetch jako TABLICE
+--     { _timestamp = <sekundy od epoki> } (DB.lua: db:_coerce_sheet robi
+--     db:Timestamp(...) na kazdej kolumnie typu datetime), NIE jako tekst.
+--     tostring() takiej wartosci to "table: 0x..." - manekin zbrojmistrza
+--     pokazywal w grze ": 0e067b78" zamiast daty (log 17.09.2026), a testy
+--     przechodzily, bo zaslepka oddawala tekst. Przy zapisie (db:update)
+--     kolumna czasu przyjmuje WYLACZNIE tablice z _timestamp - tekst konczy
+--     sie bledem "attempt to concatenate field '_timestamp' (a nil value)"
+--     (db:_coerce). Czytaj przez wl.baza.czas(v), pisz przez wl.baza.teraz().
 --
 -- Zwraca funkcje, ktora instaluje globalne db i oddaje uchwyt do magazynu.
 
@@ -42,8 +51,18 @@ return function()
   local db = {}
   _G.db = db
 
-  function db:Timestamp(domyslna)
-    return { __timestamp = domyslna or "CURRENT_TIMESTAMP" }
+  -- 1:1 z DB.lua: liczba -> epoka, "CURRENT_TIMESTAMP" -> znacznik domyslny,
+  -- nil -> false (NULL).
+  function db:Timestamp(ts)
+    if type(ts) == "number" then return { _timestamp = ts } end
+    if type(ts) == "table" then return { _timestamp = os.time(ts) } end
+    if ts == nil then return { _timestamp = false } end
+    assert(ts == "CURRENT_TIMESTAMP", "db:Timestamp: nieobslugiwana wartosc " .. tostring(ts))
+    return { _timestamp = "CURRENT_TIMESTAMP" }
+  end
+
+  local function kolumnaCzasu(domyslna)
+    return type(domyslna) == "table" and domyslna._timestamp ~= nil
   end
 
   function db:create(nazwa, schemat)
@@ -115,10 +134,17 @@ return function()
       wiersze = wynik
     end
 
+    -- Kopie; kolumny czasu jako { _timestamp = epoka } - jak db:_coerce_sheet.
     local kopie = {}
     for _, w in ipairs(wiersze) do
       local k = {}
-      for kk, vv in pairs(w) do k[kk] = vv end
+      for kk, vv in pairs(w) do
+        if kolumnaCzasu(t.kolumny[kk]) and type(vv) == "number" then
+          k[kk] = { _timestamp = vv }
+        else
+          k[kk] = vv
+        end
+      end
       kopie[#kopie + 1] = k
     end
     return kopie
@@ -142,12 +168,19 @@ return function()
     local w = { _row_id = t.nast }
     for kol, domyslna in pairs(t.kolumny) do
       local v = rekord[kol]
-      if v == nil then
-        if type(domyslna) == "table" and domyslna.__timestamp then
-          v = os.date("%Y-%m-%d %H:%M:%S")
+      if kolumnaCzasu(domyslna) then
+        -- db:_sql_values: tablica z _timestamp -> datetime(epoka); tekst poszedlby
+        -- do kolumny jako TEKST, a fetch nie umialby go sparsowac - u nas blad.
+        if v == nil then
+          v = os.time()
+        elseif type(v) == "table" and type(v._timestamp) == "number" then
+          v = v._timestamp
         else
-          v = domyslna
+          error("zaslepka_db: kolumna czasu '" .. kol .. "' przyjmuje tylko db:Timestamp(liczba), dostala "
+                .. type(v) .. " - uzyj wl.baza.teraz()")
         end
+      elseif v == nil then
+        v = domyslna
       end
       w[kol] = v
     end
@@ -161,8 +194,20 @@ return function()
     local t = tabela(sheet)
     for _, w in ipairs(t.wiersze) do
       if w._row_id == tbl._row_id then
-        for kol in pairs(t.kolumny) do
-          if tbl[kol] ~= nil then w[kol] = tbl[kol] end
+        for kol, domyslna in pairs(t.kolumny) do
+          if tbl[kol] ~= nil then
+            if kolumnaCzasu(domyslna) then
+              -- db:_coerce dla datetime: value._timestamp - tekst wywala blad
+              local v = tbl[kol]
+              if type(v) ~= "table" or type(v._timestamp) ~= "number" then
+                error("attempt to concatenate field '_timestamp' (a nil value) - kolumna czasu '" .. kol
+                      .. "' w db:update przyjmuje tylko db:Timestamp(liczba)")
+              end
+              w[kol] = v._timestamp
+            else
+              w[kol] = tbl[kol]
+            end
+          end
         end
         return
       end

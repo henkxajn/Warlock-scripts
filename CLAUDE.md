@@ -186,7 +186,15 @@ gramatyczne muszą łapać wzorce.
   znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.
   `db:fetch` sprawdza `if query then`, a pusta tablica w Lua jest prawdziwa,
   więc pusta lista warunków daje `WHERE ()`; `db:fetch_sql` na błędzie
-  składni zwraca po cichu `nil`. W `cecho` `<cokolwiek>` to znacznik koloru.
+  składni zwraca po cichu `nil`. **Kolumna czasu (`db:Timestamp`) wraca
+  z `db:fetch` jako TABLICA `{ _timestamp = epoka }`**, nie tekst
+  (`db:_coerce_sheet`); `tostring` daje `table: 0x…` — manekin pokazywał
+  w grze „: 0e067b78" (17.09.2026). Czytaj przez `wl.baza.czas(v)` /
+  `wl.baza.czasTekst(v, fmt)`, do zapisu `wl.baza.teraz()` — `db:update`
+  z tekstem w kolumnie czasu wywala błąd w `db:_coerce`. Każdy `db:add`
+  / `db:update` to osobny **commit (fsync)** — w walce zapisuj przez bufor,
+  nie na każdą linię (kronika ran: `Z.ZRZUT_S`). W `cecho` `<cokolwiek>`
+  to znacznik koloru.
   Zaślepki w `tools/tests/` odwzorowują te kontrakty — jeśli dokładasz
   wywołanie API Mudleta, dołóż też kontrakt do zaślepki.
 - Dostępne w Mudlecie: `rex_pcre` (PCRE dla Lua), `lfs`, `lsqlite3`, `yajl`,
@@ -226,7 +234,7 @@ gramatyczne muszą łapać wzorce.
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
 | `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
-| `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów (`modules/najemnik.lua`) |
+| `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów; **imiona najemników i towarzyszy** uczone z `Wzywasz X, placac`, `X dolacza do twojej druzyny`, `Za toba przybywa X` i tabeli `nalista`, trwałe (`Database_wlnajemnik.db`) — `walka.lua` nie zapisze ich jako mobów nawet przed pierwszym rozkazem (`modules/najemnik.lua`) |
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
 | `zielnik` | **zielnik**: `zielnik`, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik notka …`, `zielnik auto zawsze/nowe/nie`, `zielnik usun [nr] tak`, `zielnik import` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
@@ -236,8 +244,8 @@ gramatyczne muszą łapać wzorce.
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
 | `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
-| `manekin` / `manekin najemnik` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi (`modules/zbrojmistrz.lua`) |
-| `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; rada wg wiki (`Database_wlkronika.db`) |
+| `manekin` / `manekin najemnik` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi; najemnika także z `ocen najemnika` (miejsca od gry) (`modules/zbrojmistrz.lua`) |
+| `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
 

@@ -62,11 +62,16 @@ assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
 local zarejestrowane = {}
 local prawdziwyTrigger = wl.trigger
 wl.trigger = function(spec) zarejestrowane[#zarejestrowane + 1] = spec return prawdziwyTrigger(spec) end
+local nasluchy = {}      -- nazwa -> spec nasluchu bloku (zeby wolac 'gotowe' wprost)
 for _, m in ipairs({ "wspolne/narzedzia.lua", "wspolne/baza.lua", "wspolne/bloki.lua",
                      "wiedza/skale.lua", "wiedza/legendy.lua", "wiedza/ocen.lua", "wiedza/lup.lua",
                      "wiedza/widok.lua", "wiedza/zbrojownia.lua", "wiedza/zbrojownia_ui.lua",
                      "najemnik.lua", "zbrojmistrz.lua" }) do
   assert(loadfile(BASE .. "/modules/" .. m))()(wl)
+  if m == "wspolne/bloki.lua" then
+    local prawdziwyNasluch = wl.blok.nasluchuj
+    wl.blok.nasluchuj = function(spec) nasluchy[spec.nazwa] = spec return prawdziwyNasluch(spec) end
+  end
 end
 
 local Z, zb, W, L = wl.zbrojmistrz, wl.zbrojownia, wl.widok, wl.legendy
@@ -260,6 +265,66 @@ rowne(Z.stan.ja.trzymane[1].nazwa, "krotki blekitny gladius otoczony nikla bleki
 linia(TRZYMASZ)
 
 -- ===========================================================================
+print("\n-- manekin najemnika z 'ocen najemnika' --")
+-- ===========================================================================
+-- log 17.09.2026 08:29: "ocen najemnika" (Brumb, mag powietrza) - pancerz
+-- z miejscem od gry, bron w reku; "narozkaz inwentarz" ani razu w tej sesji.
+local rNaj = wl.ocen.mob({
+  "Przygladasz sie z bliska Brumbowi.",
+  "",
+  "Jest pryszczatym dlugobrodym niziolkiem, znanym jako:",
+  "Brumb Dobrze wyszkolony Mag Powietrza, niziolek.",
+  "Zauwazasz tez, ze jest on duzo nizszy od ciebie.",
+  "Walczy z kablakonogim dlugorekim splugawionym goblinem, stojac razem z Indra w pierwszym szeregu. Wyglada na to, ze jest w pelni zdrow.",
+  "Trzyma grawerowana ozdobna mizerykordie w prawej rece.",
+  "Jego lewe ramie, tulow, lewe przedramie, lewa dlon, uda i golenie oslania plomienista czarna pawez otoczona delikatna szara poswiata.",
+  "",
+  "Oceniasz, ze Brumb wazy 75 kilogramow, zas jego objetosc wynosi 87 litrow.",
+  "",
+  "Wydaje ci sie ze poczynil znikome (0/17) postepy jako najemnik.",
+  "Wyglada na w pelni wypoczetego, mentalnie nadwatlonego, napitego, najedzonego, i nieobciazonego.",
+})
+ok(rNaj and rNaj.najemnik, "blok 'ocen najemnika' rozpoznany jako najemnik")
+ok(Z.zOcenyNajemnika(rNaj), "manekin najemnika z oceny")
+rowne(#Z.stan.najemnik.noszone, 1, "najemnik: jedna rzecz (pawez) z oceny")
+rowne(Z.stan.najemnik.trzymane[1] and Z.stan.najemnik.trzymane[1].nazwa, "grawerowana ozdobna mizerykordie", "najemnik: mizerykordia w reku")
+local mn = Z.manekin("najemnik")
+ok(#mn.sloty.tulow == 1 and mn.sloty.tulow[1].nr == 0 and mn.sloty.tulow[1].nazwa:find("pawez", 1, true) ~= nil,
+   "pawez na tulowiu wg miejsca od gry (bez warstwy - nie ma jej w katalogu)")
+ok(#mn.sloty.ramiona == 1 and #mn.sloty.przedramiona == 1 and #mn.sloty.dlonie == 1 and #mn.sloty.uda == 1 and #mn.sloty.golenie == 1,
+   "pawez na ramionach, przedramionach, dloniach, udach i goleniach")
+rowne(#mn.sloty.glowa, 0, "glowa najemnika pusta")
+local dz = {}
+for _, d in ipairs(mn.dziury) do dz[d.slot] = d end
+ok(dz.tulow == nil, "tulow z rzecza nieznanej warstwy nie jest liczony jako dziura")
+ok(dz.glowa and dz.glowa.puste, "glowa najemnika: pusta - dziura")
+wypisane = {}
+Z.pokazManekin("najemnik")
+caly = table.concat(wypisane, "")
+ok(caly:gsub("<[^>]->", ""):find("pawez ?", 1, true) ~= nil, "rysunek: pawez bez ochrony jako 'pawez ?'")
+ok(caly:find("mizerykordie", 1, true) ~= nil, "rysunek: mizerykordia w reku")
+-- przez nasluch zbrojowni: blok 'ocen najemnika' trafia do zbrojmistrza sam
+Z.stan.najemnik = { noszone = {}, trzymane = {}, kiedy = nil }
+local nasluchOcenMob = nasluchy["ocen-mob"]
+if nasluchOcenMob then
+  nasluchOcenMob.gotowe(rNaj and {
+    "Przygladasz sie z bliska Brumbowi.", "", "Jest pryszczatym dlugobrodym niziolkiem, znanym jako:",
+    "Brumb Dobrze wyszkolony Mag Powietrza, niziolek.",
+    "Trzyma grawerowana ozdobna mizerykordie w prawej rece.",
+    "Jego lewe ramie, tulow, lewe przedramie, lewa dlon, uda i golenie oslania plomienista czarna pawez otoczona delikatna szara poswiata.",
+    "", "Oceniasz, ze Brumb wazy 75 kilogramow, zas jego objetosc wynosi 87 litrow.", "",
+    "Wydaje ci sie ze poczynil znikome (0/17) postepy jako najemnik.",
+  } or {}, "koniec")
+  rowne(#Z.stan.najemnik.noszone, 1, "nasluch 'ocen-mob' -> manekin najemnika bez udzialu gracza")
+else
+  ok(false, "nasluch 'ocen-mob' nie zostal zarejestrowany")
+end
+-- czas z bazy: liczba/tablica, nie 'table: 0x...'
+ok(type(Z.stan.najemnik.kiedy) == "number", "kiedy trzymane jako liczba (os.time)")
+ok(wl.baza.czasTekst(Z.stan.najemnik.kiedy, "%d.%m %H:%M"):match("^%d%d%.%d%d %d%d:%d%d$") ~= nil, "czasTekst z liczby: 'DD.MM HH:MM'")
+ok(wl.baza.czasTekst({ _timestamp = os.time() }, "%Y"):match("^%d%d%d%d$") ~= nil, "czasTekst z tablicy db:Timestamp")
+
+-- ===========================================================================
 print("\n-- kronika ran: rozbior zdan (linie z logow) --")
 -- ===========================================================================
 local function jeden(l)
@@ -334,10 +399,11 @@ ok(rada and rada:find("koszuli", 1, true) ~= nil and rada:find("[ubr]", 1, true)
 ok(rada and rada:find("doloz warstwe", 1, true) ~= nil, "rada: doloz warstwe (wiki)")
 
 -- najemnik w bramce: jego ciosy nie ida do Twojej kroniki
+local przedBramka = Z.sesjaOgolem.ciosow
 wl.najemnik.rozkaz("Gorzomowi", "atakuj")
 linia("Zawistny krepy ork z latwoscia powierzchownie nacina cie czarna ciezka szabla trafiajac w korpus.")
 linia("")
-rowne(Z.sesjaOgolem.ciosow, 16, "cios w bramce najemnika nie liczony")
+rowne(Z.sesjaOgolem.ciosow, przedBramka, "cios w bramce najemnika nie liczony")
 
 wypisane = {}
 Z.pokazKronike("ogolem")
@@ -355,6 +421,44 @@ ok(ile == 1, "rysunek kroniki: rowne linie")
 wypisane = {}
 Z.pokazKronike("sesja")
 ok(table.concat(wypisane, ""):find("sesja", 1, true) ~= nil, "kronika sesja rysuje sie")
+
+-- PAROWANIE bez " cie " w zdaniu (log 17.09.2026: 172 takich linii, kronika
+-- pokazywala "0 parowan") - przez trigger, z jakoscia (przyslowek gry)
+Z.ciosy:usun({}); Z.sesja = {}; Z.brudne = {}
+Z.sesjaOgolem = { ciosow = 0, unikow = 0, parowan = 0, przebic = 0 }
+linia("Przygarbiony dlugoreki goblin wyprowadza ciecie zebatym dlugim nozem, lecz szczesliwie parujesz je dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata.")
+linia("Kablakonogi paskudny goblin z latwoscia plytko nakluwa cie zebatym dlugim nozem trafiajac w korpus. Przygarbiony dlugoreki goblin wyprowadza ciecie zebatym dlugim nozem, lecz z trudem parujesz je dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata.")
+linia("Wytatuowany chudy hobgoblin wyprowadza uderzenie krotka bojowa wlocznia, lecz niemrawo parujesz je dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata.")
+rowne(Z.sesjaOgolem.parowan, 3, "trzy parowania policzone (dwa bez ' cie ' w linii)")
+rowne(Z.sesjaOgolem.ciosow, 1, "...i jeden cios z tej samej linii")
+-- BUFOR: nic nie idzie do bazy przy kazdym ciosie
+rowne(Z.ciosy:ile(), 0, "bufor: po ciosach baza nadal pusta (zero commitow w walce)")
+local wBuforze = 0
+for _ in pairs(Z.brudne) do wBuforze = wBuforze + 1 end
+rowne(wBuforze, 4, "bufor: 4 klucze (3 jakosci parowan + 1 cios)")
+zest = Z.zestawienie("ogolem")
+ok(Z.ciosy:ile() == 4, "zestawienie zrzuca bufor do bazy (4 wiersze)")
+ok(next(Z.brudne) == nil, "po zrzucie bufor pusty")
+ok(zest.parowania["szczesliwie"] == 1 and zest.parowania["z trudem"] == 1 and zest.parowania["niemrawo"] == 1,
+   "jakosc parowan policzona osobno")
+wypisane = {}
+Z.pokazKronike("ogolem")
+caly = table.concat(wypisane, "")
+ok(caly:find("parowania", 1, true) ~= nil and caly:find("szczesliwie 1, z trudem 1, niemrawo 1", 1, true) ~= nil,
+   "rysunek kroniki: parowania wg jakosci od najlepszej")
+-- drugi zrzut tego samego klucza: licznik rosnie, nie dubluje wiersza
+linia("Wytatuowany chudy hobgoblin wyprowadza uderzenie krotka bojowa wlocznia, lecz niemrawo parujesz je dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata.")
+Z.zrzuc()
+rowne(Z.ciosy:ile(), 4, "ten sam klucz po drugim zrzucie: nadal 4 wiersze")
+rowne(Z.zestawienie("ogolem").parowania["niemrawo"], 2, "...a licznik 'niemrawo' = 2")
+
+-- RADA: remis 100% - wygrywa slot z wieksza liczba ciosow (tulow), nie kolejnosc pairs()
+Z.ciosy:usun({}); Z.sesja = {}; Z.brudne = {}
+for _ = 1, 12 do linia("Zawistny krepy ork nacina cie czarna ciezka szabla trafiajac w prawe ramie.") end
+for _ = 1, 40 do linia("Zawistny krepy ork nacina cie czarna ciezka szabla trafiajac w korpus.") end
+rada = Z.rada(Z.zestawienie("ogolem"))
+ok(rada and rada:find("^tulow: 100%%") ~= nil, "rada przy remisie 100%: tulow (40 ciosow), nie ramiona (12)")
+
 
 -- ===========================================================================
 print("\n-- glos po ocen --")

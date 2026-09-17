@@ -36,6 +36,7 @@ assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/narzedzia.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wspolne/baza.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/skale.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wiedza/legendy.lua"))()(wl)   -- jak w enabled.lua: przed zbrojownia
 assert(loadfile(BASE .. "/modules/wiedza/ocen.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/lup.lua"))()(wl)
 assert(loadfile(BASE .. "/modules/wiedza/zbrojownia.lua"))()(wl)
@@ -571,6 +572,44 @@ local a5 = zb.doPrzypomnienia({ "zakrzywionym ciezkim toporem" }, t0 + zb.progi.
 rowne(#a5, 1, "po uplywie progu rzecz wraca")
 rowne(#zb.doPrzypomnienia({}, t0), 0, "pusta lista -> pusta lista")
 rowne(#zb.doPrzypomnienia(nil, t0), 0, "nil -> pusta lista, bez bledu")
+
+-- osobna pamiec dla "warto wziac" (log 16.09.2026 22:24-23:20: 22 orki, 22 razy
+-- "warto wziac: ciezkie czarne spodnie") - liczniki nie mieszaja sie z "nie ocenialem"
+local w1 = zb.doPrzypomnienia({ "ciezkie czarne spodnie" }, t0, zb.przypomnianeWarte)
+rowne(#w1, 1, "warte: pierwszy raz przechodzi")
+rowne(#zb.doPrzypomnienia({ "ciezkie czarne spodnie" }, t0 + 60, zb.przypomnianeWarte), 0, "warte: drugi raz po minucie - cisza")
+rowne(#zb.doPrzypomnienia({ "ciezkie czarne spodnie" }, t0 + 60), 1, "...a w pamieci 'nie ocenialem' ta nazwa jest swieza (osobne liczniki)")
+
+-- ===========================================================================
+print("\n-- SZUM PO ZABICIU: kosztownosci i to, co juz nosisz --")
+-- ===========================================================================
+-- Kosztownosci (symbole, krysztaly, klejnoty) nie sa sprzetem - "nie ocenialem
+-- jeszcze: splugawiony symbol" to szum (log 17.09.2026). Klasyfikuje plecak,
+-- ladowany tu dopiero teraz - bez niego zbrojownia niczego nie odsiewa.
+rowne(zb.czyKosztownosc("splugawiony symbol"), false, "bez plecaka: nic nie jest kosztownoscia (nie zgadujemy)")
+assert(loadfile(BASE .. "/modules/wiedza/widok.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/wspolne/bloki.lua"))()(wl)
+assert(loadfile(BASE .. "/modules/plecak.lua"))()(wl)
+ok(zb.czyKosztownosc("splugawiony symbol"), "symbol to kosztownosc")
+ok(zb.czyKosztownosc("przezroczysty teczowy krysztal"), "krysztal to kosztownosc")
+ok(zb.czyKosztownosc("czarny onyks"), "onyks to kosztownosc")
+ok(not zb.czyKosztownosc("czarna ciezka szabla"), "szabla to sprzet")
+ok(not zb.czyKosztownosc("skorzane smierdzace splugawione spodnie"), "spodnie to sprzet")
+zb.zapiszLup(wl.lup.linia("Bierzesz splugawiony symbol i przezroczysty teczowy krysztal z ciala energicznego malego splugawionego goblina."))
+local goblin = zb.wartoZabrac("energicznego malego splugawionego goblina")
+rowne(goblin.nieocenione, 0, "symbol i krysztal nie licza sie jako 'nie ocenialem'")
+
+-- to, co juz nosisz (manekin zbrojmistrza), nie wraca jako "warto wziac"
+-- - chyba ze przeszlo przez wartosc / UNIKAT / LEGENDE
+wl.zbrojmistrz = { stan = { ja = { noszone = { "ciezkie czarne spodnie" }, trzymane = {} },
+                            najemnik = { noszone = {}, trzymane = { { nazwa = "czarna ciezka szable", reka = "prawej" } } } } }
+ok(zb.noszone("ciezkie czarne spodnie"), "spodnie: nosisz")
+ok(zb.noszone("czarna ciezka szabla"), "szabla: najemnik trzyma (biernik vs mianownik)")
+ok(not zb.noszone("rogaty ciezki helm"), "helm: nikt nie nosi")
+local ork = zb.wartoZabrac("cuchnacego dlugorekiego orka")
+rowne(#ork.warte, 0, "szabla (suma 21) znika z 'warto wziac', bo najemnik ja juz trzyma")
+wl.zbrojmistrz = nil
+rowne(#zb.wartoZabrac("cuchnacego dlugorekiego orka").warte, 1, "bez zbrojmistrza: szabla wraca")
 
 -- ===========================================================================
 print("")
