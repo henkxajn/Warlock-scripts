@@ -25,6 +25,13 @@ Co i dlaczego
    /2026-02-21#20-32-00/warlock_scripts) - wylaczamy obie, zeby zadna nie
    ozyla po wlaczeniu folderu.
 
+4. Script "Kalendarz najnowszy" - od 17.09.2026 kalendarz to modules/kalendarz.lua
+   (zegar liczony z czasu realnego, doba = 2 h). Stary skrypt liczyl czas
+   wirtualnym zegarem 5,5 s/min (blad ~10 %, kilkadziesiat minut na cykl
+   ksiezyca), trzymal trigger ^(.*)$ na KAZDEJ linii i rysowal wlasny pasek
+   KAL_BAR. Modul usypia go przy ladowaniu (WARLOCK_KAL.config.enabled = false,
+   kill triggerow/aliasow/timera, hideWindow KAL_BAR); trwale - tutaj.
+
 Wylaczamy, nie kasujemy: pomylke widac od razu i cofa sie ja jednym
 przestawieniem flagi. Kod zostaje w profilu nietkniety. Paczki
 warlock_scripts NIE forkujemy - to jedna flaga na jednym jej triggerze;
@@ -62,6 +69,8 @@ DO_WYLACZENIA = [
     ("Script", "Zielnik nowy", "zastapiony przez modules/zielnik.lua - dublowalby ocene ziol"),
     ("Script", "Pojemniki", "zastapiony przez modules/plecak.lua - /oslo i /owor rysowalyby sie dwa razy"),
     ("Trigger", "plecaki", "paczka: ramka P O J E M N I K - zastapiona przez modules/plecak.lua"),
+    ("Script", "Kalendarz najnowszy", "zastapiony przez modules/kalendarz.lua - liczyl czas ze zla skala (5,5 s/min), "
+                                      "trigger ^(.*)$ na kazdej linii, drugi pasek KAL_BAR"),
 ]
 
 # Te maja ZOSTAC wlaczone - kontrola w druga strone po zapisie.

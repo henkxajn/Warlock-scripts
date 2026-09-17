@@ -1,0 +1,68 @@
+Obserwacje czasu gry z logow Mudleta 11-17.09.2026 (profiles/Warlock/log).
+
+Logi nie maja znacznikow czasu. Czas realny linii to interpolacja miedzy
+kotwicami: naglowek sesji (dokladny), mtime pliku (koniec sesji) i zdarzenia
+z naszych baz sqlite (kolumna kiedy, UTC+2) dopasowane do linii logu - ocen
+przedmiotu, znalezisko, zabicie bossa. Kolumna +-min to polowa przedzialu
+miedzy sasiednimi kotwicami. Kolumna 'model' to czas gry z modelu:
+doba = 7200 s, DOY 81 roku 273 zaczal sie 16.09.2026 19:20:30 CEST.
+
+Wniosek: kazdy odczyt 'data' ma DOY rowny modelowi; wschody/zachody o 04:00/20:00;
+ksiezyc: now DOY 70, I kwadra 80, przed pelnia 81, po pelni 89, III kwadra 93
+(oraz po pelni DOY 33 z 12.09) -> cykl 28 dni po 8 faz x 3.5 dnia (27 i 29 tez zgodne).
+
+Uwaga: sesja 14.09 09:08 ma zle kotwice (jej poczatek - do 09:08 - nie ma logu,
+a wiersze rozkladow z tego czasu dopasowaly sie do pozniejszych linii); jej wschody
+i zachody sa nie do uzytku. Odpowiedzi 'czas' sa rozmyte: 'pomiedzy dwudziesta
+a dwudziesta pierwsza' pada juz ok. 19:50 czasu gry, 'polnoc' pod koronami drzew o 01:00.
+
+czas realny (CEST)  +-min   model DOY hh.hh   rodzaj    wartosc
+----------------------------------------------------------------------------------------------------
+11.09 20:42   50.7    21 16.35          DATA      DOY 21 (dagin-ran 21), rok 273
+11.09 20:42   50.7    21 16.36          CZAS      godzina 18-22 (wieczor-zgrubnie)
+11.09 20:46   50.7    21 17.23          ZACHOD    slonce chowa sie za horyzontem
+11.09 21:29   50.7    22  1.82          DATA      DOY 22 (dagin-ran 22), rok 273
+11.09 21:29   50.7    22  1.83          CZAS      godzina 5-6 (pomiedzy)
+12.09 11:36   64.7    29  3.11          ZACHOD    slonce chowa sie za horyzontem
+12.09 21:06   12.9    33 21.15          DATA      DOY 33 (dagin-ran 33), rok 273
+12.09 21:06   12.9    33 21.15          CZAS      godzina 19-22 (pomiedzy)
+12.09 21:06   12.9    33 21.16          KSIEZYC   po pelni
+14.09 09:37    2.5    52  3.46          WSCHOD    slonce wylania sie zza horyzontu
+14.09 09:40    2.5    52  4.03          ZACHOD    slonce chowa sie za horyzontem
+14.09 21:26    4.9    58  1.13          DATA      DOY 58 (orakt-ran 18), rok 273
+14.09 21:26    4.9    58  1.13          CZAS      godzina 0-0 (polnoc)
+14.09 21:39   14.8    58  3.87          WSCHOD    pustynny wschod
+14.09 22:50   13.0    58 17.92          DATA      DOY 58 (orakt-ran 18), rok 273
+14.09 22:50   13.0    58 17.93          CZAS      godzina 16-18 (pomiedzy)
+15.09 20:51   13.2    69 18.16          DATA      DOY 69 (orakt-ran 29), rok 273
+15.09 20:51   13.2    69 18.17          CZAS      godzina 16-18 (pomiedzy)
+15.09 20:54   13.2    69 18.90          CZAS      godzina 19-20 (pomiedzy)
+15.09 21:05   13.2    69 21.03          CZAS      godzina 20-21 (pomiedzy)
+15.09 21:07    1.7    69 21.38          DATA      DOY 69 (orakt-ran 29), rok 273
+15.09 21:07    1.7    69 21.38          CZAS      godzina 20-21 (pomiedzy)
+15.09 21:40    1.1    70  3.98          WSCHOD    slonce wylania sie zza horyzontu
+15.09 21:49    2.0    70  5.86          DATA      DOY 70 (orakt-ran 30), rok 273
+15.09 21:49    2.0    70  5.86          CZAS      godzina 5-7 (pomiedzy)
+16.09 09:52   50.1    76  6.38          DATA      DOY 76 (orakt-ran 36), rok 273
+16.09 09:52   50.1    76  6.46          CZAS      godzina 12-12 (poludnie)
+16.09 09:53   50.1    76  6.53          KSIEZYC   mlody sierp (po nowiu)
+16.09 11:00    4.6    76 20.05          ZACHOD    slonce chowa sie za horyzontem
+16.09 11:53   32.1    77  6.70          WSCHOD    slonce wylania sie zza horyzontu
+16.09 19:07    2.0    80 21.32          DATA      DOY 80 (orakt-ran 40), rok 273
+16.09 19:07    2.0    80 21.33          CZAS      godzina 20-21 (pomiedzy)
+16.09 19:07    2.0    80 21.33          KSIEZYC   I kwadra
+16.09 19:40    2.1    81  3.99          WSCHOD    slonce wylania sie zza horyzontu
+16.09 20:23    4.7    81 12.62          DATA      DOY 81 (kosar-ran 1), rok 273
+16.09 20:23    4.7    81 12.63          CZAS      godzina 12-12 (poludnie)
+16.09 20:23    4.7    81 12.63          KSIEZYC   przed pelnia
+16.09 21:01    0.6    81 20.21          CZAS      godzina 20-21 (pomiedzy)
+17.09 11:42   10.1    89  4.48          DATA      DOY 89 (kosar-ran 9), rok 273
+17.09 11:42   10.1    89  4.48          CZAS      godzina 5-7 (pomiedzy)
+17.09 11:42   10.1    89  4.48          KSIEZYC   po pelni
+17.09 13:01    2.6    89 20.17          ZACHOD    slonce chowa sie za horyzontem
+17.09 19:59    3.8    93  7.89          DATA      DOY 93 (kosar-ran 13), rok 273
+17.09 20:00    3.8    93  7.90          CZAS      godzina 8-9 (pomiedzy)
+17.09 20:00    3.8    93  7.91          KSIEZYC   III kwadra
+
+Zrodlo: scratchpad sesji 17.09.2026 (kotwice.py, obserwacje.py); rozwiniete logi
+przez tools/rozwin_log.py, bazy Database_wl*.db skopiowane z profilu.

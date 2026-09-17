@@ -245,6 +245,9 @@ gramatyczne muszą łapać wzorce.
 | `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
 | `manekin` / `manekin najemnik` / `manekin najemnicy` / `manekin [imię]` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi. **Każdy najemnik ma własny manekin**; bieżący przełącza się po imieniu z gry (`Wzywasz X, placac`, `X dolacza…`, `Za toba przybywa X`, `Rozkazujesz X:`, `ocen najemnika`) — zaczep na odpowiedzi serwera, nie na `nawezwij` (komendy trigger nie widzi, alias by ją zablokował) (`modules/zbrojmistrz.lua`) |
+| `kalendarz` / `kalendarz ksiezyc` / `kalendarz sync` / `kalendarz auto [min\|wyl]` / `kalendarz pasek wl\|wyl` | **kalendarz Orchii** (`modules/kalendarz.lua`): zegar gry liczony z czasu realnego (doba = 7200 s, kotwica DOY 81/273 = 16.09.2026 19:20:30 CEST), miesiące 9×40+6, wschód/zachód latem 04:00/20:00; księżyc: 8 faz po okres/8, model 28 dni z nowiem DOY 70 — **wszystkie** modele zgodne z obserwacjami (`K.modele`) i dzień, w którym jedno `ob ksiezyc` je rozstrzyga; alarm pełni (ramka pół godziny przed i na starcie okna), pasek na dole; obserwacje w `Database_wlkalendarz.db`; usypia stary skrypt „Kalendarz najnowszy" (WARLOCK_KAL) |
+| `wl kalendarz` / `wl kalendarz reset` | diagnostyka kalendarza: kotwica, pomiary fazy doby z wschodów/zachodów, liczniki; reset kotwicy |
+| `ctrl+w` | `/nw` (najemnik wspiera w walce) — `modules/klawisze.lua`, spis: `wl klawisze` |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -283,6 +286,7 @@ lua5.1 tools/tests/zielnik.lua           # 219 asercji: slownik ziol na 47 opisa
 lua5.1 tools/tests/plecak.lua            # 141 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki
 lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
 lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
+lua5.1 tools/tests/kalendarz.lua         # 141 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekty, alarm
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
@@ -357,6 +361,30 @@ bojowe w jednej linii) i poznaje się je po początku innej wiadomości w środk
 Przeliczaniem słów na liczby zajmuje się `wl.skale`, gdzie te same drabiny są
 przepisane 1:1 z tamtych skryptów — żeby liczby zgadzały się z tym, co
 użytkownik widzi na ekranie.
+
+## ⚠ ZEGAR GRY TO CZAS REALNY (kalendarz, 17.09.2026)
+
+Warlock nie ma osobnego licznika czasu: **doba gry = dokładnie 7200 s**, a jej
+początek wypada o realnej godzinie nieparzystej + 20 min 30 s CEST (01:20:30
+UTC mod 2 h). Zmierzone na 27 logach: 14 odczytów `data` z sześciu dni
+zgadza się co do dnia z jednym liniowym zegarem, wschody i zachody powtarzają
+się co 120 min ± 1 min. Kotwica: DOY 81 roku 273 = 16.09.2026 19:20:30
+(`K.KOTWICA_DOMYSLNA`). Odpowiedzi `czas` są **rozmyte** (przy zachodzie
+„pomiedzy dwudziesta a dwudziesta pierwsza" pada od ~19:50; „polnoc" pod
+drzewami o 01:00) — do strojenia służą wyłącznie wschody/zachody.
+
+**Logi nie mają znaczników czasu.** Czas realny linii odtwarza się z kotwic:
+nagłówek sesji (dokładny), mtime pliku (koniec), i zdarzenia z naszych baz
+sqlite dopasowane do linii (`ocen`, znaleziska, bossowie). **Kolumna
+`kiedy` w bazach jest w UTC** (sqlite `CURRENT_TIMESTAMP`) — do czasu
+polskiego +2 h latem. Wiersze `walka`/`rozklad` są kluczowane (klucz = mob,
+rzecz, lokacja) — ich `kiedy` to PIERWSZE wystąpienie w danej lokacji, więc
+jako kotwice bywają mylące; pewne są `ocen` (`przedmioty.kiedy` = ostatnia
+ocena) i zabicia bossów. Zbiór: `tools/tests/logi/kalendarz_obserwacje.txt`.
+
+Mudlet potrafi zacząć plik logu **później niż połączenie** (14.09: połączenie
+08:51, log od 09:08) i dzielić jedną sesję na kilka plików — nagłówek to czas
+utworzenia pliku, nie logowania.
 
 ## Warstwy wspólne — używaj ich, nie pisz od nowa
 
@@ -480,6 +508,13 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   zatrzymany / wyparowany / niegrozny / trafiony / unik / parowanie /
   przebicie. `poOcenie(r, wiersz, nowy)` wołane z `zbrojownia_ui.lua`.
   **Bez `<` i `>` w treści** (porównania jako „7 vs 9" — cecho zjada `<`).
+- `wl.kalendarz` — kalendarz Orchii (`modules/kalendarz.lua`): `czasGry(t)`
+  → rok/doy/godzina/minuta/abs, `rzeczywisty(rok, doy, h, m)`, `pelnia(t)` →
+  okno {od, do} w czasie realnym, `modele()` → wszystkie (okres, nów) zgodne
+  z obserwacjami (`K.OKRESY` 26–30, 8 faz po okres/8, faza = `floor(wiek/(okres/8))`
+  liczona z **całych** dni gry), `rozbiorData/Czas/Slonca/Ksiezyca(linia)`.
+  Obserwacje z logów w `K.ARCHIWUM` (kod), nowe w `Database_wlkalendarz.db`.
+  Gra nazywa nów „czarna plama" na niebie. Pełnia to 4 doby gry = 8 h realnych.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

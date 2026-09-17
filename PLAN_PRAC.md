@@ -10,7 +10,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | # | Krok | Status |
 |---|---|---|
 | **0** | **Porządki: duplikaty + drobne błędy** | ✔ **zrobione i potwierdzone w grze 11.09.2026** |
-| 1 | Kalendarz — pilot przeprowadzki do plików | czeka na logi (opisy księżyca) |
+| 1 | Kalendarz — pilot przeprowadzki do plików | ✔ 17.09 `modules/kalendarz.lua` (zegar z czasu realnego, model księżyca, alarm pełni) |
 | **2a** | **Fundament: narzędzia + zapis + bloki** | ✔ **zrobione 11.09.2026**, testy zielone |
 | **2b** | **Zbrojownia: baza przedmiotów + szukanie** | ✔ **działa w grze 11.09.2026** — rozbudowa czeka na logi |
 | **2c** | **Logger lootu (4 drogi lupu)** | ✔ **działa w grze 11.09.2026** |
@@ -295,6 +295,28 @@ przeprowadzce, żeby nie klikać dwa razy.
 ---
 
 # KROK 1 — Kalendarz (pilot przeprowadzki)
+
+## ✔ Zrobione 17.09.2026 — `modules/kalendarz.lua`
+
+Zamiast przepisywać stary skrypt, zmierzono zegar gry na 27 logach
+(11–17.09; czas realny linii z kotwic w bazach sqlite, patrz CLAUDE.md
+„ZEGAR GRY TO CZAS REALNY"): doba = 7200 s, początek doby o nieparzystej
+godzinie + 20:30 CEST, wschód/zachód latem 04:00/20:00, księżyc zmienia fazę
+raz na dobę o północy; nów DOY 70, I kwadra 80, przed pełnią 81, po pełni 89,
+III kwadra 93 → cykl 28 dni (27 i 29 nadal możliwe — moduł trzyma wszystkie
+zgodne modele i mówi, kiedy `ob ksiezyc` je rozstrzygnie). Poprzednia pełnia:
+17.09 01:20–09:20 (użytkownik: „jakieś 10 h temu" o 21:18 ✓). Następna:
+sob 19.09 09:20–17:20 (28) / 07:20–13:20 (27) / 13:20–21:20 (29).
+Testy: `tools/tests/kalendarz.lua` (134). Stary skrypt „Kalendarz najnowszy"
+usypiany przy ładowaniu; trwale wyłączy go `tools/profil_wylacz_przejete.py`
+(Mudlet zamknięty).
+
+Do sprawdzenia w grze: pasek na dole (createMiniConsole — nietestowalny
+poza Mudletem), `kalendarz` po `reload`, linia „(kalendarz) ksiezyc: …" po
+`ob ksiezyc`, dostrojenie „zegar dostrojony o ±N s" po trzecim
+wschodzie/zachodzie, ramka pełni w sobotę.
+
+### Pierwotny plan (dla porządku)
 
 Skrypt ma 1110 linii, śledzi czas i fazy księżyca, ma alias `/kal`
 z podkomendami (`moon`, `date set`, `time set`, `set`, `scale`, `debug`).

@@ -1,0 +1,1188 @@
+-- ---------------------------------------------------------------------------
+-- modules/kalendarz.lua - Kalendarz Orchii: zegar gry, ksiezyc, PELNIA.
+--
+-- Po co: kwiat paproci rosnie w Orchii tylko w pelnie ksiezyca. Stary skrypt
+-- "Kalendarz najnowszy" liczyl czas wirtualnym zegarem o zgadywanej skali
+-- (5,5 s na minute gry) i mylil sie o kilkadziesiat minut na cykl. Ten modul
+-- opiera sie na trzech faktach zmierzonych na 27 logach z 11-17.09.2026
+-- (tools/tests/logi/kalendarz_obserwacje.txt):
+--
+--   1. DOBA GRY TO DOKLADNIE 2 GODZINY REALNE (godzina = 5 min, minuta = 5 s).
+--      Odczyty "data" z szesciu dni zgadzaja sie co do dnia z jednym
+--      liniowym zegarem; wschody i zachody slonca powtarzaja sie co 120 min
+--      z dokladnoscia do minuty.
+--   2. ZEGAR GRY JEST FUNKCJA CZASU REALNEGO, nie osobnym licznikiem:
+--      doba zaczyna sie o realnej godzinie nieparzystej + 20 min 30 s
+--      (19:20:30, 21:20:30, ...; w UTC 01:20:30 mod 2 h). Latem slonce
+--      wschodzi o 04:00 i zachodzi o 20:00 czasu gry.
+--   3. KSIEZYC ZMIENIA FAZE RAZ NA DOBE GRY, o polnocy. Osiem faz po
+--      okres/8 dnia; "czarna plama" na niebie to now (DOY 70 roku 273),
+--      I kwadra DOY 80, "zblizajacy sie do pelni" 81, "niedawno w pelni" 89,
+--      III kwadra 93. Cykl 28 dni pasuje do wszystkiego; 27 i 29 jeszcze nie
+--      sa wykluczone - modul trzyma WSZYSTKIE zgodne modele i sam mowi,
+--      kiedy jedno "ob ksiezyc" je rozstrzygnie.
+--
+-- Wszystko, co gra mowi o czasie, laduje w Database_wlkalendarz.db (ustawienia
+-- i kotwica: Database_wlkalendarzust.db) z czasem
+-- realnym (os.time), zeby kazda kolejna obserwacja zawezala przewidywanie.
+-- Modul nic nie wysyla sam; "kalendarz sync" (data;czas;ob ksiezyc) i "kalendarz
+-- auto" (okresowe "ob ksiezyc") sa na wyrazne zyczenie gracza.
+--
+-- W grze: kalendarz, kalendarz ksiezyc, kalendarz sync, kalendarz pasek,
+--         kalendarz auto [min|wyl], wl kalendarz.
+-- ---------------------------------------------------------------------------
+
+return function(wl)
+
+local K = {}
+wl.kalendarz = K
+local W = wl.widok
+local txt = wl.txt
+
+-- ===========================================================================
+-- Stale zegara
+-- ===========================================================================
+
+K.DOBA_S, K.GODZINA_S, K.MINUTA_S = 7200, 300, 5
+K.ROK_DNI = 366
+K.MIESIACE = {
+  { nazwa = "Dagin-ran", dni = 40 }, { nazwa = "Orakt-ran", dni = 40 },
+  { nazwa = "Kosar-ran", dni = 40 }, { nazwa = "Gabse-ran", dni = 40 },
+  { nazwa = "S-gun-ran", dni = 40 }, { nazwa = "Bgmaa-ran", dni = 40 },
+  { nazwa = "Kepon-ran", dni = 40 }, { nazwa = "Bakis-ran", dni = 40 },
+  { nazwa = "Shnyk-ran", dni = 40 }, { nazwa = "Kart-ran",  dni = 6  },
+}
+
+-- Kotwica: poczatek doby DOY 81 roku 273 = 16.09.2026 19:20:30 CEST
+-- (mediana faz z 10 wschodow/zachodow o niepewnosci <= 10 min).
+K.KOTWICA_DOMYSLNA = { unix = 1789579230, rok = 273, doy = 81 }
+
+-- Wschod/zachod slonca w godzinach gry wg pory roku. Lato zmierzone
+-- (wschod 3.88-3.89 h, zachod 19.95-20.07 h). Innych por jeszcze nie
+-- widzielismy - modul uczy sie ich sam z komunikatow.
+K.SLONCE = { lato = { wschod = 4, zachod = 20 } }
+
+-- Ksiezyc: osiem faz w kolejnosci; w grze nazwy z "ob niebo" / "ob ksiezyc".
+K.FAZY = { "now", "sierp mlody", "I kwadra", "przed pelnia", "pelnia", "po pelni", "III kwadra", "sierp stary" }
+K.FAZA_INDEKS = {}
+for i, f in ipairs(K.FAZY) do K.FAZA_INDEKS[f] = i end
+K.KSIEZYC_DOMYSLNY = { okres = 28, now = { rok = 273, doy = 70 } }
+K.OKRESY = { 26, 27, 28, 29, 30 }   -- kandydaci na dlugosc cyklu
+
+-- Obserwacje ksiezyca odczytane z logow 11-17.09.2026 (dzien gry z modelu
+-- zegara, ktory te same logi potwierdzily co do dnia). Zrodlo = plik logu.
+K.ARCHIWUM = {
+  { rok = 273, doy = 33, faza = "po pelni",     zrodlo = "log 12.09 21:06" },
+  { rok = 273, doy = 70, faza = "now",          zrodlo = "log 15.09 21:46, czarna plama" },
+  { rok = 273, doy = 76, faza = "sierp mlody",  zrodlo = "log 16.09 ok. 10:20" },
+  { rok = 273, doy = 80, faza = "I kwadra",     zrodlo = "log 16.09 19:07" },
+  { rok = 273, doy = 81, faza = "przed pelnia", zrodlo = "log 16.09 20:23 i 21:01" },
+  { rok = 273, doy = 89, faza = "po pelni",     zrodlo = "log 17.09 11:42" },
+  { rok = 273, doy = 93, faza = "III kwadra",   zrodlo = "log 17.09 20:00" },
+}
+-- Pory roku widziane w logach (slowo z "czas"/"ob niebo"): DOY -> pora.
+K.ARCHIWUM_SEZON = {
+  { rok = 273, doy = 22, sezon = "wiosna" }, { rok = 273, doy = 33, sezon = "wiosna" },
+  { rok = 273, doy = 58, sezon = "lato" },   { rok = 273, doy = 93, sezon = "lato" },
+}
+
+K.progi = {
+  alarmPrzedS = 30 * 60,   -- "pelnia za pol godziny" (realnie)
+  fazaMaxOdchS = 90,       -- pomiar slonca dalej niz 90 s od pelnej godziny gry - nie stroi zegara
+  fazaKorektaS = 15,       -- mediana odchylek powyzej tylu sekund przesuwa kotwice
+  fazaPomiarow = 24,       -- ile ostatnich pomiarow trzymac
+  pasekS = 30,             -- odswiezanie paska
+  autoMinDomyslne = 10,    -- "kalendarz auto" bez liczby
+}
+
+K.DNI_TYG = { "nd", "pon", "wt", "sr", "czw", "pt", "sob" }
+
+-- ===========================================================================
+-- Baza
+-- ===========================================================================
+
+local obserwacje = wl.baza.otworz{
+  nazwa = "wlkalendarz", tabela = "obserwacje",
+  pola = {
+    rodzaj = "", rok = 0, doy = 0, godzina = 0, wartosc = "", tekst = "",
+    obszar = "", czas = 0, kiedy = wl.baza.CZAS,
+  },
+  indeks = { "rodzaj" },
+}
+-- Osobny plik bazy na ustawienia - jak w zielniku: jedno db:create na jeden
+-- plik, zeby dwa schematy nie walczyly o ten sam wpis w db.__schema.
+local ustawienia = wl.baza.otworz{
+  nazwa = "wlkalendarzust", tabela = "ustawienia",
+  pola = { klucz = "", wartosc = "" },
+  klucz = { "klucz" },
+}
+K.obserwacjeBaza, K.ustawieniaBaza = obserwacje, ustawienia
+
+local function ust(klucz, domyslna)
+  local w = ustawienia:jeden{ klucz = klucz }
+  if w and w.wartosc ~= nil and w.wartosc ~= "" then return w.wartosc end
+  return domyslna
+end
+local function ustaw(klucz, wartosc)
+  ustawienia:zapisz{ klucz = klucz, wartosc = tostring(wartosc) }
+end
+
+-- ===========================================================================
+-- Zegar
+-- ===========================================================================
+
+local function teraz() return os.time() end
+
+function K.dzienAbs(rok, doy) return rok * K.ROK_DNI + doy end
+function K.zDniaAbs(abs)
+  local rok = math.floor((abs - 1) / K.ROK_DNI)
+  return rok, abs - rok * K.ROK_DNI
+end
+
+function K.miesiac(doy)
+  local d = tonumber(doy) or 0
+  local acc = 0
+  for _, m in ipairs(K.MIESIACE) do
+    if d <= acc + m.dni then return m.nazwa, d - acc end
+    acc = acc + m.dni
+  end
+  return "?", d
+end
+
+function K.doyZMiesiaca(nazwa, dzien)
+  local n = txt.norm(nazwa or "")
+  local acc = 0
+  for _, m in ipairs(K.MIESIACE) do
+    if txt.norm(m.nazwa) == n then return acc + (tonumber(dzien) or 0) end
+    acc = acc + m.dni
+  end
+  return nil
+end
+
+K.kotwica = { unix = K.KOTWICA_DOMYSLNA.unix, rok = K.KOTWICA_DOMYSLNA.rok, doy = K.KOTWICA_DOMYSLNA.doy }
+
+local function wczytajKotwice()
+  local u, r, d = tonumber(ust("kotwica_unix")), tonumber(ust("kotwica_rok")), tonumber(ust("kotwica_doy"))
+  if u and r and d then K.kotwica = { unix = u, rok = r, doy = d } end
+end
+local function zapiszKotwice()
+  ustaw("kotwica_unix", K.kotwica.unix); ustaw("kotwica_rok", K.kotwica.rok); ustaw("kotwica_doy", K.kotwica.doy)
+end
+
+-- Poczatek (czas realny) doby o danym numerze absolutnym.
+function K.startDoby(abs)
+  return K.kotwica.unix + (abs - K.dzienAbs(K.kotwica.rok, K.kotwica.doy)) * K.DOBA_S
+end
+
+-- Czas gry w chwili t (os.time).
+function K.czasGry(t)
+  t = t or teraz()
+  local od = t - K.kotwica.unix
+  local dni = math.floor(od / K.DOBA_S)
+  local sek = od - dni * K.DOBA_S
+  local abs = K.dzienAbs(K.kotwica.rok, K.kotwica.doy) + dni
+  local rok, doy = K.zDniaAbs(abs)
+  local m, dm = K.miesiac(doy)
+  local godzina = math.floor(sek / K.GODZINA_S)
+  local minuta = math.floor((sek - godzina * K.GODZINA_S) / K.MINUTA_S)
+  return {
+    rok = rok, doy = doy, abs = abs, miesiac = m, dzienMiesiaca = dm,
+    godzina = godzina, minuta = minuta, sekundyDoby = sek, ulamek = sek / K.DOBA_S,
+    startDoby = t - sek,
+  }
+end
+
+function K.rzeczywisty(rok, doy, godzina, minuta)
+  return K.startDoby(K.dzienAbs(rok, doy)) + (godzina or 0) * K.GODZINA_S + (minuta or 0) * K.MINUTA_S
+end
+
+function K.godzinaTekst(g)
+  local h = math.floor(g.godzina or 0); local m = math.floor(g.minuta or 0)
+  return string.format("%02d:%02d", h, m)
+end
+
+-- "sob 19.09 09:21"
+function K.dataRealna(t)
+  local d = os.date("*t", t)
+  return string.format("%s %02d.%02d %02d:%02d", K.DNI_TYG[d.wday] or "?", d.day, d.month, d.hour, d.min)
+end
+
+-- Koniec okna: "17:20", gdy ten sam dzien co poczatek; inaczej pelna data.
+function K.okresDo(od, doo)
+  if os.date("%d.%m", od) == os.date("%d.%m", doo) then return os.date("%H:%M", doo) end
+  return K.dataRealna(doo)
+end
+
+function K.zaIle(sek)
+  sek = math.floor(tonumber(sek) or 0)
+  local ujemne = sek < 0
+  if ujemne then sek = -sek end
+  local d = math.floor(sek / 86400); sek = sek - d * 86400
+  local h = math.floor(sek / 3600); sek = sek - h * 3600
+  local m = math.floor(sek / 60)
+  local s
+  if d > 0 then s = string.format("%dd %dh %dmin", d, h, m)
+  elseif h > 0 then s = string.format("%dh %dmin", h, m)
+  else s = string.format("%dmin", m) end
+  return ujemne and (s .. " temu") or ("za " .. s)
+end
+
+-- ===========================================================================
+-- Pory roku i slonce
+-- ===========================================================================
+
+K.sezony = {}   -- { {abs=, sezon=} ... } z archiwum + bazy
+
+function K.sezonZTekstu(linia)
+  local n = txt.norm(linia or "")
+  if n:find("wiosenn") then return "wiosna" end
+  if n:find("letni") then return "lato" end
+  if n:find("jesienn") then return "jesien" end
+  if n:find("zimow") then return "zima" end
+  return nil
+end
+
+-- Pora roku dla dnia: ostatnia zaobserwowana nie pozniej niz ten dzien
+-- (albo najblizsza pozniejsza, gdy wczesniejszych brak).
+function K.sezon(abs)
+  local najlepszy, najlepszyAbs
+  for _, s in ipairs(K.sezony) do
+    if s.abs <= abs and (not najlepszyAbs or s.abs > najlepszyAbs) then najlepszy, najlepszyAbs = s.sezon, s.abs end
+  end
+  if najlepszy then return najlepszy end
+  for _, s in ipairs(K.sezony) do
+    if not najlepszyAbs or s.abs < najlepszyAbs then najlepszy, najlepszyAbs = s.sezon, s.abs end
+  end
+  return najlepszy or "lato"
+end
+
+function K.slonce(sezon)
+  local s = K.SLONCE[sezon or "lato"]
+  if s then return s.wschod, s.zachod end
+  return nil, nil
+end
+
+-- ===========================================================================
+-- Ksiezyc: modele i fazy
+-- ===========================================================================
+
+K.ksiezyc = { okres = K.KSIEZYC_DOMYSLNY.okres, nowAbs = K.dzienAbs(K.KSIEZYC_DOMYSLNY.now.rok, K.KSIEZYC_DOMYSLNY.now.doy) }
+K.obserwacje = {}   -- { {abs=, faza=, zrodlo=, czas=} ... }
+
+function K.wiek(abs, model)
+  model = model or K.ksiezyc
+  return (abs - model.nowAbs) % model.okres
+end
+
+function K.fazaIndeks(abs, model)
+  model = model or K.ksiezyc
+  local w = K.wiek(abs, model)
+  local k = math.floor(w / (model.okres / 8)) + 1
+  if k > 8 then k = 8 end
+  return k
+end
+
+function K.faza(abs, model)
+  return K.FAZY[K.fazaIndeks(abs, model)]
+end
+
+-- Czy model (okres, nowAbs) zgadza sie ze WSZYSTKIMI obserwacjami.
+function K.zgodny(model, obs)
+  for _, o in ipairs(obs or K.obserwacje) do
+    if K.FAZA_INDEKS[o.faza] and K.faza(o.abs, model) ~= o.faza then return false end
+  end
+  return true
+end
+
+-- Wszystkie modele zgodne z obserwacjami: kazdy okres z K.OKRESY i kazdy
+-- mozliwy dzien nowiu (wystarczy sprawdzic jeden pelny cykl).
+function K.modele(obs)
+  obs = obs or K.obserwacje
+  local out = {}
+  local baza = K.KSIEZYC_DOMYSLNY
+  local bazaAbs = K.dzienAbs(baza.now.rok, baza.now.doy)
+  local najnowsza = bazaAbs
+  for _, o in ipairs(obs) do if o.abs > najnowsza then najnowsza = o.abs end end
+  for _, okres in ipairs(K.OKRESY) do
+    for przes = 0, okres - 1 do
+      local m = { okres = okres, nowAbs = bazaAbs - okres + przes }
+      if K.zgodny(m, obs) then
+        -- now pokazujemy jako OSTATNI now nie pozniejszy niz najnowsza obserwacja
+        m.nowAbs = m.nowAbs + math.floor((najnowsza - m.nowAbs) / okres) * okres
+        out[#out + 1] = m
+      end
+    end
+  end
+  return out
+end
+
+-- Wybor modelu roboczego: domyslny, gdy zgodny; inaczej pierwszy zgodny
+-- z najblizszym domyslnemu okresem.
+function K.wybierzModel()
+  local zgodne = K.modele()
+  K.modeleZgodne = zgodne
+  local dom = K.KSIEZYC_DOMYSLNY
+  local domAbs = K.dzienAbs(dom.now.rok, dom.now.doy)
+  local najlepszy
+  for _, m in ipairs(zgodne) do
+    if m.okres == dom.okres and (m.nowAbs - domAbs) % m.okres == 0 then najlepszy = m; break end
+  end
+  if not najlepszy then
+    for _, m in ipairs(zgodne) do
+      if not najlepszy or math.abs(m.okres - dom.okres) < math.abs(najlepszy.okres - dom.okres) then najlepszy = m end
+    end
+  end
+  if najlepszy then K.ksiezyc = najlepszy end
+  return K.ksiezyc, zgodne
+end
+
+-- Najblizsze (trwajace albo przyszle) okno fazy k wg modelu, liczone od dnia abs.
+-- Zwraca { odAbs, doAbs } - doAbs to pierwszy dzien PO oknie.
+function K.oknoFazy(k, abs, model)
+  model = model or K.ksiezyc
+  local a = abs
+  if K.fazaIndeks(a, model) == k then
+    -- trwa: cofnij do pierwszego dnia okna
+    while K.fazaIndeks(a - 1, model) == k and abs - a < model.okres do a = a - 1 end
+  else
+    -- przyszle: idz do przodu do pierwszego dnia okna
+    local n = 0
+    while K.fazaIndeks(a, model) ~= k and n <= model.okres do a = a + 1; n = n + 1 end
+  end
+  local b = a + 1
+  while K.fazaIndeks(b, model) == k and b - a < model.okres do b = b + 1 end
+  return { odAbs = a, doAbs = b, od = K.startDoby(a), ["do"] = K.startDoby(b), dni = b - a }
+end
+
+function K.pelnia(t, model)
+  local g = K.czasGry(t or teraz())
+  return K.oknoFazy(K.FAZA_INDEKS["pelnia"], g.abs, model)
+end
+
+-- Pierwszy przyszly dzien, w ktorym zgodne modele przewiduja rozne fazy -
+-- "ob ksiezyc" tego dnia rozstrzyga, ktory model jest prawdziwy.
+function K.dzienRozstrzygajacy(abs, modele)
+  modele = modele or K.modeleZgodne or K.modele()
+  if #modele < 2 then return nil end
+  for a = abs, abs + 40 do
+    local pierwsza = K.faza(a, modele[1])
+    for i = 2, #modele do
+      if K.faza(a, modele[i]) ~= pierwsza then return a end
+    end
+  end
+  return nil
+end
+
+-- ===========================================================================
+-- Rozbior tekstu z gry
+-- ===========================================================================
+
+-- Liczebniki porzadkowe w narzedniku/miejscowniku: "dwudziestym dziewiatym",
+-- "trzysta szescdziesiatym szostym", "setnym", "sto pierwszym".
+local LICZEBNIKI = {
+  pierwszym = 1, drugim = 2, trzecim = 3, czwartym = 4, piatym = 5, szostym = 6, siodmym = 7,
+  osmym = 8, dziewiatym = 9, dziesiatym = 10, jedenastym = 11, dwunastym = 12, trzynastym = 13,
+  czternastym = 14, pietnastym = 15, szesnastym = 16, siedemnastym = 17, osiemnastym = 18,
+  dziewietnastym = 19, dwudziestym = 20, trzydziestym = 30, czterdziestym = 40, piecdziesiatym = 50,
+  szescdziesiatym = 60, siedemdziesiatym = 70, osiemdziesiatym = 80, dziewiecdziesiatym = 90,
+  setnym = 100, sto = 100, dwusetnym = 200, dwiescie = 200, trzechsetnym = 300, trzysta = 300,
+}
+function K.liczebnik(fraza)
+  local suma, ile = 0, 0
+  for slowo in txt.norm(fraza or ""):gmatch("%S+") do
+    local v = LICZEBNIKI[slowo]
+    if not v then return nil end
+    suma = suma + v; ile = ile + 1
+  end
+  if ile == 0 then return nil end
+  return suma
+end
+
+-- Godziny z "czas": "piata", "dwudziesta pierwsza", "siodmej".
+local GODZINY = {}
+do
+  local jedn = { "pierwsz", "drug", "trzeci", "czwart", "piat", "szost", "siodm", "osm", "dziewiat",
+                 "dziesiat", "jedenast", "dwunast", "trzynast", "czternast", "pietnast", "szesnast",
+                 "siedemnast", "osiemnast", "dziewietnast" }
+  for i, r in ipairs(jedn) do GODZINY[r] = i end
+end
+function K.godzinaZeSlow(fraza)
+  local n = txt.norm(fraza or ""):gsub(",", "")
+  local baza = 0
+  local slowa = {}
+  for s in n:gmatch("%S+") do slowa[#slowa + 1] = s end
+  if #slowa == 0 then return nil end
+  local i = 1
+  if slowa[1]:find("^dwudziest") then
+    baza = 20; i = 2
+    if not slowa[2] then return 20 end
+  end
+  for rdzen, v in pairs(GODZINY) do
+    if slowa[i] and slowa[i]:sub(1, #rdzen) == rdzen and slowa[i]:find("^" .. rdzen .. "[aeyj]?j?$") then
+      return baza + v
+    end
+  end
+  return nil
+end
+
+-- "data": Zastanawiasz sie chwile... Dzisiejszy dzien jest <porz> dniem miesiaca
+-- <Miesiac> poswieconego ..., bedacy jednoczesnie <porz> dniem <rok> roku istnienia swiata.
+function K.rozbiorData(linia)
+  local n = txt.norm(linia or "")
+  local porz, miesiac = n:match("dzisiejszy dzien jest (.-) dniem miesiaca (%S+)")
+  if not porz then return nil end
+  miesiac = miesiac:gsub("[%.,]$", "")
+  local dzien = K.liczebnik(porz)
+  local doyZM = dzien and K.doyZMiesiaca(miesiac, dzien) or nil
+  local porzDoy, rok = n:match("bedacy jednoczesnie (.-) dniem (%d+) roku")
+  local doy = porzDoy and K.liczebnik(porzDoy) or nil
+  local r = { dzienMiesiaca = dzien, miesiac = miesiac, doy = doy or doyZM, rok = tonumber(rok),
+              doyZMiesiaca = doyZM, doyZeSlow = doy, zgodne = (doy == nil or doyZM == nil or doy == doyZM) }
+  if not r.doy then return nil end
+  return r
+end
+
+-- "czas": zakres godzin. Wynik { od=, ["do"]=, rodzaj= } albo nil.
+function K.rozbiorCzas(linia)
+  local n = txt.norm(linia or "")
+  if n:find("jest poludnie") then return { od = 12, ["do"] = 12, rodzaj = "poludnie" } end
+  if n:find("jest polnoc") then return { od = 0, ["do"] = 0, rodzaj = "polnoc" } end
+  local a, b = n:match("pomiedzy godzina (%a+ ?%a*),? a (%a+ ?%a*)")
+  if a then
+    local ha, hb = K.godzinaZeSlow(a), K.godzinaZeSlow(b)
+    if not hb then hb = K.godzinaZeSlow(b:match("^%a+") or "") end
+    if not ha then ha = K.godzinaZeSlow(a:match("^%a+") or "") end
+    if ha and hb then return { od = ha, ["do"] = hb, rodzaj = "pomiedzy" } end
+  end
+  local okolo = n:match("okolo godziny (%a+ ?%a*)")
+  if okolo then
+    local h = K.godzinaZeSlow(okolo) or K.godzinaZeSlow(okolo:match("^%a+") or "")
+    if h then return { od = h, ["do"] = h, rodzaj = "okolo" } end
+  end
+  local pora = n:match("na zewnatrz jest teraz (%a+)")
+  if pora then
+    local zakresy = { ranek = { 5, 9 }, poranek = { 5, 9 }, poludnie = { 11, 13 }, popoludnie = { 13, 17 },
+                      wieczor = { 18, 22 }, noc = { 22, 4 }, swit = { 4, 6 }, zmierzch = { 19, 21 } }
+    local z = zakresy[pora]
+    if z then return { od = z[1], ["do"] = z[2], rodzaj = "zgrubnie:" .. pora } end
+  end
+  return nil
+end
+
+-- Slonce: "wschod" / "zachod" / nil. Komunikaty (lato, 2026):
+--   Slonce chowa sie za horyzontem. Swiat pograza sie powoli w mroku nocy.
+--   Slonce powoli i majestatycznie wylania sie zza horyzontu, zalewajac swiat powodzia swiatla.
+--   Slonce powoli wychyla sie nad horyzont, zalewajac okolice swym bezlitosnym blaskiem. (pustynia)
+function K.rozbiorSlonca(linia)
+  local n = txt.norm(linia or "")
+  if not n:find("slonce") or not n:find("horyzont") then return nil end
+  if n:find("chowa sie za horyzontem") or n:find("znika za horyzontem") or n:find("zachodzi") then return "zachod" end
+  if n:find("wylania sie zza horyzontu") or n:find("wychyla sie nad horyzont") or n:find("wschodzi") then return "wschod" end
+  return nil
+end
+
+-- Ksiezyc: faza z "ob niebo" / "ob ksiezyc" albo nil. Kolejnosc ma znaczenie:
+-- "niedawno bedacy w pelni" i "zblizajacy sie do pelni" zawieraja "pelni".
+local WZORCE_FAZ = {
+  { "zblizajac%a* sie %a* ?do pelni", "przed pelnia" },
+  { "niedawno bedac%a* w pelni", "po pelni" },
+  { "w pierwszej kwadrze", "I kwadra" },
+  { "w ostatniej kwadrze", "III kwadra" }, { "w trzeciej kwadrze", "III kwadra" },
+  { "wychodzac%a* z nowiu", "sierp mlody" }, { "mlodego ksiezyca", "sierp mlody" }, { "mlody ksiezyc", "sierp mlody" },
+  { "zblizajac%a* sie %a* ?do nowiu", "sierp stary" }, { "starego ksiezyca", "sierp stary" }, { "stary ksiezyc", "sierp stary" },
+  { "czarna plama", "now" }, { "czarnej plamy", "now" }, { "w nowiu", "now" },
+  { "w pelni", "pelnia" }, { "pelnia ksiezyca", "pelnia" },
+}
+function K.rozbiorKsiezyca(linia)
+  local n = txt.norm(linia or "")
+  if not n:find("ksiezyc") then
+    -- "czarna plama" to now - ale tylko na niebie, nie na zbroi
+    if not (n:find("czarn%a plam") and (n:find("niebo") or n:find("horyzont"))) then return nil end
+  end
+  for _, p in ipairs(WZORCE_FAZ) do
+    if n:find(p[1]) then return p[2] end
+  end
+  if n:find("schowany za horyzontem") or n:find("niewidoczny") then return "niewidoczny" end
+  return nil
+end
+
+-- ===========================================================================
+-- Obserwacje -> baza, model
+-- ===========================================================================
+
+local function gdzieJestem()
+  local zb = rawget(wl, "zbrojownia")
+  if type(zb) == "table" and type(zb.gdzieJestem) == "function" then
+    local ok, g = pcall(zb.gdzieJestem)
+    if ok and type(g) == "table" then return g end
+  end
+  return {}
+end
+
+K.licznik = { data = 0, czas = 0, slonce = 0, ksiezyc = 0, sezon = 0, korektDnia = 0, korektFazy = 0, alarmow = 0 }
+
+function K.zapiszObserwacje(rodzaj, wartosc, linia, t)
+  t = t or teraz()
+  local g = K.czasGry(t)
+  local gdzie = gdzieJestem()
+  obserwacje:dodaj{
+    rodzaj = rodzaj, rok = g.rok, doy = g.doy, godzina = g.godzina + g.minuta / 60,
+    wartosc = tostring(wartosc or ""), tekst = txt.clean(linia or ""):sub(1, 240),
+    obszar = gdzie.obszar or "", czas = t,
+  }
+  return g
+end
+
+local function info(tekst)
+  cecho("\n" .. W.k("ozdoba") .. "(kalendarz)<reset> " .. tekst .. "\n")
+end
+
+-- "data" z gry: sprawdza dzien; przy rozjezdzie przesuwa kotwice o cale doby
+-- (faza doby zostaje - te mierza wschody i zachody).
+function K.poDacie(r, linia, t)
+  t = t or teraz()
+  K.licznik.data = K.licznik.data + 1
+  local g = K.zapiszObserwacje("data", tostring(r.rok or "?") .. "/" .. tostring(r.doy), linia, t)
+  if not r.doyZMiesiaca then
+    -- miesiac spoza kalendarza Orchii (Srodziemie?): zapisane, ale zegara nie ruszamy
+    info("data z gry: nieznany miesiac \"" .. tostring(r.miesiac) .. "\" - inny kalendarz? zegar bez zmian")
+    return "nieznany-miesiac"
+  end
+  if r.doyZeSlow and r.doyZeSlow ~= r.doyZMiesiaca then
+    info(string.format("data z gry: %s %d to DOY %d, a gra mowi %d - zegar bez zmian, sprawdz K.MIESIACE",
+      r.miesiac, r.dzienMiesiaca or 0, r.doyZMiesiaca, r.doyZeSlow))
+    return "sprzeczna"
+  end
+  local rok = r.rok or g.rok
+  local absGry = K.dzienAbs(rok, r.doy)
+  if absGry ~= g.abs then
+    local roznica = absGry - g.abs
+    K.kotwica = { unix = g.startDoby, rok = rok, doy = r.doy }
+    zapiszKotwice()
+    K.licznik.korektDnia = K.licznik.korektDnia + 1
+    info(string.format("data z gry: %s %d (DOY %d) - model mial DOY %d; poprawiam zegar o %+d %s",
+      r.miesiac, r.dzienMiesiaca or 0, r.doy, g.doy, roznica, math.abs(roznica) == 1 and "dobe" or "dob"))
+    return "korekta"
+  end
+  return "zgodne"
+end
+
+-- "czas" z gry: tylko porownanie z modelem (odpowiedzi sa rozmyte:
+-- "pomiedzy dwudziesta a dwudziesta pierwsza" przy zachodzie pada juz od ~19:50).
+function K.poCzasie(r, linia, t)
+  t = t or teraz()
+  K.licznik.czas = K.licznik.czas + 1
+  local g = K.zapiszObserwacje("czas", string.format("%d-%d %s", r.od, r["do"], r.rodzaj), linia, t)
+  local h = g.godzina + g.minuta / 60
+  local od, doo = r.od, r["do"]
+  local w
+  if r.rodzaj == "poludnie" then w = math.abs(h - 12) <= 1
+  elseif r.rodzaj == "polnoc" then w = h <= 1.5 or h >= 22.5
+  elseif od <= doo then w = h >= od - 0.5 and h <= doo + 0.5
+  else w = h >= od - 0.5 or h <= doo + 0.5 end
+  return w and "zgodne" or "rozjazd", h
+end
+
+K.pomiaryFazy = {}   -- odchylki (s) pomiar - model, ostatnie progi.fazaPomiarow
+
+local function wczytajPomiary()
+  K.pomiaryFazy = {}
+  for v in tostring(ust("faza_pomiary", "")):gmatch("[-%d%.]+") do
+    local n = tonumber(v)
+    if n then K.pomiaryFazy[#K.pomiaryFazy + 1] = n end
+  end
+end
+local function zapiszPomiary()
+  local s = {}
+  for _, v in ipairs(K.pomiaryFazy) do s[#s + 1] = string.format("%d", v) end
+  ustaw("faza_pomiary", table.concat(s, ","))
+end
+
+local function mediana(lista)
+  if #lista == 0 then return nil end
+  local t = {}
+  for i, v in ipairs(lista) do t[i] = v end
+  table.sort(t)
+  local n = #t
+  if n % 2 == 1 then return t[(n + 1) / 2] end
+  return (t[n / 2] + t[n / 2 + 1]) / 2
+end
+K.mediana = mediana
+
+-- Wschod/zachod: zdarzenie o pelnej godzinie gry (lato 4/20). Odchylka od
+-- najblizszej pelnej godziny to pomiar fazy doby; mediana pomiarow stroi
+-- kotwice. Zdarzenie daleko od pelnej godziny = inna pora roku albo dryf -
+-- nie stroi, tylko uczy pory (gdy sezon znany) i zostaje w bazie.
+function K.poSloncu(rodzaj, linia, t)
+  t = t or teraz()
+  K.licznik.slonce = K.licznik.slonce + 1
+  local g = K.zapiszObserwacje(rodzaj, "", linia, t)
+  local h = g.sekundyDoby / K.GODZINA_S
+  local pelna = math.floor(h + 0.5)
+  local odchS = (h - pelna) * K.GODZINA_S       -- + = zdarzenie pozniej niz model
+  local sezon = K.sezon(g.abs)
+  local znane = K.SLONCE[sezon] and K.SLONCE[sezon][rodzaj]
+  local wynik = { godzina = h, pelna = pelna, odchS = odchS, sezon = sezon }
+  if math.abs(odchS) <= K.progi.fazaMaxOdchS then
+    K.pomiaryFazy[#K.pomiaryFazy + 1] = odchS
+    while #K.pomiaryFazy > K.progi.fazaPomiarow do table.remove(K.pomiaryFazy, 1) end
+    zapiszPomiary()
+    local med = mediana(K.pomiaryFazy)
+    if #K.pomiaryFazy >= 3 and math.abs(med) > K.progi.fazaKorektaS then
+      K.kotwica.unix = K.kotwica.unix + med
+      zapiszKotwice()
+      K.pomiaryFazy = {}
+      zapiszPomiary()
+      K.licznik.korektFazy = K.licznik.korektFazy + 1
+      wynik.korekta = med
+    end
+    if not znane then
+      K.SLONCE[sezon] = K.SLONCE[sezon] or {}
+      K.SLONCE[sezon][rodzaj] = pelna
+      ustaw("slonce/" .. sezon .. "/" .. rodzaj, pelna)
+      wynik.nauczone = true
+    elseif znane ~= pelna then
+      -- pelna godzina, ale inna niz znana dla tej pory roku: zmiana pory,
+      -- ktorej jeszcze nie widzielismy w tekscie - faza doby i tak sie zgadza
+      wynik.innaGodzina = true
+    end
+    wynik.strojenie = true
+  end
+  return wynik
+end
+
+-- Ksiezyc: obserwacja fazy -> baza, przeliczenie modeli, alarm przy pelni.
+function K.poKsiezycu(faza, linia, t)
+  t = t or teraz()
+  if faza == "niewidoczny" then return "niewidoczny" end
+  K.licznik.ksiezyc = K.licznik.ksiezyc + 1
+  local g = K.zapiszObserwacje("ksiezyc", faza, linia, t)
+  local juz = false
+  for _, o in ipairs(K.obserwacje) do
+    if o.abs == g.abs and o.faza == faza then juz = true end
+  end
+  if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = g.abs, faza = faza, zrodlo = "gra", czas = t } end
+  local przewidywana = K.faza(g.abs)
+  local model, zgodne = K.wybierzModel()
+  local wynik = { faza = faza, przewidywana = przewidywana, modeli = #zgodne }
+  if #zgodne == 0 then
+    wynik.sprzeczne = true
+    info("ksiezyc: " .. faza .. " - ZADEN model nie pasuje do wszystkich obserwacji; zostawiam poprzedni ("
+         .. K.ksiezyc.okres .. " dni). Sprawdz: kalendarz ksiezyc")
+  elseif przewidywana ~= faza then
+    info("ksiezyc: gra mowi \"" .. faza .. "\", model przewidywal \"" .. przewidywana .. "\" - przeliczam ("
+         .. #zgodne .. " zgodnych modeli, biore " .. K.ksiezyc.okres .. " dni)")
+  end
+  if faza == "pelnia" then K.alarmPelni("gra", t) end
+  return wynik
+end
+
+-- ===========================================================================
+-- Alarm pelni
+-- ===========================================================================
+
+K.stan = { alarmy = {} }
+
+local function ramkaPelni(naglowek, linie)
+  local k = W.k
+  cecho("\n" .. k("ozdoba") .. string.rep("=", 70) .. "<reset>")
+  cecho("\n" .. k("ozdoba") .. "(kalendarz)<reset> " .. k("tytul") .. naglowek .. "<reset>")
+  for _, l in ipairs(linie) do cecho("\n       " .. k("wartosc") .. l .. "<reset>") end
+  cecho("\n" .. k("ozdoba") .. string.rep("=", 70) .. "<reset>\n")
+end
+
+-- Alarm raz na okno pelni: "przed" (progi.alarmPrzedS wczesniej) i "teraz".
+-- zrodlo = "zegar" (z modelu) albo "gra" (linia z pelnia).
+function K.alarmPelni(zrodlo, t)
+  t = t or teraz()
+  local p = K.pelnia(t)
+  local klucz
+  if t >= p.od and t < p["do"] then klucz = p.od .. "/teraz"
+  elseif t >= p.od - K.progi.alarmPrzedS and t < p.od then klucz = p.od .. "/przed"
+  elseif zrodlo == "gra" then klucz = "gra/" .. K.czasGry(t).abs
+  else return nil end
+  if K.stan.alarmy[klucz] then return nil end
+  K.stan.alarmy[klucz] = true
+  K.licznik.alarmow = K.licznik.alarmow + 1
+  local linie = {
+    "od " .. K.dataRealna(p.od) .. " do " .. K.okresDo(p.od, p["do"]) .. "  (" .. p.dni .. " dni gry, cykl " .. K.ksiezyc.okres .. " dni)",
+    "kwiat paproci: szukaj w Orchii (szukaj kwiatu paproci)",
+  }
+  if klucz:find("/przed$") then
+    ramkaPelni("PELNIA " .. K.zaIle(p.od - t), linie)
+  elseif klucz:find("/teraz$") then
+    ramkaPelni("PELNIA TERAZ - koniec " .. K.zaIle(p["do"] - t), linie)
+  else
+    ramkaPelni("GRA MOWI: KSIEZYC W PELNI (model przewidywal inaczej)", linie)
+  end
+  return klucz
+end
+
+-- ===========================================================================
+-- Pasek na dole okna (jak w starym kalendarzu, ale z prawdziwego zegara)
+-- ===========================================================================
+
+K.PASEK = "WL_KAL_PASEK"
+K.pasekJest = false
+
+local function rgb(r, g, b) return string.format("<%d,%d,%d>", r, g, b) end
+
+function K.tekstPaska(t)
+  t = t or teraz()
+  local g = K.czasGry(t)
+  local sezon = K.sezon(g.abs)
+  local ws, za = K.slonce(sezon)
+  local slonce = (ws and za) and string.format("slonce %02d:00-%02d:00", ws, za) or "slonce ?"
+  local p = K.pelnia(t)
+  local pelnia
+  if t >= p.od and t < p["do"] then
+    pelnia = "PELNIA TERAZ, koniec " .. K.zaIle(p["do"] - t)
+  else
+    pelnia = "pelnia " .. K.dataRealna(p.od) .. " (" .. K.zaIle(p.od - t) .. ")"
+  end
+  local modeli = K.modeleZgodne and #K.modeleZgodne or 1
+  return {
+    data = string.format("%d r. %s %d (%d/%d)", g.rok, g.miesiac, g.dzienMiesiaca, g.doy, K.ROK_DNI),
+    czas = K.godzinaTekst(g), sezon = sezon, slonce = slonce,
+    ksiezyc = K.faza(g.abs) .. " (" .. K.wiek(g.abs) .. " d)",
+    pelnia = pelnia .. (modeli > 1 and ("  [" .. modeli .. " modele]") or ""),
+  }
+end
+
+function K.rysujPasek()
+  if not K.ust.pasek then return false end
+  local cmc = rawget(_G, "createMiniConsole")
+  if type(cmc) ~= "function" then return false end
+  local ok = pcall(function()
+    local w, h = getMainWindowSize()
+    local bh = 26
+    if not K.pasekJest then
+      cmc(K.PASEK, 0, h - bh, w, bh)
+      setMiniConsoleFontSize(K.PASEK, 10)
+      pcall(setWindowWrap, K.PASEK, 9999)
+      K.pasekJest = true
+    else
+      moveWindow(K.PASEK, 0, h - bh)
+      resizeWindow(K.PASEK, w, bh)
+    end
+    clearWindow(K.PASEK)
+    local p = K.tekstPaska()
+    local zloty, jasny, szary, blekit, zielen = rgb(220, 200, 120), rgb(200, 180, 140), rgb(140, 140, 140), rgb(160, 190, 220), rgb(180, 220, 180)
+    local sep = szary .. "  |  "
+    decho(K.PASEK, zloty .. " Orchia " .. jasny .. p.data .. sep .. zielen .. p.czas .. sep .. jasny .. p.sezon .. ", " .. p.slonce
+          .. sep .. blekit .. "ksiezyc: " .. p.ksiezyc .. sep .. zloty .. p.pelnia)
+    -- stary pasek KAL_BAR (skrypt "Kalendarz najnowszy") ma zla skale - chowamy go
+    pcall(hideWindow, "KAL_BAR")
+  end)
+  return ok
+end
+
+function K.schowajPasek()
+  if K.pasekJest then pcall(hideWindow, K.PASEK) end
+end
+
+-- ===========================================================================
+-- Ustawienia, tykanie
+-- ===========================================================================
+
+K.ust = { pasek = true, autoMin = 0 }
+
+local function wczytajUstawienia()
+  K.ust.pasek = ust("pasek", "1") ~= "0"
+  K.ust.autoMin = tonumber(ust("auto_min", "0")) or 0
+  for sezon in pairs({ wiosna = 1, lato = 1, jesien = 1, zima = 1 }) do
+    for _, r in ipairs({ "wschod", "zachod" }) do
+      local v = tonumber(ust("slonce/" .. sezon .. "/" .. r))
+      if v then K.SLONCE[sezon] = K.SLONCE[sezon] or {}; K.SLONCE[sezon][r] = v end
+    end
+  end
+end
+
+local function wczytajObserwacje()
+  K.obserwacje = {}
+  for _, a in ipairs(K.ARCHIWUM) do
+    K.obserwacje[#K.obserwacje + 1] = { abs = K.dzienAbs(a.rok, a.doy), faza = a.faza, zrodlo = a.zrodlo }
+  end
+  K.sezony = {}
+  for _, s in ipairs(K.ARCHIWUM_SEZON) do K.sezony[#K.sezony + 1] = { abs = K.dzienAbs(s.rok, s.doy), sezon = s.sezon } end
+  local ok, wiersze = pcall(function() return obserwacje:wszystko() end)
+  if ok and type(wiersze) == "table" then
+    for _, w in ipairs(wiersze) do
+      local abs = K.dzienAbs(tonumber(w.rok) or 0, tonumber(w.doy) or 0)
+      if w.rodzaj == "ksiezyc" and K.FAZA_INDEKS[w.wartosc] then
+        local juz = false
+        for _, o in ipairs(K.obserwacje) do if o.abs == abs and o.faza == w.wartosc then juz = true end end
+        if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = abs, faza = w.wartosc, zrodlo = "gra", czas = tonumber(w.czas) } end
+      elseif w.rodzaj == "sezon" then
+        K.sezony[#K.sezony + 1] = { abs = abs, sezon = w.wartosc }
+      end
+    end
+  end
+  K.wybierzModel()
+end
+
+local function zapomnijTimer(id)
+  local lista = wl.ids and wl.ids.timers
+  if not lista then return end
+  for i = #lista, 1, -1 do if lista[i] == id then table.remove(lista, i); break end end
+end
+
+local idTyku, idAuto
+
+function K.tyk()
+  pcall(K.alarmPelni, "zegar")
+  pcall(K.rysujPasek)
+end
+
+local function zaplanujTyk()
+  local t = rawget(_G, "tempTimer")
+  if type(t) ~= "function" then return end
+  idTyku = wl.remember("timers", t(K.progi.pasekS, function()
+    zapomnijTimer(idTyku); idTyku = nil
+    K.tyk()
+    zaplanujTyk()
+  end))
+end
+
+local function zaplanujAuto()
+  local t = rawget(_G, "tempTimer")
+  if type(t) ~= "function" or K.ust.autoMin <= 0 then return end
+  idAuto = wl.remember("timers", t(K.ust.autoMin * 60, function()
+    zapomnijTimer(idAuto); idAuto = nil
+    if K.ust.autoMin > 0 then
+      K.autoCzeka = true
+      send("ob ksiezyc", false)
+      -- w budynku gra odpowiada "Nie ma tu niczego takiego." - bez slowa
+      -- "ksiezyc"; flaga nie moze wtedy czekac na cudza linie z ksiezycem
+      t(3, function() K.autoCzeka = false end)
+      zaplanujAuto()
+    end
+  end))
+end
+
+-- Stary skrypt z profilu ("Kalendarz najnowszy", WARLOCK_KAL): wylaczamy
+-- na czas sesji - jego pasek liczyl czas ze zla skala, a trigger ^(.*)$
+-- ogladal kazda linie. Trwale: tools/profil_wylacz_przejete.py (Mudlet
+-- zamkniety). Nie kasujemy nic z profilu.
+function K.uspijStary()
+  local kal = rawget(_G, "WARLOCK_KAL")
+  if type(kal) ~= "table" then return false end
+  pcall(function()
+    if type(kal.config) == "table" then kal.config.enabled = false; kal.config.virtualClockEnabled = false end
+    local rt = kal.runtime or {}
+    for _, id in ipairs(rt.trigs or {}) do pcall(killTrigger, tostring(id)) end
+    for _, id in ipairs(rt.aliases or {}) do pcall(killAlias, tostring(id)) end
+    if rt.virtualTimer then pcall(killTimer, tostring(rt.virtualTimer)) end
+    if rt.syncTimer then pcall(killTimer, tostring(rt.syncTimer)) end
+    if rt.resizeHandler then pcall(killAnonymousEventHandler, rt.resizeHandler) end
+    rt.trigs, rt.aliases, rt.virtualTimer, rt.resizeHandler = {}, {}, nil, nil
+    pcall(hideWindow, "KAL_BAR")
+  end)
+  return true
+end
+
+-- ===========================================================================
+-- Triggery (wszystkie tylko czytaja)
+-- ===========================================================================
+
+local function trigger(spec)
+  spec.obserwator = true
+  if wl.checkConflicts(spec) then wl.trigger(spec) end
+end
+
+local function linia() return tostring(rawget(_G, "line") or "") end
+
+trigger{
+  path = "/nowe/kalendarz/data", name = "kalendarz-data", active = true,
+  patterns = { { "substring", "Dzisiejszy dzien jest" } },
+  sample = "Zastanawiasz sie chwile... Dzisiejszy dzien jest pierwszym dniem miesiaca Kosar-ran poswieconego Katanowi i Sethowi, bedacy jednoczesnie osiemdziesiatym pierwszym dniem 273 roku istnienia swiata.",
+  code = function()
+    local l = linia()
+    local r = K.rozbiorData(l)
+    if r then K.poDacie(r, l) end
+    local s = K.sezonZTekstu(l)
+    if s then K.poSezonie(s, l) end
+  end,
+}
+
+trigger{
+  path = "/nowe/kalendarz/czas", name = "kalendarz-czas", active = true,
+  patterns = {
+    { "substring", "pomiedzy godzina" }, { "substring", "ze jest poludnie" },
+    { "substring", "iz jest polnoc" }, { "substring", "na zewnatrz jest teraz" },
+    { "substring", "okolo godziny" },
+  },
+  sample = "Przypatrujac sie tarczy slonecznej znikajacej juz za horyzontem wydaje ci sie iz jest pomiedzy godzina dwudziesta a dwudziesta pierwsza.",
+  code = function()
+    local l = linia()
+    local r = K.rozbiorCzas(l)
+    if r then
+      local w, h = K.poCzasie(r, l)
+      if w == "rozjazd" then
+        info(string.format("czas z gry: %s, a zegar mowi %s - jesli to sie powtarza, zrob: kalendarz sync",
+          txt.clean(l):match("pomiedzy godzina.*$") or r.rodzaj, K.godzinaTekst(K.czasGry())))
+      end
+    end
+    local s = K.sezonZTekstu(l)
+    if s then K.poSezonie(s, l) end
+  end,
+}
+
+trigger{
+  path = "/nowe/kalendarz/slonce", name = "kalendarz-slonce", active = true,
+  patterns = {
+    { "substring", "Slonce chowa sie za horyzontem" },
+    { "substring", "Slonce powoli i majestatycznie wylania sie zza horyzontu" },
+    { "substring", "Slonce powoli wychyla sie nad horyzont" },
+  },
+  sample = "Slonce chowa sie za horyzontem. Swiat pograza sie powoli w mroku nocy.",
+  code = function()
+    local l = linia()
+    local rodzaj = K.rozbiorSlonca(l)
+    if rodzaj then
+      local w = K.poSloncu(rodzaj, l)
+      if w.korekta then
+        info(string.format("%s slonca: zegar dostrojony o %+d s (mediana %d pomiarow)", rodzaj, w.korekta, K.progi.fazaPomiarow))
+      elseif w.nauczone then
+        info(string.format("%s slonca o %02d:00 czasu gry (%s) - zapamietane", rodzaj, w.pelna, w.sezon))
+      elseif not w.strojenie then
+        info(string.format("%s slonca o %s czasu gry - daleko od pelnej godziny; zegar bez zmian", rodzaj, K.godzinaTekst(K.czasGry())))
+      end
+    end
+  end,
+}
+
+trigger{
+  path = "/nowe/kalendarz/ksiezyc", name = "kalendarz-ksiezyc", active = true,
+  patterns = { { "substring", "ksiezyc" }, { "substring", "czarna plama" } },
+  sample = "Na niebosklonie, tuz nad zachodnim horyzontem, wisi ksiezyc w pierwszej kwadrze.",
+  code = function()
+    local l = linia()
+    local faza = K.rozbiorKsiezyca(l)
+    if not faza then return end
+    if K.autoCzeka then
+      -- odpowiedz na automatyczne "ob ksiezyc" - nie zasmieca ekranu
+      K.autoCzeka = false
+      pcall(deleteLine)
+    end
+    if faza == "niewidoczny" then return end
+    local w = K.poKsiezycu(faza, l)
+    if w and not w.sprzeczne and w.przewidywana == faza then
+      local p = K.pelnia()
+      cecho("\n" .. W.k("drugoplan") .. "(kalendarz) ksiezyc: " .. faza .. ", zgodnie z zegarem; pelnia "
+            .. K.dataRealna(p.od) .. " (" .. K.zaIle(p.od - teraz()) .. ")<reset>\n")
+    end
+    local s = K.sezonZTekstu(l)
+    if s then K.poSezonie(s, l) end
+  end,
+}
+
+function K.poSezonie(sezon, l, t)
+  t = t or teraz()
+  local g = K.czasGry(t)
+  local ostatni = K.sezony[#K.sezony]
+  if ostatni and ostatni.abs == g.abs and ostatni.sezon == sezon then return end
+  K.licznik.sezon = K.licznik.sezon + 1
+  K.sezony[#K.sezony + 1] = { abs = g.abs, sezon = sezon }
+  K.zapiszObserwacje("sezon", sezon, l, t)
+end
+
+-- ===========================================================================
+-- Komendy
+-- ===========================================================================
+
+local function wypiszModele(zgodne, t)
+  for _, m in ipairs(zgodne) do
+    local p = K.pelnia(t, m)
+    local r, d = K.zDniaAbs(m.nowAbs)
+    W.wiersz(string.format("cykl %d dni", m.okres),
+      string.format("pelnia %s - %s (now DOY %d)%s", K.dataRealna(p.od), K.okresDo(p.od, p["do"]), d,
+        (m == K.ksiezyc) and "  *" or ""))
+  end
+end
+
+function K.panel(t)
+  t = t or teraz()
+  local g = K.czasGry(t)
+  local sezon = K.sezon(g.abs)
+  local ws, za = K.slonce(sezon)
+  local model, zgodne = K.wybierzModel()
+  local p = K.pelnia(t)
+  W.naglowek("KALENDARZ", "Orchia, " .. g.rok .. " rok istnienia swiata")
+  W.pusta()
+  W.wiersz("dzis", string.format("%s %d  (dzien %d/%d roku), %s", g.miesiac, g.dzienMiesiaca, g.doy, K.ROK_DNI, sezon))
+  W.wiersz("godzina", K.godzinaTekst(g) .. "   (doba gry = 2 h realne, godzina = 5 min)")
+  if ws and za then
+    local nw, nz = g.startDoby + ws * K.GODZINA_S, g.startDoby + za * K.GODZINA_S
+    if nw <= t then nw = nw + K.DOBA_S end
+    if nz <= t then nz = nz + K.DOBA_S end
+    W.wiersz("slonce", string.format("wschod %02d:00 (najblizszy o %s), zachod %02d:00 (o %s)", ws,
+      os.date("%H:%M", nw), za, os.date("%H:%M", nz)))
+  end
+  W.wiersz("polnoc gry", "co 2 h: " .. os.date("%H:%M", g.startDoby) .. ", " .. os.date("%H:%M", g.startDoby + K.DOBA_S) .. ", ...")
+  W.przegroda()
+  W.wiersz("ksiezyc", string.format("%s (%d. dzien cyklu %d-dniowego)", K.faza(g.abs), K.wiek(g.abs), model.okres))
+  if t >= p.od and t < p["do"] then
+    W.wiersz("PELNIA", "TERAZ - do " .. K.dataRealna(p["do"]) .. " (" .. K.zaIle(p["do"] - t) .. ")", W.K.dobrze)
+  else
+    W.wiersz("pelnia", K.dataRealna(p.od) .. " - " .. K.okresDo(p.od, p["do"]) .. "  (" .. K.zaIle(p.od - t) .. ")", W.K.dobrze)
+  end
+  if #zgodne > 1 then
+    W.wiersz("uwaga", #zgodne .. " modele cyklu pasuja do obserwacji (* = roboczy):", W.K.uwaga)
+    wypiszModele(zgodne, t)
+    local r = K.dzienRozstrzygajacy(g.abs, zgodne)
+    if r then
+      local od, doo = K.startDoby(r), K.startDoby(r + 1)
+      W.akapit("rozstrzygnie jedno \"ob ksiezyc\" miedzy " .. K.dataRealna(od) .. " a " .. K.dataRealna(doo)
+               .. " (dzien " .. r - K.dzienAbs(g.rok, 0) .. " roku) - albo szybciej: kalendarz auto", 2)
+    end
+  elseif #zgodne == 0 then
+    W.wiersz("uwaga", "zadne z " .. #K.OKRESY .. " dlugosci cyklu nie pasuje do obserwacji - kalendarz ksiezyc", W.K.zle)
+  end
+  W.przegroda()
+  W.akapit("obserwacji ksiezyca: " .. #K.obserwacje .. "; kalendarz ksiezyc - lista; kalendarz sync - data, czas i ksiezyc z gry; "
+           .. "kalendarz auto [min] - ob ksiezyc co N minut; kalendarz pasek - pasek na dole", 2)
+  W.stopka()
+end
+
+function K.listaKsiezyca(t)
+  t = t or teraz()
+  local model, zgodne = K.wybierzModel()
+  W.naglowek("KSIEZYC", #K.obserwacje .. " obserwacji, " .. #zgodne .. " zgodnych modeli")
+  W.pusta()
+  local posortowane = {}
+  for _, o in ipairs(K.obserwacje) do posortowane[#posortowane + 1] = o end
+  table.sort(posortowane, function(a, b) return a.abs < b.abs end)
+  for _, o in ipairs(posortowane) do
+    local r, d = K.zDniaAbs(o.abs)
+    local ok = K.faza(o.abs) == o.faza
+    local kolor = (not ok) and W.K.zle or nil
+    local zrodlo = o.zrodlo or "gra"
+    if o.zrodlo == "gra" and o.czas then zrodlo = "gra " .. os.date("%d.%m %H:%M", o.czas) end
+    W.wiersz(string.format("DOY %d (%d d)", d, K.wiek(o.abs)),
+             W.skroc(o.faza .. (ok and "" or "  [model: " .. K.faza(o.abs) .. "]") .. "   " .. zrodlo, W.WNETRZE - 16), kolor)
+  end
+  W.przegroda()
+  wypiszModele(zgodne, t)
+  local g = K.czasGry(t)
+  W.pusta()
+  W.akapit("fazy: " .. table.concat(K.FAZY, ", "), 2)
+  W.akapit(string.format("dzis %s = %d. dzien cyklu (faza zmienia sie o polnocy gry, co %.1f dnia); "
+    .. "gra nazywa now \"czarna plama\" na niebie", K.faza(g.abs), K.wiek(g.abs), model.okres / 8), 2)
+  W.stopka()
+end
+
+wl.komenda{
+  komenda = "kalendarz", regex = "^kalendarz$", sample = "kalendarz", grupa = "kalendarz",
+  opis = "kalendarz Orchii: data i godzina gry, wschod/zachod, ksiezyc i NASTEPNA PELNIA (czas realny)",
+  code = function() K.panel() end,
+}
+wl.komenda{
+  komenda = "kalendarz ksiezyc", regex = "^kalendarz ksiezyc$", sample = "kalendarz ksiezyc", grupa = "kalendarz",
+  opis = "obserwacje ksiezyca i modele cyklu, ktore do nich pasuja",
+  code = function() K.listaKsiezyca() end,
+}
+wl.komenda{
+  komenda = "kalendarz sync", regex = "^kalendarz sync$", sample = "kalendarz sync", grupa = "kalendarz",
+  opis = "wysyla data, czas i ob ksiezyc - zegar i ksiezyc sprawdzaja sie z gra",
+  code = function()
+    send("data", false); send("czas", false); send("ob ksiezyc", false)
+    info("wyslano: data, czas, ob ksiezyc")
+  end,
+}
+wl.komenda{
+  komenda = "kalendarz pasek", regex = "^kalendarz pasek(?: (wl|wyl))?$", sample = "kalendarz pasek wl", grupa = "kalendarz",
+  opis = "pasek z data, godzina i pelnia na dole okna: kalendarz pasek wl / wyl",
+  code = function()
+    local m = matches or {}
+    local co = m[2]
+    if co == "wyl" then K.ust.pasek = false; ustaw("pasek", "0"); K.schowajPasek(); info("pasek wylaczony")
+    elseif co == "wl" then K.ust.pasek = true; ustaw("pasek", "1"); K.rysujPasek(); info("pasek wlaczony")
+    else
+      local p = K.tekstPaska()
+      info("pasek " .. (K.ust.pasek and "wlaczony" or "wylaczony") .. ": " .. p.data .. " | " .. p.czas .. " | " .. p.ksiezyc .. " | " .. p.pelnia)
+    end
+  end,
+}
+wl.komenda{
+  komenda = "kalendarz auto", regex = "^kalendarz auto(?: (\\d+|wyl))?$", sample = "kalendarz auto 10", grupa = "kalendarz",
+  opis = "co N minut wysyla \"ob ksiezyc\" (odpowiedz znika z ekranu) - zaweza model cyklu; kalendarz auto wyl",
+  code = function()
+    local m = matches or {}
+    local co = m[2]
+    if co == "wyl" then
+      K.ust.autoMin = 0; ustaw("auto_min", "0")
+      if idAuto then pcall(killTimer, tostring(idAuto)); zapomnijTimer(idAuto); idAuto = nil end
+      info("auto wylaczone")
+    elseif co and co ~= "" then
+      K.ust.autoMin = math.max(tonumber(co) or K.progi.autoMinDomyslne, 1); ustaw("auto_min", K.ust.autoMin)
+      if idAuto then pcall(killTimer, tostring(idAuto)); zapomnijTimer(idAuto); idAuto = nil end
+      zaplanujAuto()
+      info("co " .. K.ust.autoMin .. " min wysylam ob ksiezyc (odpowiedz kasuje z ekranu; gdy ksiezyc pod horyzontem - nic nie wiadomo)")
+    else
+      info("auto: " .. (K.ust.autoMin > 0 and ("co " .. K.ust.autoMin .. " min") or "wylaczone") .. "  (kalendarz auto 10 / kalendarz auto wyl)")
+    end
+  end,
+}
+wl.komenda{
+  komenda = "wl kalendarz", regex = "^wl kalendarz$", sample = "wl kalendarz", grupa = "diagnostyka",
+  opis = "stan kalendarza: kotwica zegara, pomiary fazy doby, liczniki, baza",
+  code = function()
+    local g = K.czasGry()
+    W.naglowek("KALENDARZ", "diagnostyka")
+    W.pusta()
+    W.wiersz("kotwica", string.format("DOY %d roku %d zaczal sie %s (unix %d)", K.kotwica.doy, K.kotwica.rok,
+      os.date("%d.%m %H:%M:%S", K.kotwica.unix), K.kotwica.unix))
+    W.wiersz("faza doby", string.format("polnoc gry o %s realnie (UTC %s), co 7200 s", os.date("%H:%M:%S", g.startDoby), os.date("!%H:%M:%S", g.startDoby)))
+    local med = mediana(K.pomiaryFazy)
+    W.wiersz("pomiary slonca", #K.pomiaryFazy .. " odchylek" .. (med and string.format(", mediana %+.0f s", med) or "")
+      .. " (korekta powyzej " .. K.progi.fazaKorektaS .. " s przy >= 3 pomiarach)")
+    W.wiersz("slonce", (function()
+      local out = {}
+      for sezon, s in pairs(K.SLONCE) do out[#out + 1] = string.format("%s %s-%s", sezon, tostring(s.wschod or "?"), tostring(s.zachod or "?")) end
+      table.sort(out)
+      return table.concat(out, "; ")
+    end)())
+    W.wiersz("sezony", #K.sezony .. " obserwacji, dzis: " .. K.sezon(g.abs))
+    W.wiersz("liczniki", string.format("data %d, czas %d, slonce %d, ksiezyc %d, sezon %d",
+      K.licznik.data, K.licznik.czas, K.licznik.slonce, K.licznik.ksiezyc, K.licznik.sezon))
+    W.wiersz("korekty", string.format("dnia %d, fazy doby %d; alarmow pelni %d",
+      K.licznik.korektDnia, K.licznik.korektFazy, K.licznik.alarmow))
+    W.wiersz("baza", obserwacje.rodzaj .. ", obserwacji " .. tostring(obserwacje:ile{}) .. "; pasek " .. (K.ust.pasek and "wl" or "wyl")
+      .. "; auto " .. (K.ust.autoMin > 0 and (K.ust.autoMin .. " min") or "wyl"))
+    W.wiersz("stary skrypt", rawget(_G, "WARLOCK_KAL") and "WARLOCK_KAL w pamieci - uspiony na sesje (trwale: tools/profil_wylacz_przejete.py)" or "brak w pamieci")
+    W.stopka()
+  end,
+}
+
+wl.komenda{
+  komenda = "wl kalendarz reset", regex = "^wl kalendarz reset$", sample = "wl kalendarz reset", grupa = "diagnostyka",
+  opis = "przywraca domyslna kotwice zegara (z logow 11-17.09.2026) i kasuje pomiary slonca; obserwacje zostaja",
+  code = function()
+    K.kotwica = { unix = K.KOTWICA_DOMYSLNA.unix, rok = K.KOTWICA_DOMYSLNA.rok, doy = K.KOTWICA_DOMYSLNA.doy }
+    zapiszKotwice()
+    K.pomiaryFazy = {}
+    zapiszPomiary()
+    info("kotwica zegara: " .. os.date("%d.%m.%Y %H:%M:%S", K.kotwica.unix) .. " = poczatek DOY " .. K.kotwica.doy .. " roku " .. K.kotwica.rok)
+  end,
+}
+
+-- ===========================================================================
+-- Start
+-- ===========================================================================
+
+wczytajKotwice()
+wczytajUstawienia()
+wczytajPomiary()
+wczytajObserwacje()
+K.uspijStary()
+K.tyk()
+zaplanujTyk()
+zaplanujAuto()
+
+local rh = rawget(_G, "registerAnonymousEventHandler")
+if type(rh) == "function" then
+  wl.remember("handlers", rh("sysWindowResizeEvent", function() pcall(K.rysujPasek) end))
+end
+
+end

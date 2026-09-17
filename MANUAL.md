@@ -571,6 +571,58 @@ Karta i spis rysują się na **tablicy na łańcuchach** (żelazo i krew) —
 żeby na pierwszy rzut oka odróżnić je od zwoju zbrojowni i karty zielnika.
 Nic z tego nie wysyła komend do gry.
 
+### Kalendarz — data i godzina gry, księżyc, PEŁNIA (kwiat paproci)
+
+Zastępuje stary skrypt „Kalendarz najnowszy" (ten usypia się sam przy
+każdym `reload`; jego pasek na dole znika). Różnica zasadnicza: **nie ma
+żadnego wirtualnego zegara**. Z 27 logów wynika, że czas gry to zwykła
+funkcja czasu realnego:
+
+- **doba gry = dokładnie 2 godziny realne** (godzina = 5 min, minuta = 5 s;
+  stary skrypt liczył 5,5 s — stąd dryf o kilkadziesiąt minut),
+- **nowa doba zaczyna się o nieparzystej godzinie + 20 min 30 s** (19:20:30,
+  21:20:30, 23:20:30, 01:20:30…),
+- latem słońce wschodzi o 04:00, a zachodzi o 20:00 czasu gry,
+- **faza księżyca zmienia się raz na dobę gry, o północy**; cykl to 28 dni
+  po 8 faz (nów, sierp młody, I kwadra, przed pełnią, **pełnia**, po pełni,
+  III kwadra, sierp stary), nów był w 70. dniu roku 273 (15.09.2026 ok. 21:20).
+
+Kalendarz sam czyta wszystko, co gra mówi o czasie (`data`, `czas`,
+`ob niebo`, `ob ksiezyc`, wschody i zachody słońca) i zapisuje to z czasem
+realnym. Każde `data` sprawdza dzień, każdy wschód/zachód dostraja zegar
+co do sekund, każda obserwacja księżyca zawęża model cyklu. Sam **niczego
+nie wysyła**.
+
+| komenda | co robi |
+|---|---|
+| `kalendarz` | zwój: dzień i godzina gry, najbliższy wschód/zachód (czas realny), faza księżyca, **kiedy jest następna pełnia** — realna data i godzina; jeśli do obserwacji pasuje kilka długości cyklu, pokazuje wszystkie i mówi, kiedy jedno `ob ksiezyc` je rozstrzygnie |
+| `kalendarz ksiezyc` | wszystkie obserwacje księżyca (z logów i z gry) i modele, które do nich pasują |
+| `kalendarz sync` | wysyła `data`, `czas`, `ob ksiezyc` — zegar i księżyc sprawdzają się z grą |
+| `kalendarz auto 10` | co 10 min wysyła `ob ksiezyc` (odpowiedź znika z ekranu); `kalendarz auto wyl` wyłącza. Gdy księżyc jest pod horyzontem albo jesteś w budynku, gra nic nie mówi — to normalne |
+| `kalendarz pasek wl` / `wyl` | jednolinijkowy pasek na dole okna: data, godzina, słońce, księżyc, termin pełni |
+| `wl kalendarz` | diagnostyka: kotwica zegara, pomiary z wschodów/zachodów, liczniki; `wl kalendarz reset` przywraca domyślną kotwicę |
+
+Alarm pełni przychodzi sam: ramka **pół godziny przed** i **w chwili
+rozpoczęcia** okna pełni (a także gdy gra powie „ksiezyc w pelni", choć
+model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
+
+**Najbliższa pełnia** (stan na 17.09.2026): **sobota 19.09, 09:20–17:20**
+przy cyklu 28 dni. Cykle 27 i 29 dni jeszcze nie są wykluczone (07:20–13:20
+albo 13:20–21:20). Rozstrzygają dwa `ob ksiezyc` (księżyc musi być nad
+horyzontem, więc może trzeba spróbować parę razy):
+
+| kiedy (czas realny) | gra mówi | znaczy |
+|---|---|---|
+| czw 17.09, 21:20–23:20 | „sierp starego ksiezyca" | cykl 27 |
+| | „w ostatniej kwadrze" | cykl 28 albo 29 |
+| czw/pt, 23:20–01:20 | „w ostatniej kwadrze" | cykl 29 |
+| | „sierp starego ksiezyca" | cykl 28 |
+| pt 18.09, 05:20–07:20 | „czarna plama" (nów) | cykl 28 |
+| | „sierp starego ksiezyca" | cykl 29 |
+
+`kalendarz` liczy to samo na bieżąco i po każdej obserwacji zostawia tylko
+modele, które do niej pasują.
+
 ---
 
 ## 6. Kiedy coś nie działa
