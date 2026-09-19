@@ -575,8 +575,27 @@ local function info(tekst)
   cecho("\n" .. W.k("ozdoba") .. "(kalendarz)<reset> " .. tekst .. "\n")
 end
 
--- "data" z gry: sprawdza dzien; przy rozjezdzie przesuwa kotwice o cale doby
--- (faza doby zostaje - te mierza wschody i zachody).
+-- Czas trwania po ludzku: "6 min", "1h 20min", "2d 3h".
+function K.trwanie(sek)
+  sek = math.floor(math.abs(tonumber(sek) or 0) + 0.5)
+  local d = math.floor(sek / 86400); sek = sek - d * 86400
+  local h = math.floor(sek / 3600); sek = sek - h * 3600
+  local m = math.floor(sek / 60)
+  if d > 0 then return string.format("%dd %dh", d, h) end
+  if h > 0 then return string.format("%dh %dmin", h, m) end
+  return string.format("%d min", m)
+end
+
+-- "data" z gry: sprawdza dzien. Przy rozjezdzie przesuwa zegar o NAJMNIEJ,
+-- ile trzeba, zeby model byl w podanym dniu - do jego poczatku (gdy gra jest
+-- z przodu) albo do jego konca (gdy z tylu).
+--
+-- Poprzednia wersja przesuwala o cale doby, zachowujac faze. To jest zle,
+-- gdy rozjazd to kilka minut wokol polnocy: 19.09.2026 model mial DOY 112
+-- 00:05, gra jeszcze 111 - i zegar cofnal sie o 24 h zamiast o 6 minut;
+-- kolejne "data" po polnocy gry dolozylo "+2 doby". Odczyt "data" tuz po
+-- zmianie dnia w grze jest za to najlepsza kotwica, jaka mamy: dwa odczyty
+-- po obu stronach polnocy daja ja z dokladnoscia do odstepu miedzy nimi.
 function K.poDacie(r, linia, t)
   t = t or teraz()
   K.licznik.data = K.licznik.data + 1
@@ -594,13 +613,25 @@ function K.poDacie(r, linia, t)
   local rok = r.rok or g.rok
   local absGry = K.dzienAbs(rok, r.doy)
   if absGry ~= g.abs then
-    local roznica = absGry - g.abs
-    K.kotwica = { unix = g.startDoby, rok = rok, doy = r.doy }
+    local przes, dokad
+    if absGry > g.abs then
+      -- gra juz ma nowy dzien: on zaczyna sie TERAZ
+      K.kotwica = { unix = t, rok = rok, doy = r.doy }
+      przes = (absGry - g.abs) * K.DOBA_S - g.sekundyDoby
+      dokad = "poczatku"
+    else
+      -- gra ma jeszcze stary dzien: TERAZ jest jego ostatnia sekunda
+      K.kotwica = { unix = t - K.DOBA_S + 1, rok = rok, doy = r.doy }
+      przes = -((g.abs - absGry - 1) * K.DOBA_S + g.sekundyDoby + 1)
+      dokad = "konca"
+    end
     zapiszKotwice()
+    if K.zerujPomiary then K.zerujPomiary() end
     K.licznik.korektDnia = K.licznik.korektDnia + 1
-    info(string.format("data z gry: %s %d (DOY %d) - model mial DOY %d; poprawiam zegar o %+d %s",
-      r.miesiac, r.dzienMiesiaca or 0, r.doy, g.doy, roznica, math.abs(roznica) == 1 and "dobe" or "dob"))
-    return "korekta"
+    info(string.format("data z gry: %s %d (DOY %d) - zegar mowil DOY %d %s; %s o %s (do %s dnia %d)",
+      r.miesiac, r.dzienMiesiaca or 0, r.doy, g.doy, K.godzinaTekst(g),
+      przes > 0 and "przesuwam" or "cofam", K.trwanie(przes), dokad, r.doy))
+    return "korekta", przes
   end
   potwierdz("data", t)
   return "zgodne"
@@ -636,6 +667,14 @@ local function zapiszPomiary()
   local s = {}
   for _, v in ipairs(K.pomiaryFazy) do s[#s + 1] = string.format("%d", v) end
   ustaw("faza_pomiary", table.concat(s, ","))
+end
+
+-- Po przestawieniu zegara (data, kalendarz ustaw) stare pomiary fazy
+-- dotycza starej kotwicy - do kosza.
+function K.zerujPomiary()
+  K.pomiaryFazy = {}
+  zapiszPomiary()
+  K.duzeOdchylki = {}
 end
 
 local function mediana(lista)
@@ -727,7 +766,7 @@ function K.ustawGodzine(godzina, minuta, t)
   if przes < -K.DOBA_S / 2 then przes = przes + K.DOBA_S end
   K.kotwica.unix = K.kotwica.unix + przes
   zapiszKotwice()
-  K.pomiaryFazy = {}; zapiszPomiary(); K.duzeOdchylki = {}
+  K.zerujPomiary()
   return przes
 end
 
@@ -758,6 +797,184 @@ function K.poKsiezycu(faza, linia, t)
 end
 
 -- ===========================================================================
+-- Kwiat paproci: polozenie ksiezyca i okna szukania
+-- ===========================================================================
+-- Z logu 19.09.2026 (pierwsza pelnia z tym modulem):
+--   * "szukaj kwiatu paproci" -> "Nie udalo ci sie znalezc niczego
+--     interesujacego." Kwiat przychodzi RAZEM Z PAPROTKA: "szukaj paprotki" ->
+--     "Znajdujesz dluga lisciasta rosline." i zaraz "Po dokladnym
+--     przygladnieciu sie dlugiej lisciastej roslinie ktora znalazles zauwazasz
+--     cos dziwnego - czerwonozloty pozwijany kwiat, o ktorym mowa glownie
+--     w legendach." 48 kwiatow na 58 paprotek.
+--   * tylko gdy ksiezyc jest W PELNI (faza zmienia sie o polnocy gry) i NAD
+--     HORYZONTEM: kwiaty szly od 00:00 do ok. 02:10 czasu gry, potem siedem
+--     paprotek bez kwiatu, a "ob ksiezyc": "W tej chwili ksiezyc jest gdzies
+--     schowany za horyzontem, wiec jest niewidoczny." Wieczorem (20:15) wisial
+--     "wysoko nad poludniowym horyzontem", o 23:00 "tuz nad zachodnim".
+--     W gestym lesie: "Potezne korony drzew zaslaniaja niebosklon" - ksiezyc
+--     sprawdza sie na trakcie.
+-- Okno na kazda noc pelni: od zachodu slonca do zachodu ksiezyca. Godzina
+-- zachodu ksiezyca to SZACUNEK z jednej nocy - modul zbiera polozenia
+-- z "ob ksiezyc" i godziny znalezionych kwiatow w pelnie, zeby ja poprawic.
+-- Czy ksiezyc zachodzi co noc o tej samej godzinie gry - nie wiadomo.
+
+K.KSIEZYC_ZACHOD_DOMYSLNY = 2.25   -- h gry: ostatni kwiat ~02:10, "schowany" ~02:30 (19.09.2026)
+
+-- "wysoko nad poludniowym" / "nad poludniowo-zachodnim" / "tuz nad zachodnim"
+-- / "za horyzontem" / nil (linia nie mowi, gdzie jest ksiezyc).
+function K.rozbiorPolozenia(linia)
+  local n = txt.norm(linia or "")
+  if not n:find("ksiezyc") then return nil end
+  if n:find("schowany za horyzontem") then return "za horyzontem" end
+  local jak, gdzie = n:match("(%a*)%s*nad ([%a%-]+) horyzontem")
+  if gdzie then
+    if jak ~= "tuz" and jak ~= "wysoko" and jak ~= "nisko" then jak = "" else jak = jak .. " " end
+    return jak .. "nad " .. gdzie
+  end
+  return nil
+end
+
+function K.poPolozeniu(polozenie, linia, t)
+  t = t or teraz()
+  K.licznik.polozen = (K.licznik.polozen or 0) + 1
+  return K.zapiszObserwacje("polozenie", polozenie, linia, t)
+end
+
+-- Godzina gry, o ktorej ksiezyc w pelni chowa sie za horyzont (nad ranem).
+-- Z obserwacji w pelnie przed wschodem slonca: najpozniejsza z "widoczny" /
+-- "kwiat" i najwczesniejsza z "za horyzontem". Zwraca { godzina, zrodlo,
+-- widoczny, schowany, szacunek }.
+function K.zachodKsiezyca(t)
+  t = t or teraz()
+  local wschodSlonca = K.slonce(K.sezon(K.czasGry(t).abs)) or 4
+  local widoczny, schowany, n = nil, nil, 0
+  local function noca(o) return (tonumber(o.godzina) or 99) < wschodSlonca end
+  for _, o in ipairs(obserwacje:znajdz{ rodzaj = "polozenie" }) do
+    if noca(o) and K.faza(K.dzienAbs(o.rok, o.doy)) == "pelnia" then
+      n = n + 1
+      local h = tonumber(o.godzina)
+      if o.wartosc == "za horyzontem" then
+        if not schowany or h < schowany then schowany = h end
+      elseif not widoczny or h > widoczny then widoczny = h end
+    end
+  end
+  for _, o in ipairs(obserwacje:znajdz{ rodzaj = "kwiat" }) do
+    if noca(o) then
+      n = n + 1
+      local h = tonumber(o.godzina)
+      if not widoczny or h > widoczny then widoczny = h end
+    end
+  end
+  local w = { widoczny = widoczny, schowany = schowany, obserwacji = n }
+  if widoczny and schowany and schowany > widoczny then
+    w.godzina, w.zrodlo = (widoczny + schowany) / 2, string.format("z %d obserwacji w pelnie", n)
+  elseif schowany and not widoczny then
+    w.godzina, w.zrodlo = math.max(schowany - 0.25, 0), "przed " .. K.godzinaTekst({ godzina = math.floor(schowany), minuta = (schowany % 1) * 60 }) .. " (ob ksiezyc)"
+  elseif widoczny and (not schowany or schowany <= widoczny) then
+    w.godzina, w.zrodlo = math.min(widoczny + 0.25, wschodSlonca), "po " .. K.godzinaTekst({ godzina = math.floor(widoczny), minuta = (widoczny % 1) * 60 }) .. " (ostatni kwiat / ob ksiezyc)"
+  else
+    w.godzina, w.zrodlo, w.szacunek = K.KSIEZYC_ZACHOD_DOMYSLNY, "szacunek z nocy 19.09.2026", true
+  end
+  return w
+end
+
+-- Okna szukania kwiatu w najblizszej (trwajacej albo przyszlej) pelni, ktore
+-- jeszcze sie nie skonczyly: { { od=, do=, noc= } ... }, pelnia, zachod ksiezyca.
+-- noc = 0 to koncowka nocy, w ktorej pelnia sie zaczyna (faza zmienia sie
+-- o polnocy, a ksiezyc wisi jeszcze nad horyzontem).
+function K.oknaKwiatu(t, model)
+  t = t or teraz()
+  local p = K.pelnia(t, model)
+  local zk = K.zachodKsiezyca(t)
+  local out = {}
+  local function dodaj(od, doo, noc)
+    if doo > od and doo > t then out[#out + 1] = { od = od, ["do"] = doo, noc = noc } end
+  end
+  dodaj(p.od, math.min(p.od + zk.godzina * K.GODZINA_S, p["do"]), 0)
+  for abs = p.odAbs, p.doAbs - 1 do
+    local _, zachod = K.slonce(K.sezon(abs))
+    local start = K.startDoby(abs)
+    dodaj(start + (zachod or 20) * K.GODZINA_S,
+          math.min(start + K.DOBA_S + zk.godzina * K.GODZINA_S, p["do"]), abs - p.odAbs + 1)
+  end
+  return out, p, zk
+end
+
+-- "sob 11:14-11:45, 13:14-13:45, nd 01:14-01:45" - dzien tygodnia tylko,
+-- gdy sie zmienia.
+function K.oknaTekst(okna)
+  local czesci, dzien = {}, nil
+  for _, o in ipairs(okna) do
+    local d = os.date("%d.%m", o.od)
+    local pre = ""
+    if d ~= dzien then pre = K.DNI_TYG[os.date("*t", o.od).wday] .. " "; dzien = d end
+    czesci[#czesci + 1] = pre .. os.date("%H:%M", o.od) .. "-" .. os.date("%H:%M", o["do"])
+  end
+  return table.concat(czesci, ", ")
+end
+
+-- Okno, w ktorym jest chwila t (albo nil), i nastepne po niej.
+function K.oknoTeraz(t)
+  t = t or teraz()
+  local okna = K.oknaKwiatu(t)
+  local teraz_, nastepne
+  for _, o in ipairs(okna) do
+    if t >= o.od and t < o["do"] then teraz_ = o
+    elseif o.od > t and not nastepne then nastepne = o end
+  end
+  return teraz_, nastepne, okna
+end
+
+-- Linia z kwiatem paproci (wola zielnik). Liczy, zapisuje godzine gry
+-- (doprecyzowuje zachod ksiezyca) i sprawdza, czy model przewidywal pelnie.
+function K.poKwiecie(linia, t)
+  t = t or teraz()
+  K.licznik.kwiaty = (K.licznik.kwiaty or 0) + 1
+  local g = K.zapiszObserwacje("kwiat", "1", linia, t)
+  K.stan.ostatniKwiat = t
+  local p = K.pelnia(t)
+  local wPelni = t >= p.od and t < p["do"]
+  if not wPelni then
+    info("kwiat paproci POZA przewidywana pelnia (" .. K.dataRealna(p.od) .. ") - model ksiezyca do sprawdzenia: kalendarz ksiezyc")
+  else
+    local okno = K.oknoTeraz(t)
+    local klucz = "kwiat/" .. tostring(okno and okno.od or g.abs)
+    if not K.stan.alarmy[klucz] then
+      K.stan.alarmy[klucz] = true
+      info("pierwszy kwiat paproci tej nocy o " .. K.godzinaTekst(g) .. " czasu gry"
+           .. (okno and (" (okno wg modelu do " .. os.date("%H:%M", okno["do"]) .. ")") or " - poza oknem z modelu, zapisuje"))
+    end
+  end
+  return { wPelni = wPelni, godzina = g.godzina + g.minuta / 60 }
+end
+
+-- Podpowiedz po "ob ksiezyc" w pelnie: raz na okno i rodzaj.
+function K.podpowiedzKwiatu(polozenie, t)
+  t = t or teraz()
+  local p = K.pelnia(t)
+  if not (t >= p.od and t < p["do"]) then return nil end
+  local okno, nastepne = K.oknoTeraz(t)
+  local tekst, klucz
+  if polozenie == "za horyzontem" then
+    klucz = "schowany/" .. tostring(okno and okno.od or (nastepne and nastepne.od) or 0)
+    tekst = "ksiezyc pod horyzontem - kwiatu paproci teraz nie bedzie"
+            .. (nastepne and ("; nastepne okno " .. K.oknaTekst({ nastepne })) or "; to byla ostatnia noc tej pelni")
+  elseif okno then
+    klucz = "widoczny/" .. tostring(okno.od)
+    tekst = "ksiezyc w pelni nad horyzontem (" .. polozenie .. ") - SZUKAJ PAPROTKI; okno wg modelu do ok. "
+            .. os.date("%H:%M", okno["do"])
+  else
+    klucz = "widoczny-przed/" .. tostring(nastepne and nastepne.od or 0)
+    tekst = "ksiezyc w pelni juz na niebie (" .. polozenie .. ") - sprobuj: szukaj paprotki"
+            .. (nastepne and ("; okno wg modelu od " .. os.date("%H:%M", nastepne.od)) or "")
+  end
+  if K.stan.alarmy[klucz] then return nil end
+  K.stan.alarmy[klucz] = true
+  info(tekst)
+  return tekst
+end
+
+-- ===========================================================================
 -- Alarm pelni
 -- ===========================================================================
 
@@ -782,9 +999,12 @@ function K.alarmPelni(zrodlo, t)
   if K.stan.alarmy[klucz] then return nil end
   K.stan.alarmy[klucz] = true
   K.licznik.alarmow = K.licznik.alarmow + 1
+  local okna, _, zk = K.oknaKwiatu(t)
   local linie = {
     "od " .. K.dataRealna(p.od) .. " do " .. K.okresDo(p.od, p["do"]) .. "  (" .. p.dni .. " dni gry, cykl " .. K.ksiezyc.okres .. " dni)",
-    "kwiat paproci: szukaj w Orchii (szukaj kwiatu paproci)",
+    "kwiat paproci: SZUKAJ PAPROTKI w Orchii, gdy ksiezyc w pelni jest nad horyzontem (ob ksiezyc)",
+    "okna (zachod slonca - zachod ksiezyca ok. " .. K.godzinaTekst({ godzina = math.floor(zk.godzina), minuta = (zk.godzina % 1) * 60 })
+      .. " gry" .. (zk.szacunek and ", szacunek" or "") .. "): " .. (#okna > 0 and K.oknaTekst(okna) or "juz zadnego"),
   }
   if klucz:find("/przed$") then
     ramkaPelni("PELNIA " .. K.zaIle(p.od - t), linie)
@@ -1049,13 +1269,19 @@ trigger{
       K.autoCzeka = false
       pcall(deleteLine)
     end
-    if faza == "niewidoczny" then return end
-    local w = K.poKsiezycu(faza, l)
-    if w and not w.sprzeczne and w.przewidywana == faza then
-      local p = K.pelnia()
-      cecho("\n" .. W.k("drugoplan") .. "(kalendarz) ksiezyc: " .. faza .. ", zgodnie z zegarem; pelnia "
-            .. K.dataRealna(p.od) .. " (" .. K.zaIle(p.od - teraz()) .. ")<reset>\n")
+    -- gdzie ksiezyc wisi (albo ze go nie ma) - do okien kwiatu paproci
+    local polozenie = K.rozbiorPolozenia(l)
+    if polozenie then K.poPolozeniu(polozenie, l) end
+    if faza ~= "niewidoczny" then
+      local w = K.poKsiezycu(faza, l)
+      if w and not w.sprzeczne and w.przewidywana == faza then
+        local p = K.pelnia()
+        cecho("\n" .. W.k("drugoplan") .. "(kalendarz) ksiezyc: " .. faza .. ", zgodnie z zegarem; pelnia "
+              .. K.dataRealna(p.od) .. " (" .. K.zaIle(p.od - teraz()) .. ")<reset>\n")
+      end
     end
+    -- po ewentualnym przeliczeniu modelu: czy to pora na kwiat paproci
+    if polozenie then K.podpowiedzKwiatu(polozenie) end
     local s = K.sezonZTekstu(l)
     if s then K.poSezonie(s, l) end
   end,
@@ -1106,7 +1332,7 @@ function K.panel(t)
   W.wiersz("polnoc gry", "co 2 h: " .. os.date("%H:%M", g.startDoby) .. ", " .. os.date("%H:%M", g.startDoby + K.DOBA_S) .. ", ...")
   local pt = K.stan.potwierdzenie
   if pt then
-    W.wiersz("zegar", "potwierdzony przez gre " .. K.zaIle(pt.czas - t):gsub("^za ", "") .. " (" .. pt.co .. ")")
+    W.wiersz("zegar", W.skroc("potwierdzony przez gre " .. K.zaIle(pt.czas - t):gsub("^za ", "") .. " (" .. pt.co .. ")", W.WNETRZE - 18))
   else
     W.wiersz("zegar", "w tej sesji jeszcze nie potwierdzony przez gre - kalendarz sync", W.K.uwaga)
   end
@@ -1117,6 +1343,11 @@ function K.panel(t)
   else
     W.wiersz("pelnia", K.dataRealna(p.od) .. " - " .. K.okresDo(p.od, p["do"]) .. "  (" .. K.zaIle(p.od - t) .. ")", W.K.dobrze)
   end
+  local okna, _, zk = K.oknaKwiatu(t)
+  W.wiersz("kwiat paproci", "szukaj paprotki, gdy ksiezyc w pelni jest nad horyzontem")
+  W.akapit(string.format("sprawdzaj: ob ksiezyc (na trakcie - w lesie korony drzew zaslaniaja niebo); okna od zachodu slonca do zachodu ksiezyca (ok. %s gry, %s): %s",
+    K.godzinaTekst({ godzina = math.floor(zk.godzina), minuta = (zk.godzina % 1) * 60 }), zk.zrodlo,
+    #okna > 0 and K.oknaTekst(okna) or "juz zadnego w tej pelni"), 2)
   if #zgodne > 1 then
     W.wiersz("uwaga", #zgodne .. " modele cyklu pasuja do obserwacji (* = roboczy):", W.K.uwaga)
     wypiszModele(zgodne, t)
@@ -1238,8 +1469,13 @@ wl.komenda{
       return table.concat(out, "; ")
     end)())
     W.wiersz("sezony", #K.sezony .. " obserwacji, dzis: " .. K.sezon(g.abs))
-    W.wiersz("liczniki", string.format("data %d, czas %d, slonce %d, ksiezyc %d, sezon %d",
-      K.licznik.data, K.licznik.czas, K.licznik.slonce, K.licznik.ksiezyc, K.licznik.sezon))
+    W.wiersz("liczniki", string.format("data %d, czas %d, slonce %d, ksiezyc %d (polozen %d), sezon %d, kwiatow paproci %d",
+      K.licznik.data, K.licznik.czas, K.licznik.slonce, K.licznik.ksiezyc, K.licznik.polozen or 0, K.licznik.sezon,
+      K.licznik.kwiaty or 0))
+    local zk = K.zachodKsiezyca()
+    W.wiersz("zachod ksiezyca", string.format("%s gry (%s; widoczny do %s, schowany od %s)",
+      K.godzinaTekst({ godzina = math.floor(zk.godzina), minuta = (zk.godzina % 1) * 60 }), zk.zrodlo,
+      zk.widoczny and string.format("%.2f", zk.widoczny) or "-", zk.schowany and string.format("%.2f", zk.schowany) or "-"))
     W.wiersz("korekty", string.format("dnia %d, fazy doby %d; alarmow pelni %d",
       K.licznik.korektDnia, K.licznik.korektFazy, K.licznik.alarmow))
     W.wiersz("baza", obserwacje.rodzaj .. ", obserwacji " .. tostring(obserwacje:ile{}) .. "; pasek " .. (K.ust.pasek and "wl" or "wyl")

@@ -365,7 +365,10 @@ function P.rzeczBezWiedzy(fragment, wskazowka)
   local z = zZielnika(nazwa)
   if z then
     r.kategoria, r.skad = "ziola", "zielnik"
-    if z.gatunek and z.gatunek ~= "" then r.dopisek = z.gatunek end
+    if z.gatunek and z.gatunek ~= "" then
+      -- "?" = pod ta nazwa widziano tez inny gatunek (zielnik ? <nazwa>)
+      r.dopisek = z.gatunek .. (((z.takze or "") ~= "") and "?" or "")
+    end
     if (z.tagi or ""):find("trujace", 1, true) then r.trujace = true end
     return r
   end
@@ -842,6 +845,9 @@ function P.dokoncz()
   if not o then return nil end
   local r = o.r
   P.ostatni = r
+  -- sloiki.lua: rysunek sloika to autorytatywny stan jego licznika
+  local S = rawget(wl, "sloiki")
+  if S and S.zPojemnika then pcall(S.zPojemnika, r) end
   P.licznik.pokazane = P.licznik.pokazane + 1
   P.licznik.rzeczy = P.licznik.rzeczy + #r.rzeczy
   P.licznik.nierozpoznane = P.licznik.nierozpoznane + r.nierozpoznane

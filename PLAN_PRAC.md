@@ -26,6 +26,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2m** | **Bossowie: słownik, dziennik zabić, alarm przed walką, karta na tablicy** | ✔ **16.09.2026 (noc)**, `modules/bossowie.lua` + `wiedza/bossowie.lua`, 147 asercji — patrz sekcja 2m; czeka na listę bossów z gry od użytkownika |
 | **2n** | **Zbrojmistrz: wiedza z wiki (runy nazw, poświaty, 66 unikatów, typy broni, warstwy), manekin z `i`, kronika ran, głos po `ocen`, kowal pod `ctrl+\`, dopiski w plecaku** | ✔ **17.09.2026 (noc)**, `wiedza/legendy.lua` + `modules/zbrojmistrz.lua`, 357 nowych asercji, 16 zestawów testów zielonych — patrz sekcja 2n; **NIE sprawdzone w grze** |
 | **2o** | **Logi 16.09 (22:24) i 17.09 (08:16): manekin i kronika działają w grze; 6 poprawek** | ✔ **17.09.2026**, 16 zestawów zielonych — patrz sekcja 2o |
+| **2p** | **Pełnia 19.09: kwiat paproci (`szukaj paprotki`, okna księżyca), korekta `data` do krawędzi dnia, zielnik (3 formy znaleziska, dwa gatunki pod jedną nazwą, liczba mnoga), SŁOIKI (reguły, auto-chowanie, przesyp, licznik)** | ✔ **19.09.2026**, `modules/sloiki.lua`, 17 zestawów zielonych — patrz sekcja 2p; **NIE sprawdzone w grze** |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -319,6 +320,81 @@ Do sprawdzenia w grze: pasek na dole (createMiniConsole — nietestowalny
 poza Mudletem), `kalendarz` po `reload`, linia „(kalendarz) ksiezyc: …" po
 `ob ksiezyc`, dostrojenie „zegar dostrojony o ±N s" po trzecim
 wschodzie/zachodzie, ramka pełni w sobotę.
+
+### 19.09.2026 — pierwsza pełnia z modułem: co poszło nie tak i co poprawiono
+
+Logi `2026-09-19#09-13-37` i `#09-56-36` (rozwinięte: 4460 + 505 linii).
+Użytkownik zebrał **48 kwiatów paproci** — ale nie tak, jak podpowiadał moduł.
+
+- **`szukaj kwiatu paproci` nie działa** („Nie udalo ci sie znalezc niczego
+  interesujacego", 3×). Działa **`szukaj paprotki`**: „Znajdujesz dluga
+  lisciasta rosline." + „Po dokladnym przygladnieciu sie dlugiej lisciastej
+  roslinie ktora znalazles zauwazasz cos dziwnego - czerwonozloty pozwijany
+  kwiat, o ktorym mowa glownie w legendach." — 48/58 paprotek w oknie.
+  Warunek: księżyc **w pełni** (od północy gry DOY 112 ≈ 09:31–09:34 real)
+  **i nad horyzontem** (kwiaty do ~02:10 gry; potem 7 paprotek bez kwiatu
+  i „W tej chwili ksiezyc jest gdzies schowany za horyzontem").
+- **Korekta po `data` psuła zegar**: model 5 min gry za północą, gra jeszcze
+  ze starym dniem → „poprawiam o −1 dobe", chwilę później „+2 dob", trzy
+  ręczne `kalendarz ustaw`. Teraz `K.poDacie` przesuwa do **krawędzi**
+  podanego dnia (o minuty); dwa `data` po obu stronach północy dają kotwicę
+  z dokładnością do odstępu między nimi.
+- Ramka pełni i zwój pokazują **okna kwiatu** (zachód słońca → zachód
+  księżyca, szacunek 02:15 gry z tej jednej nocy; `K.zachodKsiezyca()` uczy
+  się z obserwacji `polozenie` i `kwiat` w pełnię przed wschodem słońca);
+  po `ob ksiezyc` w pełnię podpowiedź raz na okno.
+- Zielnik nie łapał „Nie znajdujesz tego co chciales, lecz udaje ci sie
+  znalezc X." (~40 znalezisk bez oceny; użytkownik dołożył `ocen ziolo` do
+  makra → 30× „Co chcesz ocenic?"). Słownik: **wanilia płaskolistna**
+  (wpadała w Storczyk kukawka przez „z rodziny storczykowatych"), **Kwiat
+  paproci** (`Osmunda regalis`), **Borowik szlachetny** `Boletus edulis` —
+  ten sam wygląd co szatański, wpis przełączał się przy każdej ocenie →
+  kolumna `takze` + „?" w rysunku słoika. „nie umiesz znalezc" było czytane
+  jako „umiesz". Skrót `zielnik [nr] = X` (użytkownik tak wpisał).
+- Słoik mieści ~66 ziół / ~680 g („X jest zbyt ciezka i nie wejdzie do …
+  sloika" — limit wagowy). W sklepie z ekwipunkiem: słoiki niebieskawy /
+  czerwonawy / zielonkawy po ~8 sr; użytkownik ma 6 identycznych
+  niebieskawych (kupione 19.09), 2 pełne z kwiatami wymieszanymi z paprotką.
+
+## ✔ 2p. Słoiki — `modules/sloiki.lua` (19.09.2026)
+
+Użytkownik: „chciałbym mieć tylko 1 słoik z kwiatami paproci a resztę ziół
+osobno … dużo pisania". Rozwiązanie w trzech częściach (opis w nagłówku
+modułu i w MANUAL.md „Słoiki"):
+
+1. **Reguły `gatunek → słoik`** (`Database_wlsloiki.db`) i **auto-chowanie**
+   (`sloiki auto wl`): zaczep na końcu `Z.znaleziono` → `S.poZnalezieniu`;
+   kolejka opróżniana po 0,5 s (`tempTimer` przez `wl.remember`), komendy
+   pogrupowane po słoiku (paprotka + kwiat = dwie grupy, każdy słoik otwarty
+   raz). Szukanie zostaje ręczne.
+2. **`sloiki przesyp [co] z [A] do [B]`** — `planPrzesypu` składa
+   `otworz A; wez <mnoga> z A; zamknij A; otworz B; wloz <mnoga> do B;
+   zamknij B`; `[co]` = gatunek / nazwa / `wszystko` / `reszta`. Liczba
+   mnoga: `Z.formaMnoga` (forma z gry, jeśli ją widzieliśmy — „dwa poduszkowate
+   pekate grzyby", rysunek słoika — inaczej reguła: przymiotnik `-y/-a → -e`,
+   `-ki/-gi → -kie/-gie`, rzeczownik z tabeli `MNOGA_RZECZ`). 17 nazw z logów
+   sprawdzonych w teście, 6 z nich potwierdzonych formą z gry.
+3. **Licznik zapełnienia** (`Database_wlsloikistan.db`): triggery-obserwatory
+   `Wkladasz … do otwartego … sloika` / `Bierzesz … z …` / `… jest zbyt
+   ciezka i nie wejdzie …` (tabulator po prompcie!), wagi z zielnika, progi
+   80/90 %, nauka pojemności przy „PEŁNY" (gdy licznik ≥ 60 % domyślnych
+   680 g), `P.dokoncz` w plecak.lua woła `S.zPojemnika(r)` — rysunek słoika
+   przelicza od zera.
+
+Adresowanie: `1`–`8` (`drugi sloik` / `drugiego sloika`), `sloik` = 1,
+przymiotnik koloru. **Pułapka:** `<-` w `cecho` to znacznik koloru — opis
+wysyłki zjadał połowę linii; strzałki tylko `->`.
+
+**Do sprawdzenia w grze** (log po `reload`): „(sloiki) X -> 2. sloik" po
+znalezisku przy `sloiki auto wl`; czy gra przyjmuje `wez czerwonozlote
+pozwijane kwiaty ze sloika` (wszystkie naraz) i `otworz czerwonawy sloik`;
+„(sloiki) … PELNY" przy odmowie; `sloiki` po `ob sloik`; w kalendarzu: „data
+z gry … cofam o N min (do konca dnia …)" zamiast „o −1 dobe", ramka pełni
+z oknami, „(kalendarz) ksiezyc w pelni nad horyzontem … SZUKAJ PAPROTKI" po
+`ob ksiezyc`, „pierwszy kwiat paproci tej nocy o HH:MM"; w zielniku:
+„(zielnik) KWIAT PAPROCI!", linia po „Nie znajdujesz tego co chciales…",
+„ta sama nazwa bywa tez: Borowik …". Sugestia dla użytkownika: `zielnik auto
+nowe` (61× `ocen` paprotki = ~430 linii szumu) i jeden słoik innego koloru.
 
 ### Pierwotny plan (dla porządku)
 

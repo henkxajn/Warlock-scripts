@@ -29,8 +29,10 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `wl baza` | które tabele są otwarte, na jakim silniku, ile mają wierszy |
 | `wl baza test` | pełny obieg zapis / odczyt / nadpisanie / usunięcie na tabeli roboczej |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki i w jakim jest stanie |
-| `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]`, `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
+| `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]` (skrót `zielnik [nr] = [X]`), `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki, tryb auto, czy stary skrypt z profilu śpi |
+| `sloiki` | słoiki na zioła: `sloiki regula [gatunek] = [słoik]`, `sloiki auto wl|wyl` (po znalezisku sam chowa do słoika z reguły), `sloiki przesyp [co] z [A] do [B]`, licznik zapełnienia (`modules/sloiki.lua`); `wl sloiki` — diagnostyka |
+| `kalendarz` | kalendarz Orchii: zegar gry z czasu realnego, księżyc, pełnia z oknami kwiatu paproci (`modules/kalendarz.lua`); `wl kalendarz` — diagnostyka |
 | `ob plecak`, `/oslo`, `/owor` | zawartość pojemnika jako rysunek plecaka, kategorie obok siebie (`modules/plecak.lua`); `wl plecak` — diagnostyka |
 | `bossowie` | bossowie: spis, `bossowie [imię]` (karta), `bossowie dziennik`; alarm z ramką, gdy boss pojawi się w linii; dziennik zabić (`modules/bossowie.lua`, słownik `wiedza/bossowie.lua`); `wl bossowie` — diagnostyka |
 
@@ -503,12 +505,17 @@ tak samo jak zrobiłby Mudlet.
 ## Testy
 
 ```
-lua5.1 tools/tests/unit.lua              # 24 asercje na rdzeniu
-lua5.1 tools/tests/wspolne.lua           # 116 asercji na warstwach wspólnych
-lua5.1 tools/tests/ocen.lua              # 122 asercje na PRAWDZIWYM logu z gry
-lua5.1 tools/tests/zbrojownia.lua        # 57 asercji: log -> baza -> wyszukiwarka
-lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3
-luac5.1 -p init.lua modules/**/*.lua     # sama składnia
+lua5.1 tools/tests/unit.lua              # rdzen
+lua5.1 tools/tests/wspolne.lua           # warstwy wspolne
+lua5.1 tools/tests/ocen.lua              # rozbior "ocen" na tekscie z ekranu
+lua5.1 tools/tests/zbrojownia.lua        # log -> baza -> wyszukiwarka
+lua5.1 tools/tests/zielnik.lua           # slownik ziol (51 opisow z gry), obieg znaleziska
+lua5.1 tools/tests/kalendarz.lua         # zegar gry, ksiezyc, okna kwiatu paproci
+lua5.1 tools/tests/sloiki.lua            # sloiki: reguly, auto-chowanie, przesyp, licznik
+lua5.1 tools/tests/wzorce.lua            # same wzorce triggerow na liniach z gry
+lua5.1 tools/tests/smoke.lua [katalog]   # pelne zaladowanie x3
+luac5.1 -p init.lua modules/**/*.lua     # sama skladnia
+# pelna lista (17 zestawow) i aktualne liczby asercji: CLAUDE.md, sekcja "Testy"
 ```
 
 Testy używają zaślepek API Mudleta odwzorowujących kontrakt z wersji 4.19.1

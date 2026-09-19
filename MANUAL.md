@@ -337,19 +337,31 @@ jako „nie oceniałem" — i tak zbierasz je przez `wez kosztownosci`.
 
 ### Zielnik — co znalazłeś, co to jest, gdzie rośnie
 
-Zielnik zapełnia się sam, gdy szukasz ziół. Po każdym `Znajdujesz …` dostajesz
-jedną linijkę: co to za zioło (jeśli już je znasz), czy trujące, który to raz
-i ile razy właśnie w tym miejscu. Zaraz potem zestaw sam wysyła
+Zielnik zapełnia się sam, gdy szukasz ziół. Po każdym `Znajdujesz …` (a także
+po „Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc …" — tak gra
+odpowiada na `szukaj X` tam, gdzie X nie rośnie) dostajesz jedną linijkę:
+co to za zioło (jeśli już je znasz), czy trujące, który to raz i ile razy
+właśnie w tym miejscu. **Kwiat paproci** ma osobną linię w grze („Po dokladnym
+przygladnieciu sie … czerwonozloty pozwijany kwiat, o ktorym mowa glownie
+w legendach") — zielnik ją łapie, liczy i pisze **KWIAT PAPROCI!**. Zaraz potem zestaw sam wysyła
 **`ocen [pełna nazwa zioła]`** — nie `ocen ziolo`, bo to oceniało pierwsze
 zioło z ekwipunku, a nie to znalezione (w starej bazie 11 na 98 opisów siedziało
 pod złą nazwą). Z opisu zestaw czyta gatunek, łacinę, działanie, cenę i to,
 ile o ziole wiesz („Wiesz jak rozpoznac, … wiesz gdzie i kiedy rosnie").
 
-Gatunek rozpoznaje **słownik** (37 ziół, które dotąd widziałeś), bo gra podaje
+Gatunek rozpoznaje **słownik** (40 ziół, które dotąd widziałeś), bo gra podaje
 go na pięć różnych sposobów — raz w apostrofach, raz w nawiasie, raz wcale
 („Jest to mieta, ktora…"). Stary zielnik znał jeden z nich i połowa wpisów
 kończyła jako `???`. Gdy trafisz na zioło, którego słownik nie zna, a gra nie
-podaje łaciny, zestaw powie to wprost i podpowie, jak je nazwać.
+podaje łaciny, zestaw powie to wprost i podpowie, jak je nazwać
+(`zielnik [nazwa] = [Gatunek]` — słowo `nazwa` można pominąć).
+
+> **Jedna nazwa, dwa gatunki.** „Poduszkowaty pekaty grzyb" to raz Borowik
+> szatański (trujący, 40 s), a raz Borowik szlachetny — prawdziwek (1 zł 4 s;
+> skup płaci za niego trzy razy więcej). Wygląd jest ten sam, rozstrzyga
+> dopiero `ocen`. Zielnik pamięta oba: bieżący gatunek to ten z ostatniej
+> oceny, drugi stoi na karcie w wierszu „albo", a na rysunku słoika taki grzyb
+> ma `?` przy gatunku.
 
 | komenda | co robi |
 |---|---|
@@ -358,7 +370,7 @@ podaje łaciny, zestaw powie to wprost i podpowie, jak je nazwać.
 | `zielnik ? [nr]` | karta zioła: gatunek, łacina, działanie, co o nim wiesz, waga, cena, gdzie rosło, pełny opis z gry |
 | `zielnik gdzie [nr]` | w których obszarach je znajdowałeś i ile razy (obszar bierze z GMCP paczki) |
 | `zielnik gdzie` | obszary: ile różnych ziół i znalezisk w każdym |
-| `zielnik nazwa [nr] = [Gatunek]` | nazwij zioło ręcznie — ta nazwa wygrywa z automatem, dopóki jej nie zdejmiesz (`zielnik nazwa [nr] =`) |
+| `zielnik nazwa [nr] = [Gatunek]` | nazwij zioło ręcznie — ta nazwa wygrywa z automatem, dopóki jej nie zdejmiesz (`zielnik nazwa [nr] =`); skrót: `zielnik [nr] = [Gatunek]`. Gdy słownik zna ten gatunek pod tą samą nazwą, przy następnej ocenie przejmuje jego pisownię i łacinę |
 | `zielnik notka [nr] = [tekst]` | własna notka przy ziole |
 | `zielnik auto nowe` | `ocen` tylko przy ziołach, których jeszcze nie znasz. `zielnik auto zawsze` (domyślnie) / `zielnik auto nie` |
 | `zielnik usun [nr] tak` | wyjmuje wpis |
@@ -375,6 +387,69 @@ do jednego zioła.
 > Pospolity" vs „maku polnego"), stara nazwa jest w notce. Sam plik nie został
 > ruszony. `/zielnik` (z ukośnikiem) to stary skrypt — nowa komenda jest bez
 > ukośnika.
+
+### Słoiki — który gatunek do którego słoika
+
+Zbierając zioła, po każdym znalezisku wpisujesz `otworz sloik; wloz ziola do
+sloika; zamknij sloik` (alias `/slo`) i wszystko ląduje w jednym słoiku.
+19.09.2026 dwa pełne słoiki miały ok. 48 kwiatów paproci (22 zł sztuka)
+wymieszanych z ok. 80 paprotkami (7 s) i resztą. Moduł `sloiki` robi trzy
+rzeczy:
+
+1. **Chowa znaleziska do właściwego słoika sam.** Ustawiasz reguły „gatunek →
+   słoik", włączasz `sloiki auto wl` i od tej pory po każdym `Znajdujesz …`
+   zestaw wysyła `otworz S; wloz [to zioło] do S; zamknij S` do słoika
+   z reguły. Paprotka i kwiat paproci, które przychodzą razem, idą do dwóch
+   różnych słoików — każdy otwierany raz. **Z makra `/slo;szukaj paprotki`
+   zostaw wtedy samo `szukaj paprotki`** (inaczej chowanie pójdzie dwa razy —
+   nieszkodliwie, ale gra odpowie „Wloz co do czego?"). Szukanie zostaje
+   Twoje: jeden klawisz, jedno `szukaj`; zestaw tylko reaguje na odpowiedź gry.
+2. **Przesypuje jedną komendą.** `sloiki przesyp kwiat paproci z 1 do 2`
+   wysyła całą sekwencję: `otworz sloik; wez czerwonozlote pozwijane kwiaty ze
+   sloika; zamknij sloik; otworz drugi sloik; wloz czerwonozlote pozwijane
+   kwiaty do drugiego sloika; zamknij drugi sloik`. Nazwę bierze z zielnika
+   i odmienia w liczbie mnogiej — jedna komenda `wez` bierze wszystkie sztuki
+   (tak jak Twój stary alias `/dosloika`: „wez wlosiaste liscie z drugiego
+   woreczka"). Gdy gra sama napisze liczbę mnogą („dwa rozowe miesiste
+   kwiaty", rysunek słoika), zielnik ją zapamiętuje i od tej pory używa jej
+   zamiast odmiany z reguły.
+3. **Liczy zapełnienie.** Każde „Wkladasz … do otwartego … sloika" dodaje wagi
+   z zielnika; przy 80 % i 90 % dostajesz ostrzeżenie, a „X jest zbyt ciezka
+   i nie wejdzie do sloika" oznacza słoik jako **PEŁNY** i zapamiętuje
+   pojemność (zmierzone: ok. 66 ziół, ok. 680 g). `ob sloik` (rysunek plecaka)
+   przelicza licznik od zera — to najpewniejszy stan.
+
+**Jak nazywać słoiki.** Gra rozróżnia je po kolorze albo kolejności. W sklepie
+z ekwipunkiem w Aer-morkir są słoiki **niebieskawe, czerwonawe i zielonkawe**
+po ok. 8 sr — jeden słoik innego koloru załatwia sprawę na zawsze
+(`sloiki regula kwiat paproci = czerwonawy`). Bez tego zostaje kolejność:
+`1` = `sloik`, `2` = `drugi sloik`, `3` = `trzeci sloik`… — działa, ale
+kolejność zmienia się, gdy schowasz słoik do plecaka.
+
+| komenda | co robi |
+|---|---|
+| `sloiki` | karta: reguły, stan liczników (ile ziół, ile gramów, który pełny) |
+| `sloiki regula [gatunek] = [słoik]` | ten gatunek chowaj do tego słoika; słoik to `1`–`8` albo kolor (`czerwonawy`) |
+| `sloiki regula reszta = [słoik]` | wszystko bez własnej reguły — do tego słoika (bez tej reguły: do pierwszego) |
+| `sloiki regula usun [gatunek]` | zdejmij regułę |
+| `sloiki auto wl` / `wyl` | chowanie po znalezisku (domyślnie wyłączone) |
+| `sloiki przesyp [co] z [A] do [B]` | `[co]`: gatunek (`kwiat paproci`), nazwa z gry, `wszystko` albo `reszta` (= wszystko poza gatunkami, które mają regułę na słoik A) |
+| `sloiki wyzeruj [A]` | wyzeruj licznik (np. po sprzedaży) |
+| `sloiki biezacy [A]` | do którego słoika liczyć, gdy gra pisze tylko „sloik" (moduł sam ustawia go po każdym chowaniu) |
+| `wl sloiki` | liczniki sesji |
+
+**Na dziś (6 identycznych niebieskawych słoików):** `sloiki regula kwiat
+paproci = 2`, `sloiki regula reszta = 1`, potem `sloiki przesyp kwiat paproci
+z 1 do 2` (i to samo z 3 do 2, jeśli drugi pełny słoik jest trzeci w kolejności
+— sprawdź `policz sloiki` i `ob sloik`). Do skupu: `sloiki przesyp wszystko
+z 1 do …` nie jest potrzebne — `/sloo` bierze z pierwszego słoika; **upewnij
+się, że kwiaty nie są w tym, z którego sprzedajesz** (`sprzedaj ziola` sprzeda
+wszystko, co masz w rękach).
+
+> **Nie sprawdzone w grze** (19.09.2026): czy `wez czerwonozlote pozwijane
+> kwiaty ze sloika` bierze wszystkie naraz (z liśćmi tak działa) i czy gra
+> przyjmuje `otworz czerwonawy sloik` (kolor jest częścią nazwy, więc
+> powinna). Pierwsze użycie zrób patrząc na odpowiedzi gry.
 
 ### Plecak — zawartość pojemników jako rysunek
 
@@ -614,6 +689,35 @@ nie wysyła**.
 Alarm pełni przychodzi sam: ramka **pół godziny przed** i **w chwili
 rozpoczęcia** okna pełni (a także gdy gra powie „ksiezyc w pelni", choć
 model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
+
+**Kwiat paproci — jak to naprawdę działa** (pierwsza pełnia z tym modułem,
+19.09.2026, 48 kwiatów):
+
+- **`szukaj paprotki`**, nie `szukaj kwiatu paproci` (to drugie daje tylko
+  „Nie udalo ci sie znalezc niczego interesujacego"). Kwiat przychodzi
+  **razem z paprotką**: „Znajdujesz dluga lisciasta rosline." i zaraz „Po
+  dokladnym przygladnieciu sie … czerwonozloty pozwijany kwiat, o ktorym
+  mowa glownie w legendach." — 48 kwiatów na 58 paprotek.
+- Tylko gdy księżyc jest **w pełni** (faza zmienia się o północy gry) **i nad
+  horyzontem**. Tej nocy kwiaty szły od 00:00 do ok. 02:10 czasu gry, potem
+  paprotki bez kwiatu, a `ob ksiezyc` powiedział „W tej chwili ksiezyc jest
+  gdzies schowany za horyzontem". W gęstym lesie `ob ksiezyc` widzi tylko
+  „korony drzew" — sprawdzaj na trakcie.
+- Ramka pełni i zwój `kalendarz` pokazują **okna w czasie realnym**: od
+  zachodu słońca każdej nocy pełni do zachodu księżyca (na razie **szacunek
+  02:15 gry z jednej nocy**; każdy znaleziony kwiat i każde „schowany za
+  horyzontem" nad ranem go poprawia). Po `ob ksiezyc` w pełnię dostajesz
+  podpowiedź: „SZUKAJ PAPROTKI, okno do ok. HH:MM" albo „kwiatu nie będzie,
+  następne okno …" — raz na okno.
+- Kwiat: 10 g, 22 zł, w opisie „Osmunda regalis"; słownik go zna. Nocą w
+  lesie jest ciemno („Panujacy mrok…") — `/msfera` pomaga.
+
+Zegar po `data` poprawia się teraz **o tyle, ile trzeba** (do początku albo
+końca dnia, który podała gra), a nie o całe doby — 19.09 stara wersja
+cofnęła się o dobę przez pięć minut różnicy wokół północy i trzeba było
+trzy razy ręcznie przestawiać. Najlepsza kotwica to `data` **tuż po zmianie
+dnia w grze**: dwa odczyty po obu stronach północy dają zegar z dokładnością
+do odstępu między nimi.
 
 **Najbliższa pełnia** (stan na 17.09.2026 22:24, zegar potwierdzony `data`):
 **sobota 19.09, 09:20–17:20** (dni 112–115 roku 273). Kolejne: pon 21.09

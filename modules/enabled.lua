@@ -90,6 +90,13 @@ return {
   -- W grze: ob plecak, wl plecak.
   "plecak.lua",
 
+  -- Sloiki na ziola: reguly "gatunek -> sloik" (kwiat paproci osobno),
+  -- auto-chowanie po znalezisku (zaczep z zielnik.lua), przesypywanie
+  -- jedna komenda, licznik zapelnienia z wagami z zielnika. Po zielniku
+  -- (nazwy, liczba mnoga) i po plecaku (rysunek sloika przelicza licznik).
+  -- W grze: sloiki, sloiki auto wl, sloiki przesyp ..., wl sloiki.
+  "sloiki.lua",
+
   -- Zbrojmistrz. Z linii "Masz na sobie ..." / "Trzymasz ..." (odpowiedz na
   -- "i") trzyma, co nosisz i czym walczysz - rysuje manekin z warstwami
   -- zbroi i dziurami (wiedza z wiki: wl.legendy). Z linii walki o ciosach

@@ -58,6 +58,8 @@ local ziola = wl.baza.otworz{
     klucz = "", nazwa = "", biernik = "",
     gatunek = "", lacina = "", jak = "",      -- jak: lacina/wstecz/nawias/rdzen/reka/import
     opis = "", tagi = "", notka = "",
+    takze = "",                               -- inne gatunki widziane pod TA SAMA nazwa ("Borowik szlachetny 'Boletus edulis'")
+    mnoga = "",                               -- liczba mnoga nazwy, jak pisze ja gra ("dwa poduszkowate pekate grzyby")
     waga = 0, objetosc = 0, wartosc = 0,      -- wartosc w miedziakach, za sztuke
     znajomosc = "",                           -- "RZGK" - patrz wl.ziola.znajomosc
     ile = 0, pierwszy = wl.baza.CZAS, ostatni = "",
@@ -209,10 +211,25 @@ local function prefiks()
   return "\n" .. W.kz("ozdoba") .. "(zielnik)<reset> "
 end
 
-function Z.znaleziono(biernik)
+local function lup_toSamo(a, b)
+  local L = rawget(wl, "lup")
+  if L and L.toSamo then return L.toSamo(a, b) end
+  return txt.norm(a) == txt.norm(b)
+end
+
+-- opcje.kwiat = true: linia "Po dokladnym przygladnieciu sie ... zauwazasz cos
+-- dziwnego - czerwonozloty pozwijany kwiat" (kwiat paproci; przychodzi RAZEM
+-- z paprotka w pelnie ksiezyca, gra nie pisze dla niego "Znajdujesz").
+function Z.znaleziono(biernik, opcje)
+  opcje = opcje or {}
   biernik = txt.clean(biernik)
   if biernik == "" or biernik:match("^sie%f[%A]") then return end
   Z.licznik.znalezione = Z.licznik.znalezione + 1
+  if opcje.kwiat then
+    Z.licznik.kwiaty = (Z.licznik.kwiaty or 0) + 1
+    local Kal = rawget(wl, "kalendarz")
+    if Kal and Kal.poKwiecie then pcall(Kal.poKwiecie, opcje.linia) end
+  end
 
   local wpis = Z.poBierniku(biernik)
   if wpis then
@@ -246,7 +263,8 @@ function Z.znaleziono(biernik)
   local tagi = tagiKolorem(wpis.tagi)
   local licz = W.kz("drugoplan") .. "x" .. wpis.ile
                .. (tuIle > 1 and (", tu " .. tuIle) or "") .. "<reset>"
-  cecho(prefiks() .. W.kz("wartosc") .. biernik .. "<reset>  ->  " .. co
+  local wykrzyknik = opcje.kwiat and (W.kz("dobrze") .. "KWIAT PAPROCI! <reset>") or ""
+  cecho(prefiks() .. wykrzyknik .. W.kz("wartosc") .. biernik .. "<reset>  ->  " .. co
         .. (tagi ~= "" and ("  " .. tagi) or "") .. "  " .. licz .. "\n")
 
   -- Auto-ocena.
@@ -258,6 +276,11 @@ function Z.znaleziono(biernik)
       if Z.oczekuje and Z.oczekuje.biernik == biernik then wyslij("ocen " .. biernik) end
     end)
   end
+
+  -- Sloiki (modules/sloiki.lua): schowaj znalezisko do wlasciwego sloika.
+  local S = rawget(wl, "sloiki")
+  if S and S.poZnalezieniu then pcall(S.poZnalezieniu, biernik, wpis) end
+  return wpis
 end
 
 -- "Co chcesz ocenic?" tuz po naszym "ocen <ziolo>" - gra nie przyjela pelnej
@@ -309,12 +332,25 @@ function Z.zOceny(r)
   local opisZmieniony = wpis.opis ~= "" and opis ~= "" and wpis.opis ~= opis
   if opis ~= "" then wpis.opis = opis end
 
-  -- Gatunek: to, co nazwales recznie, zostaje. Reszte poprawia gra.
+  -- Gatunek: to, co nazwales recznie, zostaje - chyba ze slownik mowi to
+  -- samo (wtedy bierzemy jego pisownie i lacine). Reszte poprawia gra.
   local roz = wl.ziola.rozpoznaj(opis)
   local rozpoznaneTeraz = false
+  if wpis.jak == "reka" and roz and txt.norm(wpis.gatunek) == txt.norm(roz.gatunek) then
+    wpis.jak = ""
+  end
   if wpis.jak ~= "reka" and roz then
     if wpis.gatunek == "" or wpis.gatunek ~= roz.gatunek then rozpoznaneTeraz = true end
+    -- Ta sama nazwa, inny gatunek niz ostatnio (poduszkowaty pekaty grzyb =
+    -- Borowik szatanski ALBO szlachetny, 19.09.2026): pamietamy oba, biezacy
+    -- z ostatniej oceny. Zmiana samej pisowni (import, "wstecz" -> slownik)
+    -- to nie jest inny gatunek - poznac po tej samej lacinie.
+    if wpis.gatunek ~= "" and txt.norm(wpis.gatunek) ~= txt.norm(roz.gatunek)
+       and not (wpis.lacina ~= "" and roz.lacina and txt.norm(wpis.lacina) == txt.norm(roz.lacina)) then
+      Z.dopiszTakze(wpis, wpis.gatunek, wpis.lacina)
+    end
     wpis.gatunek, wpis.lacina, wpis.jak = roz.gatunek, roz.lacina or "", roz.jak
+    wpis.takze = Z.bezTakze(wpis.takze, roz.gatunek)
   elseif roz and roz.lacina and wpis.lacina == "" then
     wpis.lacina = roz.lacina
   end
@@ -346,25 +382,125 @@ function Z.zOceny(r)
   return wpis, co
 end
 
+-- "takze": "Gatunek 'lacina'; Gatunek2" - gatunki widziane pod ta sama nazwa
+-- poza biezacym.
+function Z.listaTakze(takze)
+  local out = {}
+  for t in tostring(takze or ""):gmatch("[^;]+") do
+    t = txt.trim(t)
+    if t ~= "" then out[#out + 1] = t end
+  end
+  return out
+end
+
+function Z.dopiszTakze(wpis, gatunek, lacina)
+  local nowy = gatunek .. ((lacina and lacina ~= "") and (" '" .. lacina .. "'") or "")
+  local lista = Z.listaTakze(wpis.takze)
+  for _, t in ipairs(lista) do
+    if txt.norm(t):find(txt.norm(gatunek), 1, true) then return t end
+  end
+  lista[#lista + 1] = nowy
+  wpis.takze = table.concat(lista, "; ")
+  return nowy
+end
+
+function Z.bezTakze(takze, gatunek)
+  local out = {}
+  for _, t in ipairs(Z.listaTakze(takze)) do
+    if not txt.norm(t):find(txt.norm(gatunek), 1, true) then out[#out + 1] = t end
+  end
+  return table.concat(out, "; ")
+end
+
+-- Liczba mnoga nazwy (dla ziol mianownik = biernik): najpierw to, co napisala
+-- gra ("dwa poduszkowate pekate grzyby" w sloiku), inaczej odmiana regulowa.
+-- Potrzebne do "wez czerwonozlote pozwijane kwiaty ze sloika" - jedna komenda
+-- bierze wszystkie sztuki (stary alias /dosloika: "wez wlosiaste liscie").
+local MNOGA_RZECZ = {
+  kwiat = "kwiaty", grzyb = "grzyby", korzen = "korzenie", lisc = "liscie", owoc = "owoce",
+  kwiatek = "kwiatki", grzybek = "grzybki", listek = "listki", platek = "platki",
+  mech = "mchy", pnacze = "pnacza", klacze = "klacza", ziele = "ziela",
+  galazka = "galazki", roslina = "rosliny", lodyga = "lodygi", bulwa = "bulwy",
+  jagoda = "jagody", szyszka = "szyszki", kora = "kory", nasiono = "nasiona",
+  kwiatostan = "kwiatostany", kepka = "kepki", galaz = "galezie", kolec = "kolce",
+  ziolo = "ziola", pak = "paki", owocnik = "owocniki", strak = "straki",
+}
+function Z.mnogaSlowa(slowo, rzeczownik)
+  local n = txt.norm(slowo)
+  if rzeczownik then
+    if MNOGA_RZECZ[n] then return MNOGA_RZECZ[n] end
+    if n:sub(-2) == "ek" then return n:sub(1, -3) .. "ki" end
+    if n:sub(-2) == "ka" or n:sub(-2) == "ga" then return n:sub(1, -2) .. "i" end
+    if n:sub(-1) == "a" then return n:sub(1, -2) .. "y" end
+    if n:sub(-1) == "e" then return n:sub(1, -2) .. "a" end
+    if n:sub(-1) == "k" or n:sub(-1) == "g" then return n .. "i" end
+    return n .. "y"
+  end
+  -- przymiotnik: -ki/-gi/-ka/-ga -> -kie/-gie; -y/-a/-i -> -e; -e zostaje
+  local k2 = n:sub(-2)
+  if k2 == "ki" or k2 == "gi" or k2 == "ka" or k2 == "ga" then return n:sub(1, -2) .. "ie" end
+  local k1 = n:sub(-1)
+  if k1 == "y" or k1 == "a" or k1 == "i" then return n:sub(1, -2) .. "e" end
+  return n
+end
+
+-- Zwraca forme i skad: "gra" (zapamietana) albo "regula".
+function Z.formaMnoga(wpis)
+  if type(wpis) == "table" and wpis.mnoga and wpis.mnoga ~= "" then return wpis.mnoga, "gra" end
+  local nazwa = type(wpis) == "table" and wpis.nazwa or tostring(wpis or "")
+  local slowa = {}
+  for w in txt.norm(nazwa):gmatch("%S+") do slowa[#slowa + 1] = w end
+  for i, w in ipairs(slowa) do slowa[i] = Z.mnogaSlowa(w, i == #slowa) end
+  return table.concat(slowa, " "), "regula"
+end
+
+-- Gra napisala liczbe mnoga ("dwa rozowe miesiste kwiaty") - zapamietaj przy
+-- wpisie, do ktorego pasuje (po temacie slow). Zwraca wpis albo nil.
+function Z.zapamietajMnoga(mnoga)
+  mnoga = txt.clean(mnoga or "")
+  if mnoga == "" then return nil end
+  local P = rawget(wl, "plecak")
+  local pasuje = (P and P.taSamaNazwa) or lup_toSamo
+  for _, w in ipairs(ziola:wszystko()) do
+    if w.mnoga == mnoga then return w end
+  end
+  for _, w in ipairs(ziola:wszystko()) do
+    if (w.nazwa ~= "" and pasuje(mnoga, w.nazwa)) or (w.biernik ~= "" and pasuje(mnoga, w.biernik)) then
+      w.mnoga = mnoga
+      ziola:zapisz(w)
+      return w
+    end
+  end
+  return nil
+end
+
 -- Jedna linia po ocenie. Cisza, gdy nic nowego - przy zbieraniu ziol "ocen"
 -- leci kilkadziesiat razy pod rzad.
 function Z.melduj(wpis, co)
   if co == "bez zmian" then return end
-  local gat
+  local gat, podpowiedz
   if wpis.gatunek ~= "" then
     gat = W.kz("gatunek") .. wpis.gatunek .. "<reset>"
     if wpis.lacina ~= "" then gat = gat .. " " .. W.kz("lacina") .. "'" .. wpis.lacina .. "'<reset>" end
   else
-    gat = W.kz("nieznane") .. "gatunek nieznany<reset>  " .. W.kz("drugoplan") .. "(wpisz: "
-          .. W.kz("komenda") .. "zielnik nazwa " .. wpis.nazwa .. " = Nazwa<reset>" .. W.kz("drugoplan") .. ")<reset>"
+    gat = W.kz("nieznane") .. "gatunek nieznany<reset>"
+    -- osobna, krotka linia: pelna nazwa w nawiasie przekraczala 100 znakow
+    -- i lamala sie na ekranie (kwiat paproci, 19.09.2026)
+    podpowiedz = "          " .. W.kz("drugoplan") .. "nazwij: " .. W.kz("komenda") .. "zielnik "
+                 .. wpis.nazwa .. " = Gatunek<reset>"
   end
   local tagi = tagiKolorem(wpis.tagi)
   local cena = (wpis.wartosc or 0) > 0 and (W.kz("drugoplan") .. "  " .. Z.cenaKrotko(wpis.wartosc) .. "<reset>") or ""
   local etykieta = (co == "nowe" and (W.kz("dobrze") .. "nowe w zielniku<reset>"))
                 or (co == "zmiana opisu" and (W.kz("uwaga") .. "opis sie zmienil<reset>"))
                 or (W.kz("dobrze") .. "rozpoznane<reset>")
+  local takze = ""
+  if wpis.takze and wpis.takze ~= "" then
+    takze = "\n          " .. W.kz("uwaga") .. "ta sama nazwa bywa tez: " .. wpis.takze .. "<reset>"
+  end
   cecho(prefiks() .. etykieta .. ": " .. W.kz("wartosc") .. wpis.nazwa .. "<reset> - " .. gat
-        .. (tagi ~= "" and ("  " .. tagi) or "") .. cena .. "\n")
+        .. (tagi ~= "" and ("  " .. tagi) or "") .. cena .. takze
+        .. (podpowiedz and ("\n" .. podpowiedz) or "") .. "\n")
 end
 
 -- ===========================================================================
@@ -547,6 +683,10 @@ function Z.pokazKarte(wpis)
     K.wiersz("gatunek", "??? - nazwij: zielnik nazwa " .. wpis.nazwa .. " = [Gatunek]", W.KZ.nieznane)
   end
   if wpis.lacina ~= "" then K.wiersz("po lacinie", "'" .. wpis.lacina .. "'", W.KZ.lacina) end
+  if (wpis.takze or "") ~= "" then
+    K.wiersz("albo", wpis.takze .. "  (ta sama nazwa - rozstrzyga dopiero 'ocen')", W.KZ.uwaga)
+  end
+  if (wpis.mnoga or "") ~= "" then K.wiersz("liczba mnoga", wpis.mnoga .. "  (jak pisze gra)") end
   if wpis.tagi ~= "" then K.wiersz("dzialanie", wpis.tagi, czyTrujace(wpis) and W.KZ.zle or nil) end
   if wpis.znajomosc ~= "" then
     K.wiersz("znasz", wl.ziola.znajomoscSlowami(wpis.znajomosc) .. "  (" .. wpis.znajomosc .. ")")
@@ -697,7 +837,9 @@ function Z.komenda(arg)
   end
 
   -- zielnik nazwa [nr|nazwa] = [Gatunek]     (pusty gatunek = wroc do automatu)
+  -- skrot: zielnik 40 = Kwiat paproci  (bez slowa "nazwa" - 19.09.2026 tak wpisal gracz)
   local kogo, jak = arg:match("^nazwa%s+(.-)%s*=%s*(.*)$")
+  if not kogo and not arg:match("^notka%s") then kogo, jak = arg:match("^(.-)%s*=%s*(.*)$") end
   if kogo then
     local w, err = Z.znajdzWpis(kogo)
     if not w then blad(err) return end
@@ -806,6 +948,24 @@ trigger{
   code = function() Z.znaleziono(matches[2]) end,
 }
 
+-- "szukaj X", gdy X tu nie rosnie: gra daje cos innego. Zielnik tej formy
+-- nie znal - 19.09.2026 ~40 znalezisk bez linii "(zielnik)" i bez oceny.
+trigger{
+  path = "/nowe/zielnik/nie-znajdujesz", name = "zielnik-nie-znajdujesz", active = true,
+  patterns = { { "regex", "^[> ]*Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc (.+)\\.$" } },
+  sample = "Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc jasnoszary rozgaleziony korzen.",
+  code = function() Z.znaleziono(matches[2]) end,
+}
+
+-- Kwiat paproci: przychodzi z paprotka w pelnie ksiezyca; osobna linia,
+-- bez "Znajdujesz". 48 takich linii w logu 19.09.2026.
+trigger{
+  path = "/nowe/zielnik/kwiat-paproci", name = "zielnik-kwiat-paproci", active = true,
+  patterns = { { "regex", "^[> ]*Po dokladnym przygladnieciu sie .+ zauwazasz cos dziwnego - (.+), o ktor[a-z]+ mowa glownie w legendach\\.$" } },
+  sample = "Po dokladnym przygladnieciu sie dlugiej lisciastej roslinie ktora znalazles zauwazasz cos dziwnego - czerwonozloty pozwijany kwiat, o ktorym mowa glownie w legendach.",
+  code = function() Z.znaleziono(matches[2], { kwiat = true, linia = rawget(_G, "line") }) end,
+}
+
 trigger{
   path = "/nowe/zielnik/co-ocenic", name = "zielnik-co-ocenic", active = true,
   patterns = { { "regex", "^[> ]*Co chcesz ocenic\\?$" } },
@@ -823,7 +983,7 @@ wl.komenda{
   grupa = "zielarstwo", opis = "szuka w zielniku: po nazwie, gatunku, lacinie, dzialaniu (np. trujace)",
   podkomendy = {
     { "zielnik ? [nr|nazwa]",             "karta ziola: gatunek, dzialanie, cena, gdzie rosnie, opis" },
-    { "zielnik nazwa [nr|nazwa] = [X]",   "nazwij gatunek recznie (pusty X = wroc do automatu)" },
+    { "zielnik nazwa [nr|nazwa] = [X]",   "nazwij gatunek recznie (pusty X = wroc do automatu); skrot: zielnik [nr] = [X]" },
     { "zielnik notka [nr|nazwa] = [tekst]", "wlasna notka przy ziole" },
     { "zielnik gdzie [nr|nazwa]",         "gdzie znajdowales to ziolo (obszary z GMCP)" },
     { "zielnik gdzie",                    "obszary: ile roznych ziol i znalezisk w kazdym" },
@@ -842,8 +1002,8 @@ wl.komenda{
     local znane, trujace = statystyka(wszystkie)
     wl.info(string.format("zielnik: %d ziol (%d nazwanych, %d trujacych), %d miejsc, baza: %s",
                           #wszystkie, znane, trujace, miejsca:ile(), ziola.rodzaj))
-    cecho(string.format("\n    auto-ocena: %s | ta sesja: znalezione %d, ocenione %d, nowe %d, rozpoznane %d, ponowione %d",
-                        Z.trybAuto(), Z.licznik.znalezione, Z.licznik.ocenione, Z.licznik.nowe,
+    cecho(string.format("\n    auto-ocena: %s | ta sesja: znalezione %d (kwiatow paproci %d), ocenione %d, nowe %d, rozpoznane %d, ponowione %d",
+                        Z.trybAuto(), Z.licznik.znalezione, Z.licznik.kwiaty or 0, Z.licznik.ocenione, Z.licznik.nowe,
                         Z.licznik.rozpoznane, Z.licznik.ponowione))
     if Z.oczekuje then
       cecho("\n    czekam na ocene: " .. Z.oczekuje.biernik .. " (od " .. (os.time() - Z.oczekuje.kiedy) .. " s)")

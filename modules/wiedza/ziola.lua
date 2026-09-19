@@ -84,8 +84,22 @@ ziola.GATUNKI = {
   { nazwa = "Borowik szatanski",      lacina = "Boletus satanas",         rdzenie = { "borowik" },
     tagi = { "trujace" },
     zrodlo = "Rozpoznajesz, iz jest to Borowik szatanski czyli 'Boletus satanas', znany grzyb trujacy" },
+  -- TEN SAM WYGLAD ("poduszkowaty pekaty grzyb") co szatanski - dopiero
+  -- "ocen" mowi, ktory to; skup placi za prawdziwka 3x wiecej (19.09.2026).
+  { nazwa = "Borowik szlachetny",     lacina = "Boletus edulis",          rdzenie = { "prawdziwek", "prawdziwk" },
+    tagi = { "jadalne" },
+    zrodlo = "Rozpoznajesz, iz jest to Borowik szlachetny, czyli 'Boletus edulis', bardzo smaczny grzyb jadalny" },
   { nazwa = "Storczyk kukawka",       lacina = "Orchis militaris",        rdzenie = { "storczyk" },
     zrodlo = "Ten charakterystyczny wyglad posiadac moze jedynie Storczyk kukawka, czyli 'Orchis militaris'" },
+  -- Rdzen "storczyk" lapal "z rodziny storczykowatych" u wanilii - wygrywa
+  -- wczesniejsze slowo "wanilia" (regula: najwczesniej wspomniany gatunek).
+  { nazwa = "Wanilia plaskolistna",   rdzenie = { "wanili" }, tagi = { "pachnidla" },
+    zrodlo = "Jest to wanilia plaskolistna, pnacze z rodziny storczykowatych. Nie jest wlasciwie przydatna, lecz posiada piekny, slodki zapach." },
+  -- Kwiat paproci: gola lacina w opisie ("lub jak uczeni mawiaja - Osmunda
+  -- regalis"), znaleziony 19.09.2026 przy paprotce w pelnie ksiezyca.
+  { nazwa = "Kwiat paproci",          lacina = "Osmunda regalis",         rdzenie = { "kwiat paproci", "kwiatem paproci" },
+    tagi = { "leczy", "legenda" },
+    zrodlo = "Kwiat wyrastajacy bezposrednio z lodygi paproci, zwanej Krolewska, lub jak uczeni mawiaja - Osmunda regalis ... Masz pewnosc, ze jest to legendarny kwiat paproci majacy mistyczne moce, zdolny nawet, przy odpowiedniej wiedzy, przywracac zycie i zdrowie." },
   -- lacina w apostrofach, ale BEZ "czyli" przed nia:
   { nazwa = "Pieprznik jadalny",      lacina = "Cantherellus cibarius",   rdzenie = { "pieprznik", "kurka", "kurki" },
     tagi = { "jadalne" },
@@ -349,7 +363,7 @@ function ziola.znajomosc(linia)
   if not linia:find("jak rozpoznac", 1, true) then return nil end
   local z = {
     rozpoznac = not linia:find("nie wiesz jak rozpoznac", 1, true),
-    znalezc   = linia:find("umiesz znalezc", 1, true) ~= nil,
+    znalezc   = linia:find("umiesz znalezc", 1, true) ~= nil and not linia:find("nie umiesz znalezc", 1, true),
     gdzie     = linia:find("gdzie", 1, true) ~= nil,
     kiedy     = linia:find("kiedy", 1, true) ~= nil,
   }

@@ -2,7 +2,7 @@
 --
 -- CO SPRAWDZA
 --   1. wl.ziola.rozpoznaj na KAZDYM unikalnym opisie ziola z logow i ze starej
---      bazy (tools/tests/logi/ziola_opisy.txt, 47 opisow) - oczekiwany gatunek
+--      bazy (tools/tests/logi/ziola_opisy.txt, 51 opisow) - oczekiwany gatunek
 --      sprawdzony recznie z trescia; do tego formy, ktorych slownik nie zna
 --      (lacina w apostrofach -> nazwa czytana wstecz; w nawiasie -> lacina);
 --   2. tagi dzialania i linia "Wiesz jak rozpoznac" -> RZGK;
@@ -12,6 +12,11 @@
 --      zalazek przeniesiony, licznik zachowany; grzyb (biernik != mianownik);
 --      ocena INNEGO ziola niz znalezione trafia pod wlasna nazwe (to byl blad
 --      starego zielnika: 11/98 opisow pod zlym wpisem);
+--   4b. log 19.09.2026: "Nie znajdujesz tego co chciales, lecz udaje ci sie
+--      znalezc X" (druga forma znaleziska), kwiat paproci (osobna linia, licznik,
+--      kalendarz), reczna nazwa rowna slownikowej -> slownik, ta sama nazwa
+--      = dwa gatunki (Borowik szatanski/szlachetny -> "takze"), liczba mnoga
+--      nazw (regula + forma z gry), skrot "zielnik <nazwa> = X";
 --   5. "Co chcesz ocenic?" -> jedno awaryjne "ocen ziolo", nie wiecej;
 --   6. tryby auto (zawsze / nowe / nie);
 --   7. komendy: lista, karta, nazwa (reczna wygrywa z automatem; pusta = powrot),
@@ -106,7 +111,7 @@ for linia in io.lines(BASE .. "/tools/tests/logi/ziola_opisy.txt") do
     end
   end
 end
-ok(ile == 47, "w pliku jest 47 opisow (jest " .. ile .. ")")
+ok(ile == 51, "w pliku jest 51 opisow (jest " .. ile .. ")")
 print(string.format("  rozpoznane: %d/%d", trafione, ile))
 
 -- formy, ktorych slownik NIE zna
@@ -283,6 +288,129 @@ rowne(wpis and wpis.klucz, "czerwony niepozorny owoc", "  ...pod swoja nazwa")
 rowne(Z.poKluczu("czerwony maly owoc").gatunek, "", "  ...malina zostaje bez gatunku - nie dostaje cudzego opisu")
 ok(Z.oczekuje ~= nil and Z.oczekuje.biernik == "czerwony maly owoc", "  ...oczekiwanie na ocene maliny trwa")
 ok(tekstEkranu():find("nowe w zielniku", 1, true) ~= nil, "  ...na ekranie: nowe w zielniku")
+
+-- ============================================================================
+print("\n=== 4b. log 19.09.2026: 'Nie znajdujesz...', kwiat paproci, dwa gatunki pod jedna nazwa ===")
+-- ============================================================================
+local function triggerKod(nazwa)
+  for _, spec in ipairs(zarejestrowane) do if spec.name == nazwa then return spec.code end end
+end
+local function odpalTrigger(nazwa, linia, dopasowania)
+  _G.line = linia
+  _G.matches = dopasowania
+  triggerKod(nazwa)()
+  _G.matches = nil
+end
+-- "szukaj jemioly" tam, gdzie jej nie ma: gra daje cos innego (40 razy w logu)
+wyczysc()
+odpalTrigger("zielnik-nie-znajdujesz",
+  "Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc jasnoszary rozgaleziony korzen.",
+  { "", "jasnoszary rozgaleziony korzen" })
+ok(Z.poBierniku("jasnoszary rozgaleziony korzen") ~= nil, "'Nie znajdujesz tego co chciales, lecz...' zaklada wpis jak 'Znajdujesz'")
+odpalTimery()
+rowne(wyslane[1], "ocen jasnoszary rozgaleziony korzen", "  ...i wysyla 'ocen <nazwa>'")
+ok(tekstEkranu():find("(zielnik)", 1, true) ~= nil, "  ...z linia (zielnik)")
+
+-- kwiat paproci: osobna linia, bez "Znajdujesz"; zielnik liczy i woli kalendarz
+local kwiatyKal = {}
+wl.kalendarz = { poKwiecie = function(l) kwiatyKal[#kwiatyKal + 1] = l end }
+wyczysc()
+local liniaKwiatu = "Po dokladnym przygladnieciu sie dlugiej lisciastej roslinie ktora znalazles zauwazasz cos dziwnego - czerwonozloty pozwijany kwiat, o ktorym mowa glownie w legendach."
+odpalTrigger("zielnik-kwiat-paproci", liniaKwiatu, { "", "czerwonozloty pozwijany kwiat" })
+ok(tekstEkranu():find("KWIAT PAPROCI!", 1, true) ~= nil, "kwiat paproci: wykrzyknik na ekranie")
+rowne(Z.licznik.kwiaty, 1, "  ...licznik kwiatow 1")
+rowne(#kwiatyKal, 1, "  ...kalendarz dostal linie (godzina gry do okna)")
+ok(Z.poBierniku("czerwonozloty pozwijany kwiat") ~= nil, "  ...wpis zalozony")
+odpalTimery()
+rowne(wyslane[#wyslane], "ocen czerwonozloty pozwijany kwiat", "  ...ocen pelna nazwa")
+wl.kalendarz = nil
+-- ocena kwiatu: slownik zna 'Osmunda regalis' (gola lacina)
+local blokKwiat = {
+  "Starannie oceniasz czerwonozloty pozwijany kwiat.",
+  "Kwiat wyrastajacy bezposrednio z lodygi paproci, zwanej Krolewska, lub jak uczeni mawiaja - Osmunda regalis, wyglada troche jak zawinieta gorna czesc mlodziutkiej lodygi czesciowo przeksztalconej w sporofilostany. Masz pewnosc, ze jest to legendarny kwiat paproci majacy mistyczne moce, zdolny nawet, przy odpowiedniej wiedzy, przywracac zycie i zdrowie. Suszony traci czesc nadprzyrodzonych mocy leczniczych.",
+  "", "",
+  "Oceniasz, ze czerwonozloty pozwijany kwiat wazy 10 gramow, zas jego objetosc wynosi 3 mililitry.",
+  "Wydaje ci sie, ze jest to 1 sztuka warta 22 zlote monety.",
+  "Wyglada na to, ze moglby ci jeszcze chwile sluzyc.",
+  "Wiesz jak rozpoznac, i nie umiesz znalezc to ziolo.",
+  ">",
+}
+-- gracz nazwal go recznie 'Kwiat Paproci' (log 19.09) - slownik mowi to samo, wiec przejmuje pisownie
+Z.komenda("czerwonozloty pozwijany kwiat = Kwiat Paproci")
+rowne(Z.poKluczu("czerwonozloty pozwijany kwiat").jak, "reka", "skrot 'zielnik <nazwa> = X' (bez slowa nazwa) dziala")
+wyczysc()
+wpis, co = Z.zOceny(wl.ocen.przedmiot(blokKwiat))
+rowne(wpis and wpis.gatunek, "Kwiat paproci", "reczna 'Kwiat Paproci' = slownikowy 'Kwiat paproci' -> pisownia ze slownika")
+rowne(wpis and wpis.lacina, "Osmunda regalis", "  ...z lacina")
+rowne(wpis and wpis.jak, "lacina", "  ...juz nie 'reka'")
+rowne(wpis and wpis.znajomosc, "R...", "  ...'nie umiesz znalezc' = brak Z (bylo czytane jako umiesz)")
+rowne(wpis and wpis.wartosc, 22 * 25000, "  ...22 zlote")
+ok((wpis.tagi or ""):find("legenda", 1, true) ~= nil and (wpis.tagi or ""):find("leczy", 1, true) ~= nil, "  ...tagi: legenda, leczy")
+
+-- ta sama nazwa, dwa gatunki: Borowik szatanski / szlachetny
+local function blokBorowik(gatunekZdanie, cena)
+  return {
+    "Starannie oceniasz poduszkowatego pekatego grzyba.",
+    "Zwarty, poczatkowo polkolisty, pozniej poduszkowato wypukly kapelusz ma barwe brudnoszara. Wsparty jest na pekatym trzonku. " .. gatunekZdanie,
+    "",
+    "Oceniasz, ze poduszkowaty pekaty grzyb wazy 21 gramow, zas jego objetosc wynosi 6 mililitrow.",
+    "Wydaje ci sie, ze jest to 1 sztuka warta " .. cena .. ".",
+    "Wyglada na to, ze moglby ci jeszcze chwile sluzyc.",
+    "Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo.",
+    ">",
+  }
+end
+wyczysc()
+Z.znaleziono("poduszkowatego pekatego grzyba"); odpalTimery()
+wpis, co = Z.zOceny(wl.ocen.przedmiot(blokBorowik("Rozpoznajesz, iz jest to Borowik szatanski czyli 'Boletus satanas', znany grzyb trujacy.", "40 srebrnych monet")))
+rowne(wpis and wpis.gatunek, "Borowik szatanski", "pierwsza ocena: Borowik szatanski")
+rowne(wpis and wpis.takze, "", "  ...bez 'takze'")
+wyczysc()
+wpis, co = Z.zOceny(wl.ocen.przedmiot(blokBorowik("Rozpoznajesz, iz jest to Borowik szlachetny, czyli 'Boletus edulis', bardzo smaczny grzyb jadalny.", "1 zlota i 4 srebrne monety")))
+rowne(co, "rozpoznane", "druga ocena tej samej nazwy: inny gatunek -> 'rozpoznane'")
+rowne(wpis and wpis.gatunek, "Borowik szlachetny", "  ...biezacy gatunek = z ostatniej oceny")
+rowne(wpis and wpis.takze, "Borowik szatanski 'Boletus satanas'", "  ...poprzedni zapamietany w 'takze'")
+ok(tekstEkranu():find("ta sama nazwa bywa tez: Borowik szatanski", 1, true) ~= nil, "  ...na ekranie ostrzezenie o dwoch gatunkach")
+wyczysc()
+wpis, co = Z.zOceny(wl.ocen.przedmiot(blokBorowik("Rozpoznajesz, iz jest to Borowik szatanski czyli 'Boletus satanas', znany grzyb trujacy.", "40 srebrnych monet")))
+rowne(wpis and wpis.gatunek, "Borowik szatanski", "trzecia ocena: znow szatanski")
+rowne(wpis and wpis.takze, "Borowik szlachetny 'Boletus edulis'", "  ...szlachetny przeszedl do 'takze' (nie ma duplikatow)")
+Z.ziola:usun{ klucz = "poduszkowaty pekaty grzyb" }
+Z.ziola:usun{ klucz = "czerwonozloty pozwijany kwiat" }
+Z.ziola:usun{ klucz = "jasnoszary rozgaleziony korzen" }
+
+-- liczba mnoga: regula na nazwach z logow (formy potwierdzone przez gre w komentarzu)
+local MNOGIE = {
+  { "czerwonozloty pozwijany kwiat", "czerwonozlote pozwijane kwiaty" },
+  { "dluga lisciasta roslina", "dlugie lisciaste rosliny" },
+  { "poduszkowaty pekaty grzyb", "poduszkowate pekate grzyby" },        -- gra: "dwa poduszkowate pekate grzyby"
+  { "jasnoszary rozgaleziony korzen", "jasnoszare rozgalezione korzenie" }, -- gra: "dwa jasnoszare rozgalezione korzenie"
+  { "rozowy miesisty kwiat", "rozowe miesiste kwiaty" },                -- gra: "dwa rozowe miesiste kwiaty"
+  { "wlosiasty lisc", "wlosiaste liscie" },                             -- alias gracza: "wez wlosiaste liscie"
+  { "nerwiasty lancetowaty lisc", "nerwiaste lancetowate liscie" },     -- alias gracza
+  { "okragly zielony kwiatek", "okragle zielone kwiatki" },             -- sloik: "okragle zielone kwiatki"
+  { "lekki rozowawy kwiat", "lekkie rozowawe kwiaty" },                 -- sloik
+  { "kruchy bialy kwiat", "kruche biale kwiaty" },                      -- sloik
+  { "czerwony maly owoc", "czerwone male owoce" },                      -- sloik
+  { "rozlozysty fioletowo-bialy kwiat", "rozlozyste fioletowo-biale kwiaty" }, -- sloik
+  { "ukwiecona niedluga galazka", "ukwiecone niedlugie galazki" },
+  { "wilgotny polyskliwy mech", "wilgotne polyskliwe mchy" },
+  { "aromatyczne pnacze", "aromatyczne pnacza" },
+  { "maly zolty grzyb", "male zolte grzyby" },
+  { "dzwonkowaty chudy grzyb", "dzwonkowate chude grzyby" },            -- gra: "dwa dzwonkowate chude grzyby"
+}
+for _, para in ipairs(MNOGIE) do
+  local f, skad = Z.formaMnoga(para[1])
+  rowne(f, para[2], "mnoga: " .. para[1])
+  rowne(skad, "regula", "  ...z reguly")
+end
+-- forma z gry wygrywa z regula
+Z.znaleziono("dluga lisciasta rosline")
+local wz = Z.zapamietajMnoga("dwie dlugie lisciaste rosliny")
+ok(wz == nil, "zapamietajMnoga dostaje forme BEZ liczebnika (z liczebnikiem nie pasuje)")
+wz = Z.zapamietajMnoga("dlugie lisciaste rosliny")
+rowne(wz and wz.klucz, "dluga lisciasta roslina", "mnoga z gry dopasowana po temacie do paprotki")
+rowne(select(2, Z.formaMnoga(Z.poKluczu("dluga lisciasta roslina"))), "gra", "  ...i od teraz formaMnoga bierze ja z bazy")
 
 -- ============================================================================
 print("\n=== 5. 'Co chcesz ocenic?' ===")

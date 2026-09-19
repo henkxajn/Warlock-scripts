@@ -16,7 +16,9 @@
 --      obserwacje same zostawialyby 27/28/29 - styczen je rozstrzyga;
 --      pelnia 17.09 01:20-09:20 i nastepna 19.09 09:20-17:20; sprzeczna
 --      obserwacja daje zero modeli, a nie blad;
---   5. korekty: "data" o inny dzien przesuwa zegar o cale doby; wschod
+--   5. korekty: "data" o inny dzien przesuwa zegar o NAJMNIEJ, ile trzeba
+--      (do krawedzi podanego dnia - scenariusz z 19.09.2026, gdy cale doby
+--      dawaly kaskade -1/+2); wschod
 --      slonca 40 s po modelu trzy razy z rzedu dostraja kotwice; wschod
 --      daleko od pelnej godziny NIE stroi sam, ale dwa zgodne (restart
 --      serwera) przestawiaja zegar; "kalendarz ustaw HH:MM"; reset;
@@ -24,7 +26,11 @@
 --      tez raz na dzien;
 --   7. komendy i triggery: 7 komend w spisie, 4 triggery-obserwatory,
 --      panel i lista nie przekraczaja 92 znakow w linii, timer tyku
---      zarejestrowany przez wl.remember.
+--      zarejestrowany przez wl.remember;
+--   8. kwiat paproci (log 19.09.2026): polozenie ksiezyca z "ob ksiezyc",
+--      okna szukania = noce pelni od zachodu slonca do zachodu ksiezyca
+--      (szacunek 02:15, uczony z kwiatow i "schowany za horyzontem"),
+--      podpowiedz raz na okno, ramka mowi "SZUKAJ PAPROTKI".
 --
 -- Czego NIE sprawdza: Mudleta (pasek to createMiniConsole - w tescie go nie
 -- ma i modul to wykrywa), wzorcow PCRE aliasow (tools/sprawdz_wzorce.py).
@@ -317,13 +323,49 @@ rowne(K.obserwacjeBaza:ile{ rodzaj = "ksiezyc" }, 1, "obserwacja fazy trafila do
 print("\n== 5. korekty ==")
 local t0 = unixCEST(2026, 9, 17, 21, 18, 0)
 rowne(K.czasGry(t0).doy, 93, "17.09 21:18 = DOY 93")
-local w = K.poDacie({ doy = 95, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 15, doyZMiesiaca = 95 }, "data", t0)
+-- Scenariusz z 19.09.2026: model o 5 min (gry) za polnoca, gra jeszcze ma
+-- stary dzien -> cofniecie o 6 min do konca dnia, NIE o dobe.
+local polnoc93 = K.czasGry(t0).startDoby + 7200          -- poczatek DOY 94 wg modelu
+local tA = polnoc93 + 5 * 5                              -- 00:05 gry DOY 94
+rowne(K.czasGry(tA).doy, 94, "chwila A: model mowi DOY 94 00:05")
+local w, przes = K.poDacie({ doy = 93, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 13, doyZMiesiaca = 93 }, "data", tA)
+rowne(w, "korekta", "gra mowi jeszcze DOY 93 -> korekta")
+rowne(K.czasGry(tA).doy, 93, "...model cofniety do DOY 93")
+rowne(K.godzinaTekst(K.czasGry(tA)), "23:59", "...na jego ostatnia minute (23:59), nie o cala dobe")
+ok(przes and przes < 0 and -przes <= 26, "...przesuniecie to -26 s realnych (5 min gry + 1 s), bylo: " .. tostring(przes))
+-- 30 s realnych pozniej gra WCIAZ ma stary dzien (model juz 00:06 nowego)
+-- -> znow do konca dnia 93; kazdy taki odczyt zaweza kotwice
+local tB = tA + 30
+rowne(K.czasGry(tB).doy, 94, "chwila B (30 s realnych pozniej): model juz DOY 94")
+w, przes = K.poDacie({ doy = 93, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 13, doyZMiesiaca = 93 }, "data", tB)
+rowne(w, "korekta", "gra nadal mowi DOY 93 -> korekta")
+rowne(K.godzinaTekst(K.czasGry(tB)), "23:59", "...model znow na 23:59 dnia 93")
+ok(przes and przes < 0 and -przes <= 31, "...cofniecie nie wieksze niz odstep miedzy odczytami (bylo " .. tostring(przes) .. " s)")
+-- kolejne 30 s: gra ma nowy dzien, model tez (przeskoczyl 1 s po B) -> zgodne
+local tC = tB + 30
+w = K.poDacie({ doy = 94, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 14, doyZMiesiaca = 94 }, "data", tC)
+rowne(w, "zgodne", "chwila C: gra i model maja DOY 94 - zgodne, kotwica dokladna do 30 s")
+-- gra o dzien DO PRZODU wzgledem modelu (model za wolny): do POCZATKU nowego dnia
+local tD = K.czasGry(tC).startDoby + 7200 - 10 * 5     -- 23:50 gry DOY 94 wg modelu
+w, przes = K.poDacie({ doy = 95, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 15, doyZMiesiaca = 95 }, "data", tD)
+rowne(w, "korekta", "gra juz DOY 95, model 23:50 dnia 94 -> korekta")
+rowne(K.godzinaTekst(K.czasGry(tD)), "00:00", "...model na poczatku DOY 95 (00:00)")
+ok(przes and przes > 0 and przes <= 51, "...przesuniecie w przod o 10 min gry = 50 s realnych (bylo " .. tostring(przes) .. ")")
+rowne(#K.pomiaryFazy, 0, "...stare pomiary fazy skasowane (dotyczyly starej kotwicy)")
+local tB = tD
+-- duzy skok (serwer stal): gra o 2 dni dalej -> do POCZATKU tego dnia
+w = K.poDacie({ doy = 96, rok = 273, miesiac = "kosar-ran", dzienMiesiaca = 16, doyZMiesiaca = 96 }, "data", tB)
 rowne(w, "korekta", "data o 2 dni dalej -> korekta")
-rowne(K.czasGry(t0).doy, 95, "po korekcie model mowi DOY 95")
-rowne(K.czasGry(t0).godzina, K.czasGry(t0).godzina, "godzina bez zmian po korekcie dnia")
-rowne(hhmmCEST(K.czasGry(t0).startDoby), "19:20", "faza doby zostala (doba z 21:18 zaczela sie 19:20)")
-w = K.poDacie({ doy = 95, rok = 273, doyZMiesiaca = 95, miesiac = "kosar-ran", dzienMiesiaca = 15 }, "data", t0)
+rowne(K.czasGry(tB).doy, 96, "po korekcie model mowi DOY 96")
+rowne(K.godzinaTekst(K.czasGry(tB)), "00:00", "...od jego poczatku (najmniejsze przesuniecie w przod)")
+w = K.poDacie({ doy = 96, rok = 273, doyZMiesiaca = 96, miesiac = "kosar-ran", dzienMiesiaca = 16 }, "data", tB)
 rowne(w, "zgodne", "ta sama data drugi raz: zgodne")
+ok(K.trwanie(26) == "0 min" and K.trwanie(5000) == "1h 23min" and K.trwanie(2 * 86400 + 3 * 3600) == "2d 3h", "K.trwanie: min / h / d")
+-- dalsza czesc testu zaklada faze doby z kotwicy domyslnej (polnoc 19:20:30)
+-- i DOY 95 o t0 - ustawiamy ja wprost, jak zrobilaby to seria wschodow
+K.kotwica = { unix = K.KOTWICA_DOMYSLNA.unix, rok = 273, doy = K.KOTWICA_DOMYSLNA.doy + 2 }
+rowne(K.czasGry(t0).doy, 95, "kotwica testowa: 17.09 21:18 = DOY 95")
+rowne(hhmmCEST(K.czasGry(t0).startDoby), "19:20", "...faza doby 19:20")
 w = K.poDacie({ doy = 200, rok = 273, miesiac = "afteryule", dzienMiesiaca = 3 }, "data", t0)
 rowne(w, "nieznany-miesiac", "data z nieznanym miesiacem (inny swiat) nie rusza zegara")
 rowne(K.czasGry(t0).doy, 95, "...DOY nadal 95")
@@ -473,6 +515,81 @@ ok(table.concat(wypisane, "\n"):find("kotwica", 1, true) ~= nil, "wl kalendarz p
 local tp = K.tekstPaska(t0)
 ok(tp.czas:match("^%d%d:%d%d$") ~= nil and tp.pelnia:find("pelnia", 1, true) ~= nil, "tekst paska: godzina i pelnia")
 rowne(K.rysujPasek(), false, "bez createMiniConsole pasek sie nie rysuje (i nie wywala)")
+
+-- --- 8. kwiat paproci: polozenie ksiezyca i okna --------------------------------------
+print("\n== 8. kwiat paproci ==")
+-- linie z logu 19.09.2026
+rowne(K.rozbiorPolozenia("Bezchmurne, czarne niebo upstrzone jest tysiacami gwiazd. Wysoko nad poludniowym horyzontem wedruje ksiezyc, zblizajacy sie wlasnie do pelni."),
+      "wysoko nad poludniowym", "polozenie: wysoko nad poludniowym")
+rowne(K.rozbiorPolozenia("Na niebosklonie, nad poludniowo-zachodnim horyzontem, wisi ksiezyc, zblizajacy sie wlasnie do pelni."),
+      "nad poludniowo-zachodnim", "polozenie: nad poludniowo-zachodnim")
+rowne(K.rozbiorPolozenia("Na niebosklonie, tuz nad zachodnim horyzontem, wisi okragla tarcza ksiezyca w pelni."),
+      "tuz nad zachodnim", "polozenie: tuz nad zachodnim")
+rowne(K.rozbiorPolozenia("W tej chwili ksiezyc jest gdzies schowany za horyzontem, wiec jest niewidoczny."),
+      "za horyzontem", "polozenie: za horyzontem")
+rowne(K.rozbiorPolozenia("Potezne korony drzew zaslaniaja niebosklon, promienie swiatla docieraja tutaj calkiem rozproszone."),
+      nil, "korony drzew: nie ma polozenia (i nie ma slowa ksiezyc)")
+rowne(K.rozbiorPolozenia("Slonce zawieszone jest tuz nad wschodnim horyzontem."), nil, "slonce nad horyzontem to nie ksiezyc")
+-- kotwica domyslna: pelnia 19.09 09:20:30 - 17:20:30; okna wg szacunku 02:15
+aliasy["^wl kalendarz reset$"]()
+K.stan.alarmy = {}
+-- zdejmij testowa "jesien" z sekcji 5 - 19.09 to lato (zachod 20:00)
+while K.sezony[#K.sezony] and K.sezony[#K.sezony].sezon == "jesien" do K.sezony[#K.sezony] = nil end
+rowne(K.sezon(K.dzienAbs(273, 112)), "lato", "DOY 112 to lato")
+local zk = K.zachodKsiezyca(t0)
+ok(zk.szacunek and zk.godzina == K.KSIEZYC_ZACHOD_DOMYSLNY, "bez obserwacji: zachod ksiezyca = szacunek 02:15")
+local tP = unixCEST(2026, 9, 19, 9, 0, 0)
+local okna, pel = K.oknaKwiatu(tP)
+rowne(pel.dni, 4, "pelnia 19.09 trwa 4 doby gry")
+rowne(#okna, 5, "5 okien: koncowka pierwszej nocy + 4 wieczory")
+rowne(hhmmCEST(okna[1].od) .. "-" .. hhmmCEST(okna[1]["do"]), "09:20-09:31", "okno 0: od polnocy pelni do zachodu ksiezyca (02:15 gry = 11 min)")
+rowne(okna[1].noc, 0, "...to koncowka nocy, w ktorej pelnia sie zaczyna")
+rowne(hhmmCEST(okna[2].od) .. "-" .. hhmmCEST(okna[2]["do"]), "11:00-11:31", "okno 1: zachod slonca 20:00 (11:00) - zachod ksiezyca 02:15 (11:31)")
+rowne(hhmmCEST(okna[5].od) .. "-" .. hhmmCEST(okna[5]["do"]), "17:00-17:20", "okno 4: ostatni wieczor konczy sie z pelnia (17:20), nie z ksiezycem")
+ok(K.oknaTekst(okna):match("^sob 09:20%-09:31, 11:00%-11:31, ") ~= nil, "tekst okien: dzien tygodnia raz, potem same godziny: " .. K.oknaTekst(okna))
+local tW = unixCEST(2026, 9, 19, 11, 10, 0)
+local okno2, nast = K.oknoTeraz(tW)
+ok(okno2 and okno2.noc == 1 and nast and nast.noc == 2, "11:10: jestesmy w oknie 1, nastepne to 2")
+ok(#K.oknaKwiatu(tW) == 4, "o 11:10 okno 0 juz minelo - zostaja 4")
+-- podpowiedzi: raz na okno i rodzaj
+wypisane = {}
+ok(K.podpowiedzKwiatu("tuz nad zachodnim", tW) ~= nil, "ksiezyc widoczny w oknie -> 'SZUKAJ PAPROTKI'")
+ok(table.concat(wypisane):find("SZUKAJ PAPROTKI", 1, true) ~= nil and table.concat(wypisane):find("11:31", 1, true) ~= nil, "...z koncem okna 11:31")
+rowne(K.podpowiedzKwiatu("wysoko nad poludniowym", tW + 60), nil, "...drugi raz w tym samym oknie: cisza")
+wypisane = {}
+ok(K.podpowiedzKwiatu("za horyzontem", tW + 1500) ~= nil, "ksiezyc schowany w pelnie -> podpowiedz z nastepnym oknem")
+ok(table.concat(wypisane):find("13:00%-13:31") ~= nil, "...nastepne okno 13:00-13:31")
+rowne(K.podpowiedzKwiatu("za horyzontem", tW + 1600), nil, "...i tylko raz")
+rowne(K.podpowiedzKwiatu("za horyzontem", unixCEST(2026, 9, 18, 12, 0, 0)), nil, "poza pelnia: zadnych podpowiedzi")
+-- kwiat: licznik, obserwacja, pierwszy tej nocy
+wypisane = {}
+local kw = K.poKwiecie("Po dokladnym przygladnieciu sie dlugiej lisciastej roslinie ktora znalazles zauwazasz cos dziwnego - czerwonozloty pozwijany kwiat, o ktorym mowa glownie w legendach.", tW + 120)
+ok(kw.wPelni and math.abs(kw.godzina - 22.3) < 0.1, "kwiat o 11:12 realnie = 22:18 gry, w pelni (bylo " .. string.format("%.2f", kw.godzina) .. ")")
+ok(table.concat(wypisane):find("pierwszy kwiat paproci tej nocy", 1, true) ~= nil, "pierwszy kwiat tej nocy zameldowany")
+wypisane = {}
+K.poKwiecie("x", tW + 180)
+rowne(#wypisane, 0, "drugi kwiat tej nocy: cisza")
+rowne(K.licznik.kwiaty, 2, "licznik kwiatow: 2")
+rowne(K.obserwacjeBaza:ile{ rodzaj = "kwiat" }, 2, "oba kwiaty w bazie obserwacji")
+-- uczenie zachodu ksiezyca: kwiat o 01:30 gry i 'schowany' o 02:40 -> srodek 02:05
+local noc = K.startDoby(pel.odAbs + 1)
+K.poKwiecie("x", noc + 90 * 5)
+K.poPolozeniu("za horyzontem", "W tej chwili ksiezyc jest gdzies schowany za horyzontem, wiec jest niewidoczny.", noc + 160 * 5)
+zk = K.zachodKsiezyca(noc + 200 * 5)
+ok(not zk.szacunek and math.abs(zk.godzina - (1.5 + 2.6667) / 2) < 0.01, "zachod ksiezyca z obserwacji: srodek miedzy ostatnim kwiatem (01:30) a 'schowany' (02:40)")
+ok(zk.zrodlo:find("obserwacji w pelnie", 1, true) ~= nil, "...zrodlo: obserwacje w pelnie")
+K.poPolozeniu("tuz nad zachodnim", "x", unixCEST(2026, 9, 19, 11, 20, 0))
+rowne(K.zachodKsiezyca(noc + 200 * 5).godzina, zk.godzina, "polozenie wieczorem (20:xx) nie zmienia godziny zachodu nad ranem")
+wypisane = {}
+K.poKwiecie("x", unixCEST(2026, 9, 18, 12, 0, 0))
+ok(table.concat(wypisane):find("POZA przewidywana pelnia", 1, true) ~= nil, "kwiat poza pelnia z modelu: ostrzezenie")
+-- ramka pelni wspomina paprotke i okna
+K.stan.alarmy = {}
+wypisane = {}
+K.alarmPelni("zegar", tP + 30 * 60)
+local ramka = table.concat(wypisane)
+ok(ramka:find("SZUKAJ PAPROTKI", 1, true) ~= nil and ramka:find("szukaj kwiatu paproci", 1, true) == nil, "ramka: 'SZUKAJ PAPROTKI', bez zlej komendy")
+ok(ramka:find("okna", 1, true) ~= nil and ramka:find("11:00%-11:3%d") ~= nil, "ramka: lista okien w czasie realnym (zachod ksiezyca juz z obserwacji)")
 
 -- --- wynik ---------------------------------------------------------------------------
 print("")
