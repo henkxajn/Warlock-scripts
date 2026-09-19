@@ -456,7 +456,7 @@ end
 ok(ilePasek == 1 and ileAuto == 1, "aliasy pasek i auto zarejestrowane")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("kalendarz", 1, true) then wSpisie = wSpisie + 1 end end
-rowne(wSpisie, 8, "8 komend kalendarza w spisie indra-pomoc")
+rowne(wSpisie, 9, "9 komend kalendarza w spisie indra-pomoc (z 'kalendarz okna')")
 matches = { "kalendarz ustaw 12:00", "12", "00" }
 local ustawRegex
 for re in pairs(aliasy) do if re:find("kalendarz ustaw", 1, true) then ustawRegex = re end end
@@ -590,6 +590,44 @@ K.alarmPelni("zegar", tP + 30 * 60)
 local ramka = table.concat(wypisane)
 ok(ramka:find("SZUKAJ PAPROTKI", 1, true) ~= nil and ramka:find("szukaj kwiatu paproci", 1, true) == nil, "ramka: 'SZUKAJ PAPROTKI', bez zlej komendy")
 ok(ramka:find("okna", 1, true) ~= nil and ramka:find("11:00%-11:3%d") ~= nil, "ramka: lista okien w czasie realnym (zachod ksiezyca juz z obserwacji)")
+-- alarm okna z tyku: 5 min przed, na start, przy zamknieciu - kazdy raz
+K.stan.alarmy = {}
+local okno1 = select(2, K.oknoTeraz(tP + 30 * 60))   -- nastepne po koncowce nocy 0 = noc 1 (11:00)
+rowne(okno1 and okno1.noc, 1, "o 09:30 nastepne pelne okno to noc 1")
+rowne(K.alarmOkna(okno1.od - 20 * 60), nil, "20 min przed oknem: cisza")
+wypisane = {}
+ok(K.alarmOkna(okno1.od - 4 * 60) ~= nil, "4 min przed: ramka 'okno za 4min'")
+ok(table.concat(wypisane):find("KWIAT PAPROCI: okno za 4min", 1, true) ~= nil, "  ...z czasem do otwarcia")
+rowne(K.alarmOkna(okno1.od - 3 * 60), nil, "  ...3 min przed: juz bylo")
+wypisane = {}
+ok(K.alarmOkna(okno1.od + 30) ~= nil, "pol minuty po otwarciu: ramka 'OKNO TERAZ'")
+ok(table.concat(wypisane):find("OKNO TERAZ, do ok. " .. os.date("%H:%M", okno1["do"]), 1, true) ~= nil, "  ...z godzina zamkniecia")
+rowne(K.alarmOkna(okno1.od + 120), nil, "  ...2 min pozniej: cisza")
+wypisane = {}
+local kk = K.alarmOkna(okno1["do"] + 30)
+ok(kk and kk:find("/koniec$") ~= nil, "pol minuty po zamknieciu: linia 'okno zamkniete'")
+ok(table.concat(wypisane):find("zamkniete wg modelu", 1, true) ~= nil and table.concat(wypisane):find("nastepne", 1, true) ~= nil, "  ...z nastepnym oknem")
+rowne(K.alarmOkna(okno1["do"] + 90), nil, "  ...i tylko raz")
+rowne(K.alarmOkna(tP - 3600), nil, "godzine przed pelnia (noc 0 ma ramke pelni): brak osobnego alarmu okna")
+-- tekst do paska
+ok(K.tekstOkna(okno1.od + 60):match("^kwiat: TERAZ do %d%d:%d%d$") ~= nil, "pasek w oknie: 'kwiat: TERAZ do HH:MM'")
+ok(K.tekstOkna(okno1["do"] + 60):match("^kwiat: %d%d:%d%d%-%d%d:%d%d %(za ") ~= nil, "pasek miedzy oknami: 'kwiat: HH:MM-HH:MM (za ...)'")
+rowne(K.tekstOkna(unixCEST(2026, 9, 18, 12, 0, 0)), nil, "pasek poza pelnia: bez segmentu kwiatu")
+ok(K.tekstPaska(okno1.od + 60).okno ~= nil, "tekstPaska niesie segment okna")
+-- kalendarz okna
+wypisane = {}
+aliasy["^kalendarz okna$"]()
+local lo = table.concat(wypisane)
+ok(lo:find("K W I A T   P A P R O C I", 1, true) ~= nil or lo:find("KWIAT PAPROCI", 1, true) ~= nil, "kalendarz okna: naglowek")
+ok(lo:find("noc 1", 1, true) ~= nil and lo:find("zachod ksiezyca", 1, true) ~= nil, "  ...lista nocy i zachod ksiezyca")
+zaSzerokie = 0
+for _, s2 in ipairs(wypisane) do
+  for l in tostring(s2):gmatch("[^\n]+") do
+    local goly = l:gsub("<[%w_,:]+>", "")
+    if W.dlugosc(goly) > 92 then zaSzerokie = zaSzerokie + 1; print("    ZA SZEROKA: " .. goly) end
+  end
+end
+rowne(zaSzerokie, 0, "  ...zadna linia szersza niz 92 znaki")
 
 -- --- wynik ---------------------------------------------------------------------------
 print("")

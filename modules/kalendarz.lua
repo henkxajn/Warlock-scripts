@@ -115,6 +115,7 @@ K.ARCHIWUM_SEZON = {
 
 K.progi = {
   alarmPrzedS = 30 * 60,   -- "pelnia za pol godziny" (realnie)
+  oknoPrzedS = 5 * 60,     -- "okno kwiatu paproci za 5 min" (realnie)
   przesuniecieZgodaS = 120,-- dwa duze pomiary slonca zgodne co do 2 min = restart serwera, przestaw zegar
   fazaMaxOdchS = 90,       -- pomiar slonca dalej niz 90 s od pelnej godziny gry - nie stroi zegara
   fazaKorektaS = 15,       -- mediana odchylek powyzej tylu sekund przesuwa kotwice
@@ -796,6 +797,8 @@ function K.poKsiezycu(faza, linia, t)
   return wynik
 end
 
+local ramkaPelni   -- zdefiniowana przy alarmie pelni; uzywa jej tez alarm okna
+
 -- ===========================================================================
 -- Kwiat paproci: polozenie ksiezyca i okna szukania
 -- ===========================================================================
@@ -882,13 +885,13 @@ end
 -- jeszcze sie nie skonczyly: { { od=, do=, noc= } ... }, pelnia, zachod ksiezyca.
 -- noc = 0 to koncowka nocy, w ktorej pelnia sie zaczyna (faza zmienia sie
 -- o polnocy, a ksiezyc wisi jeszcze nad horyzontem).
-function K.oknaKwiatu(t, model)
+function K.oknaKwiatu(t, model, wszystkie)
   t = t or teraz()
   local p = K.pelnia(t, model)
   local zk = K.zachodKsiezyca(t)
   local out = {}
   local function dodaj(od, doo, noc)
-    if doo > od and doo > t then out[#out + 1] = { od = od, ["do"] = doo, noc = noc } end
+    if doo > od and (wszystkie or doo > t) then out[#out + 1] = { od = od, ["do"] = doo, noc = noc } end
   end
   dodaj(p.od, math.min(p.od + zk.godzina * K.GODZINA_S, p["do"]), 0)
   for abs = p.odAbs, p.doAbs - 1 do
@@ -974,11 +977,63 @@ function K.podpowiedzKwiatu(polozenie, t)
   return tekst
 end
 
+-- Alarm okna kwiatu paproci, raz na okno i rodzaj: "przed" (progi.oknoPrzedS
+-- wczesniej), "teraz" (od otwarcia) i "koniec" (gdy okno sie zamknie wg
+-- modelu - ksiezyc zaszedl albo skonczyla sie pelnia). Wolane z tyku (co
+-- progi.pasekS). Zwraca klucz alarmu albo nil.
+function K.alarmOkna(t)
+  t = t or teraz()
+  local okno, nastepne, okna = K.oknoTeraz(t)
+  local klucz, naglowek, linie
+  -- noc 0 (koncowka nocy, w ktorej pelnia sie zaczyna) ma juz ramke pelni
+  if okno and okno.noc == 0 then okno = nil end
+  if nastepne and nastepne.noc == 0 then nastepne = nil end
+  if okno then
+    klucz = "okno/" .. okno.od .. "/teraz"
+    naglowek = "KWIAT PAPROCI: OKNO TERAZ, do ok. " .. os.date("%H:%M", okno["do"]) .. " (" .. K.zaIle(okno["do"] - t):gsub("^za ", "jeszcze ") .. ")"
+    linie = { "szukaj paprotki - kwiat przychodzi razem z paprotka; ksiezyc: ob ksiezyc (na trakcie)" }
+  elseif nastepne and t >= nastepne.od - K.progi.oknoPrzedS then
+    klucz = "okno/" .. nastepne.od .. "/przed"
+    naglowek = "KWIAT PAPROCI: okno " .. K.zaIle(nastepne.od - t) .. " (" .. os.date("%H:%M", nastepne.od) .. "-" .. os.date("%H:%M", nastepne["do"]) .. ")"
+    linie = { "zachod slonca za chwile - idz na paprocie; potem: szukaj paprotki" }
+  else
+    -- czy jakies okno wlasnie sie zamknelo? (bylo ogloszone "teraz", a juz go nie ma)
+    for k in pairs(K.stan.alarmy) do
+      local od = tonumber(k:match("^okno/(%d+)/teraz$"))
+      if od and not K.stan.alarmy["okno/" .. od .. "/koniec"] and t >= od then
+        K.stan.alarmy["okno/" .. od .. "/koniec"] = true
+        K.licznik.alarmow = K.licznik.alarmow + 1
+        info("okno kwiatu paproci zamkniete wg modelu (ksiezyc pod horyzontem)"
+             .. (nastepne and ("; nastepne " .. K.oknaTekst({ nastepne })) or "; to bylo ostatnie w tej pelni"))
+        return "okno/" .. od .. "/koniec"
+      end
+    end
+    return nil
+  end
+  if K.stan.alarmy[klucz] then return nil end
+  K.stan.alarmy[klucz] = true
+  K.licznik.alarmow = K.licznik.alarmow + 1
+  ramkaPelni(naglowek, linie)
+  return klucz
+end
+
+-- Krotki tekst o oknie do paska: "kwiat: TERAZ do 13:45" / "kwiat: 13:14-13:45 (za 1h 20min)"
+-- / "kwiat: koniec w tej pelni" / nil poza pelnia.
+function K.tekstOkna(t)
+  t = t or teraz()
+  local p = K.pelnia(t)
+  if not (t >= p.od and t < p["do"]) then return nil end
+  local okno, nastepne = K.oknoTeraz(t)
+  if okno then return "kwiat: TERAZ do " .. os.date("%H:%M", okno["do"]) end
+  if nastepne then return "kwiat: " .. os.date("%H:%M", nastepne.od) .. "-" .. os.date("%H:%M", nastepne["do"]) .. " (" .. K.zaIle(nastepne.od - t) .. ")" end
+  return "kwiat: koniec w tej pelni"
+end
+
 -- ===========================================================================
 -- Alarm pelni
 -- ===========================================================================
 
-local function ramkaPelni(naglowek, linie)
+ramkaPelni = function(naglowek, linie)
   local k = W.k
   cecho("\n" .. k("ozdoba") .. string.rep("=", 70) .. "<reset>")
   cecho("\n" .. k("ozdoba") .. "(kalendarz)<reset> " .. k("tytul") .. naglowek .. "<reset>")
@@ -1044,6 +1099,7 @@ function K.tekstPaska(t)
     czas = K.godzinaTekst(g), sezon = sezon, slonce = slonce,
     ksiezyc = K.faza(g.abs) .. " (" .. K.wiek(g.abs) .. " d)",
     pelnia = pelnia .. (modeli > 1 and ("  [" .. modeli .. " modele]") or ""),
+    okno = K.tekstOkna(t),
   }
 end
 
@@ -1068,7 +1124,8 @@ function K.rysujPasek()
     local zloty, jasny, szary, blekit, zielen = rgb(220, 200, 120), rgb(200, 180, 140), rgb(140, 140, 140), rgb(160, 190, 220), rgb(180, 220, 180)
     local sep = szary .. "  |  "
     decho(K.PASEK, zloty .. " Orchia " .. jasny .. p.data .. sep .. zielen .. p.czas .. sep .. jasny .. p.sezon .. ", " .. p.slonce
-          .. sep .. blekit .. "ksiezyc: " .. p.ksiezyc .. sep .. zloty .. p.pelnia)
+          .. sep .. blekit .. "ksiezyc: " .. p.ksiezyc .. sep .. zloty .. p.pelnia
+          .. (p.okno and (sep .. rgb(255, 215, 120) .. p.okno) or ""))
     -- stary pasek KAL_BAR (skrypt "Kalendarz najnowszy") ma zla skale - chowamy go
     pcall(hideWindow, "KAL_BAR")
   end)
@@ -1129,6 +1186,7 @@ local idTyku, idAuto
 
 function K.tyk()
   pcall(K.alarmPelni, "zegar")
+  pcall(K.alarmOkna)
   pcall(K.rysujPasek)
 end
 
@@ -1401,6 +1459,37 @@ wl.komenda{
   komenda = "kalendarz", regex = "^kalendarz$", sample = "kalendarz", grupa = "kalendarz",
   opis = "kalendarz Orchii: data i godzina gry, wschod/zachod, ksiezyc i NASTEPNA PELNIA (czas realny)",
   code = function() K.panel() end,
+}
+function K.listaOkien(t)
+  t = t or teraz()
+  local okna, p, zk = K.oknaKwiatu(t, nil, true)   -- takze te, ktore juz minely w tej pelni
+  local wPelni = t >= p.od and t < p["do"]
+  W.naglowek("KWIAT PAPROCI", wPelni and "pelnia trwa" or ("pelnia " .. K.dataRealna(p.od)))
+  W.pusta()
+  W.wiersz("jak", "szukaj paprotki, gdy ksiezyc w pelni jest nad horyzontem")
+  W.wiersz("zachod ksiezyca", string.format("ok. %s czasu gry (%s)",
+    K.godzinaTekst({ godzina = math.floor(zk.godzina), minuta = (zk.godzina % 1) * 60 }), zk.zrodlo))
+  W.przegroda()
+  local bylo = false
+  for _, o in ipairs(okna) do
+    local stan, kolor
+    if t >= o.od and t < o["do"] then stan, kolor = "TERAZ, do " .. os.date("%H:%M", o["do"]) .. " (" .. K.zaIle(o["do"] - t):gsub("^za ", "jeszcze ") .. ")", W.K.dobrze
+    elseif o["do"] <= t then stan, kolor = "minelo", W.K.drugoplan
+    else stan = K.zaIle(o.od - t) end
+    bylo = true
+    W.wiersz(o.noc == 0 and "noc 0 (koncowka)" or ("noc " .. o.noc), K.dataRealna(o.od) .. " - " .. os.date("%H:%M", o["do"]) .. "   " .. stan, kolor)
+  end
+  if not bylo then W.srodkiem("brak okien do pokazania", nil, W.K.drugoplan) end
+  W.pusta()
+  W.akapit("alarm: ramka 5 min przed kazdym oknem i na jego poczatku, linia przy zamknieciu; pasek na dole pokazuje najblizsze okno. "
+           .. "Godziny zaleza od zegara gry (kalendarz sync) i od godziny zachodu ksiezyca - kazdy kwiat i kazde 'ob ksiezyc' nad ranem ja doprecyzowuje.", 2)
+  W.stopka()
+end
+
+wl.komenda{
+  komenda = "kalendarz okna", regex = "^kalendarz okna$", sample = "kalendarz okna", grupa = "kalendarz",
+  opis = "okna kwiatu paproci w tej (albo najblizszej) pelni: ktore minelo, ktore trwa, za ile nastepne",
+  code = function() K.listaOkien() end,
 }
 wl.komenda{
   komenda = "kalendarz ksiezyc", regex = "^kalendarz ksiezyc$", sample = "kalendarz ksiezyc", grupa = "kalendarz",

@@ -342,7 +342,10 @@ Użytkownik zebrał **48 kwiatów paproci** — ale nie tak, jak podpowiadał mo
 - Ramka pełni i zwój pokazują **okna kwiatu** (zachód słońca → zachód
   księżyca, szacunek 02:15 gry z tej jednej nocy; `K.zachodKsiezyca()` uczy
   się z obserwacji `polozenie` i `kwiat` w pełnię przed wschodem słońca);
-  po `ob ksiezyc` w pełnię podpowiedź raz na okno.
+  po `ob ksiezyc` w pełnię podpowiedź raz na okno. Użytkownik potwierdził,
+  że okna się zgadzają, i poprosił o „kiedy mam kolejne okno w tej sesji"
+  → `kalendarz okna`, segment `kwiat: …` w pasku, `K.alarmOkna` z tyku
+  (ramka 5 min przed i na start, linia przy zamknięciu).
 - Zielnik nie łapał „Nie znajdujesz tego co chciales, lecz udaje ci sie
   znalezc X." (~40 znalezisk bez oceny; użytkownik dołożył `ocen ziolo` do
   makra → 30× „Co chcesz ocenic?"). Słownik: **wanilia płaskolistna**

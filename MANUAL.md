@@ -679,6 +679,7 @@ nie wysyła**.
 | komenda | co robi |
 |---|---|
 | `kalendarz` | zwój: dzień i godzina gry, najbliższy wschód/zachód (czas realny), faza księżyca, **kiedy jest następna pełnia** — realna data i godzina; jeśli do obserwacji pasuje kilka długości cyklu, pokazuje wszystkie i mówi, kiedy jedno `ob ksiezyc` je rozstrzygnie |
+| `kalendarz okna` | **okna kwiatu paproci** w tej (albo najbliższej) pełni: które minęło, które trwa, za ile następne |
 | `kalendarz ksiezyc` | wszystkie obserwacje księżyca (z logów i z gry) i modele, które do nich pasują |
 | `kalendarz sync` | wysyła `data`, `czas`, `ob ksiezyc` — zegar i księżyc sprawdzają się z grą |
 | `kalendarz ustaw 12:00` | po restarcie serwera: ustawia godzinę gry ręcznie (dzień zostaje); wystarczy zgrubnie, wschód/zachód dostroi resztę |
@@ -709,6 +710,11 @@ model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
   horyzontem" nad ranem go poprawia). Po `ob ksiezyc` w pełnię dostajesz
   podpowiedź: „SZUKAJ PAPROTKI, okno do ok. HH:MM" albo „kwiatu nie będzie,
   następne okno …" — raz na okno.
+- **Żeby nie przegapić okna:** w pełnię **pasek na dole** ma dodatkowy
+  segment — `kwiat: 13:14-13:45 (za 1h 20min)`, a w oknie `kwiat: TERAZ do
+  13:45`; **5 minut przed** każdym oknem i **na jego początku** przychodzi
+  ramka, a przy zamknięciu jedna linia z następnym terminem. Pełną listę
+  (minęło / TERAZ / za ile) daje `kalendarz okna`.
 - Kwiat: 10 g, 22 zł, w opisie „Osmunda regalis"; słownik go zna. Nocą w
   lesie jest ciemno („Panujacy mrok…") — `/msfera` pomaga.
 
