@@ -411,6 +411,29 @@ ok(wz == nil, "zapamietajMnoga dostaje forme BEZ liczebnika (z liczebnikiem nie 
 wz = Z.zapamietajMnoga("dlugie lisciaste rosliny")
 rowne(wz and wz.klucz, "dluga lisciasta roslina", "mnoga z gry dopasowana po temacie do paprotki")
 rowne(select(2, Z.formaMnoga(Z.poKluczu("dluga lisciasta roslina"))), "gra", "  ...i od teraz formaMnoga bierze ja z bazy")
+-- 19.09.2026 wieczorem: po liczebniku 5+ gra pisze dopelniacz ("Bierzesz 50
+-- czerwonozlotych pozwijanych kwiatow", "35 dlugich lisciastych roslin") i to
+-- trafialo do bazy jako liczba mnoga -> przesyp slal "wez ... kwiatow"
+for _, n in ipairs({ 2, 3, 4, 22, 23, 24, 34, 102, 134 }) do ok(Z.liczebnikMianownik(n), "liczebnik " .. n .. ": mianownik (kwiaty)") end
+for _, n in ipairs({ 1, 5, 11, 12, 13, 14, 15, 20, 21, 25, 37, 50, 112, 114 }) do ok(not Z.liczebnikMianownik(n), "liczebnik " .. n .. ": dopelniacz (kwiatow)") end
+ok(Z.mnogaWyglada("czerwonozlote pozwijane kwiaty"), "mnogaWyglada: 'czerwonozlote pozwijane kwiaty' tak")
+ok(Z.mnogaWyglada("wlosiaste liscie") and Z.mnogaWyglada("male fioletowe owoce") and Z.mnogaWyglada("jasnoszare rozgalezione korzenie"),
+   "  ...liscie / owoce / korzenie tak")
+ok(not Z.mnogaWyglada("czerwonozlotych pozwijanych kwiatow"), "  ...'czerwonozlotych pozwijanych kwiatow' NIE (-ych, -ow)")
+ok(not Z.mnogaWyglada("dlugich lisciastych roslin"), "  ...'dlugich lisciastych roslin' NIE (-ich, spolgloska)")
+ok(not Z.mnogaWyglada("roslin") and not Z.mnogaWyglada(""), "  ...'roslin' i pusta NIE")
+rowne(Z.zapamietajMnoga("czerwonozlotych pozwijanych kwiatow", 50), nil, "zapamietajMnoga('... kwiatow', 50): odrzucone (liczebnik 5+)")
+rowne(Z.zapamietajMnoga("dlugich lisciastych roslin", 35), nil, "zapamietajMnoga('... roslin', 35): odrzucone")
+rowne(Z.poKluczu("dluga lisciasta roslina").mnoga, "dlugie lisciaste rosliny", "  ...zapamietana forma zostala")
+rowne(Z.zapamietajMnoga("dlugich lisciastych roslin"), nil, "bez liczebnika, ale wyglada na dopelniacz: tez odrzucone")
+rowne((Z.zapamietajMnoga("dlugie lisciaste rosliny", 23) or {}).klucz, "dluga lisciasta roslina", "z liczebnikiem 23: przyjete")
+-- naprawa bazy: wpis z dopelniaczem zapisanym przed poprawka
+local wp = Z.poKluczu("dluga lisciasta roslina"); wp.mnoga = "dlugich lisciastych roslin"; Z.ziola:zapisz(wp)
+rowne(Z.naprawMnoga(), 1, "naprawMnoga: 1 wpis z dopelniaczem wykreslony")
+rowne(Z.poKluczu("dluga lisciasta roslina").mnoga, "", "  ...pole puste")
+rowne(Z.formaMnoga(Z.poKluczu("dluga lisciasta roslina")), "dlugie lisciaste rosliny", "  ...formaMnoga wraca do reguly: 'dlugie lisciaste rosliny'")
+rowne(Z.naprawMnoga(), 0, "  ...drugi raz: nic do naprawy")
+Z.zapamietajMnoga("dlugie lisciaste rosliny", 3)
 
 -- ============================================================================
 print("\n=== 5. 'Co chcesz ocenic?' ===")

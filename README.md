@@ -31,7 +31,7 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki i w jakim jest stanie |
 | `zielnik` | zielnik: lista, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]` (skrót `zielnik [nr] = [X]`), `zielnik auto zawsze/nowe/nie` (`modules/zielnik.lua`) |
 | `wl zielnik` | stan zielnika: baza, liczniki, tryb auto, czy stary skrypt z profilu śpi |
-| `sloiki` | słoiki na zioła: `sloiki regula [gatunek] = [słoik]`, `sloiki auto wl|wyl` (po znalezisku sam chowa do słoika z reguły), `sloiki przesyp [co] z [A] do [B]`, licznik zapełnienia (`modules/sloiki.lua`); `wl sloiki` — diagnostyka |
+| `sloiki` | słoiki na zioła: `sloiki regula [gatunek] = [słoik]`, `sloiki auto wl|wyl` (po znalezisku sam chowa do słoika z reguły), `sloiki przesyp [co] z [nr] do [nr]` (reszta, której docelowy nie przyjął, wraca do źródłowego), licznik zapełnienia (`modules/sloiki.lua`); `wl sloiki` — diagnostyka |
 | `kalendarz` | kalendarz Orchii: zegar gry z czasu realnego, księżyc, pełnia z oknami kwiatu paproci (`modules/kalendarz.lua`); `wl kalendarz` — diagnostyka |
 | `ob plecak`, `/oslo`, `/owor` | zawartość pojemnika jako rysunek plecaka, kategorie obok siebie (`modules/plecak.lua`); `wl plecak` — diagnostyka |
 | `bossowie` | bossowie: spis, `bossowie [imię]` (karta), `bossowie dziennik`; alarm z ramką, gdy boss pojawi się w linii; dziennik zabić (`modules/bossowie.lua`, słownik `wiedza/bossowie.lua`); `wl bossowie` — diagnostyka |

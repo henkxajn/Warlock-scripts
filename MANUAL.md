@@ -410,9 +410,20 @@ rzeczy:
    kwiaty do drugiego sloika; zamknij drugi sloik`. Nazwę bierze z zielnika
    i odmienia w liczbie mnogiej — jedna komenda `wez` bierze wszystkie sztuki
    (tak jak Twój stary alias `/dosloika`: „wez wlosiaste liscie z drugiego
-   woreczka"). Gdy gra sama napisze liczbę mnogą („dwa rozowe miesiste
-   kwiaty", rysunek słoika), zielnik ją zapamiętuje i od tej pory używa jej
-   zamiast odmiany z reguły.
+   woreczka" — **sprawdzone 19.09 wieczorem**: `Bierzesz 50 czerwonozlotych
+   pozwijanych kwiatow`). Gdy gra sama napisze liczbę mnogą („dwa rozowe
+   miesiste kwiaty", rysunek słoika), zielnik ją zapamiętuje i od tej pory
+   używa jej zamiast odmiany z reguły — ale tylko po liczebniku **2–4**
+   (22–24, 32–34…): po 5 i więcej gra pisze dopełniacz („50 … kwiatow"),
+   który do `wez` się nie nadaje (19.09 tak właśnie zepsuł się przesyp
+   kwiatów i paprotek; przy starcie zestaw wykreśla takie wpisy sam).
+   **Gdy słoik docelowy nie ma miejsca**, gra wkłada tyle, ile wejdzie
+   (`Wkladasz 13 …`), a o reszcie **milczy** — zostaje Ci w rękach. Zestaw
+   to widzi (wziął 50, weszło 13), oznacza docelowy jako PEŁNY i sam odkłada
+   resztę do słoika, z którego brał: `(sloiki) 2. sloik PELNY - przyjal
+   tylko 13 z 50 …; 37 szt. wraca do 1. sloik`. Odpowiedzi gry „Wez co?" /
+   „Wloz co do czego?" w trakcie przesypu dostają ostrzeżenie — to znak, że
+   gra nie zrozumiała nazwy zioła albo numeru słoika.
 3. **Liczy zapełnienie.** Każde „Wkladasz … do otwartego … sloika" dodaje wagi
    z zielnika; przy 80 % i 90 % dostajesz ostrzeżenie, a „X jest zbyt ciezka
    i nie wejdzie do sloika" oznacza słoik jako **PEŁNY**. Pojemności uczy się
@@ -432,13 +443,13 @@ kolejność zmienia się, gdy schowasz słoik do plecaka.
 | komenda | co robi |
 |---|---|
 | `sloiki` | karta: reguły, stan liczników (ile ziół, ile gramów, który pełny) |
-| `sloiki regula [gatunek] = [słoik]` | ten gatunek chowaj do tego słoika; słoik to `1`–`8` albo kolor (`czerwonawy`) |
+| `sloiki regula [gatunek] = [słoik]` | ten gatunek chowaj do tego słoika; słoik to `1`–`8` albo kolor (`czerwonawy`); bez `=` też przejdzie (`sloiki regula kwiat paproci 2`), jeśli ostatnie słowo to numer |
 | `sloiki regula reszta = [słoik]` | wszystko bez własnej reguły — do tego słoika (bez tej reguły: do pierwszego) |
 | `sloiki regula usun [gatunek]` | zdejmij regułę |
 | `sloiki auto wl` / `wyl` | chowanie po znalezisku (domyślnie wyłączone) |
-| `sloiki przesyp [co] z [A] do [B]` | `[co]`: gatunek (`kwiat paproci`), nazwa z gry, `wszystko` albo `reszta` (= wszystko poza gatunkami, które mają regułę na słoik A) |
-| `sloiki wyzeruj [A]` | wyzeruj licznik (np. po sprzedaży) |
-| `sloiki biezacy [A]` | do którego słoika liczyć, gdy gra pisze tylko „sloik" (moduł sam ustawia go po każdym chowaniu) |
+| `sloiki przesyp [co] z [nr] do [nr]` | `[co]`: gatunek (`kwiat paproci`), nazwa z gry, `wszystko` albo `reszta` (= wszystko poza gatunkami, które mają regułę na słoik źródłowy); `[nr]` to **numer 1–8** (jak w `ob drugi sloik`) albo kolor — **nie litery** `A`/`B` (wpisane dosłownie szły do gry jako `otworz b sloik`; teraz zestaw je odrzuca) |
+| `sloiki wyzeruj [nr]` | wyzeruj licznik (np. po sprzedaży) |
+| `sloiki biezacy [nr]` | do którego słoika liczyć, gdy gra pisze tylko „sloik" (moduł sam ustawia go po każdym chowaniu) |
 | `wl sloiki` | liczniki sesji |
 
 **Na dziś (6 identycznych niebieskawych słoików):** `sloiki regula kwiat
@@ -449,10 +460,12 @@ z 1 do …` nie jest potrzebne — `/sloo` bierze z pierwszego słoika; **upewni
 się, że kwiaty nie są w tym, z którego sprzedajesz** (`sprzedaj ziola` sprzeda
 wszystko, co masz w rękach).
 
-> **Nie sprawdzone w grze** (19.09.2026): czy `wez czerwonozlote pozwijane
-> kwiaty ze sloika` bierze wszystkie naraz (z liśćmi tak działa) i czy gra
-> przyjmuje `otworz czerwonawy sloik` (kolor jest częścią nazwy, więc
-> powinna). Pierwsze użycie zrób patrząc na odpowiedzi gry.
+> **Sprawdzone w grze 19.09.2026 wieczorem:** `wez czerwonozlote pozwijane
+> kwiaty ze sloika` bierze wszystkie naraz (`Bierzesz 50 …`), `otworz drugi
+> sloik` / `z drugiego sloika` działają. Oba Twoje słoiki są **niebieskawe**
+> — rozróżnia je tylko numer (`ob drugi sloik`). **Nadal nie sprawdzone:**
+> czy gra przyjmuje `otworz czerwonawy sloik` (kolor jest częścią nazwy,
+> więc powinna) — okaże się po kupieniu słoika w innym kolorze.
 
 ### Plecak — zawartość pojemników jako rysunek
 

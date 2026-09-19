@@ -10,7 +10,12 @@
 --      auto wylaczone = nic; zaczep z zielnika (Z.znaleziono -> sloiki);
 --   4. przesyp: gatunek (liczba mnoga z zielnika), "wszystko", "reszta"
 --      (zostaja gatunki z regula na sloik zrodlowy), ten sam sloik = blad,
---      nieznane ziolo = nazwa doslownie;
+--      nieznane ziolo = nazwa doslownie; "z B do A" (litery z pomocy) = blad;
+--   4b. odpowiedzi gry po przesypie (19.09.2026 wieczorem): "Bierzesz 50"
+--      ksieguje sie na sloik zrodlowy, "Wkladasz 13" na docelowy (oba
+--      sloiki maja te sama nazwe), 37 sztuk wraca do zrodlowego; dopelniacz
+--      po liczebniku 5+ NIE trafia do zielnika jako liczba mnoga;
+--      "Wez co?" w przesypie = ostrzezenie; "reszta" wklada do A, potem B;
 --   5. licznik: "Wkladasz A i B do otwartego ... sloika" z wagami z zielnika,
 --      liczba mnoga z gry ("dwa rozowe miesiste kwiaty") trafia do zielnika,
 --      ostrzezenie raz przy 80 %, "zbyt ciezka" = PELNY + nauka pojemnosci,
@@ -122,6 +127,14 @@ rowne(S.sloik("drugi sloik").id, "2", "'drugi sloik' -> 2")
 ok(S.sloik("9") == nil, "9 -> blad (1-8)")
 ok(S.sloik("") == nil, "pusty -> blad")
 ok(S.sloik("dwa slowa kolor") == nil, "trzy slowa -> blad")
+-- 19.09.2026: gracz wpisal "z B do A" jak w pomocy i do gry poszlo "otworz b sloik"
+local sl, err = S.sloik("b")
+ok(sl == nil and err:find("'b' to nie sloik", 1, true) ~= nil and err:find("ob drugi sloik", 1, true) ~= nil,
+   "'b' -> blad z podpowiedzia (numer jak w 'ob drugi sloik')")
+ok(S.sloik("A") == nil, "'A' -> blad")
+ok(S.sloik("xy") == nil, "'xy' (2 litery) -> blad")
+ok(S.sloik("niebieskawy") ~= nil and S.sloik("zielonkawy") ~= nil and S.sloik("lekki") ~= nil, "przymiotniki na -y/-i to kolory")
+ok(S.sloik("czerwon") == nil, "'czerwon' (nie konczy sie na -y/-i) -> blad")
 
 -- ============================================================================
 print("\n=== 2. reguly ===")
@@ -214,6 +227,10 @@ rowne(table.concat(komendy or {}, "; "),
 S.usunRegule("Paprotka zwyczajna")
 komendy, err = S.planPrzesypu("kwiat paproci", "2", "2")
 ok(komendy == nil and err == "to ten sam sloik", "ten sam sloik: blad")
+komendy, err = S.planPrzesypu("kwiat paproci", "B", "A")
+ok(komendy == nil and err:find("sloik zrodlowy: 'b' to nie sloik", 1, true) ~= nil, "'z B do A': blad, nic nie idzie do gry")
+local _, _, pA, pB = S.planPrzesypu("kwiat paproci", "1", "2")
+ok(pA and pA.id == "1" and pB and pB.id == "2", "plan zwraca tez oba sloiki (do kontekstu)")
 komendy, opis = S.planPrzesypu("smocze jezyki", "1", "2")
 rowne(komendy and komendy[2], "wez smocze jezyki ze sloika", "nieznane ziolo: nazwa doslownie")
 ok(opis:find("doslownie", 1, true) ~= nil, "  ...z ostrzezeniem w opisie")
@@ -231,6 +248,104 @@ _G.matches = { "", "przesyp" }
 aliasy["^sloiki (.+)$"]()
 _G.matches = nil
 ok(#wyslane == 0 and tekstEkranu():find("np. sloiki przesyp", 1, true) ~= nil, "samo 'przesyp': podpowiedz, nic nie wysyla")
+ok(tekstEkranu():find("[A]", 1, true) == nil and tekstEkranu():find("z [nr] do [nr]", 1, true) ~= nil, "  ...podpowiedz bez '[A]'/'[B]' (gracz wpisywal je doslownie)")
+wyczysc()
+_G.matches = { "", "przesyp wszystko z B do A" }
+aliasy["^sloiki (.+)$"]()
+_G.matches = nil
+ok(#wyslane == 0 and tekstEkranu():find("'b' to nie sloik", 1, true) ~= nil, "'sloiki przesyp wszystko z B do A': blad, nic nie wysyla")
+
+-- ============================================================================
+print("\n=== 4b. odpowiedzi gry po przesypie (19.09.2026) ===")
+-- ============================================================================
+-- po 'sloiki przesyp kwiat paproci z 1 do 2' (wyzej, przez alias) kontekst czeka
+ok(S.wTrakcie ~= nil and S.wTrakcie.A.id == "1" and S.wTrakcie.B.id == "2" and S.wTrakcie.wloz == 1,
+   "po przesypie: kontekst 1 -> 2, jedno 'wloz'")
+S.wyzeruj("1"); S.wyzeruj("2")
+S.biezacy = "1"
+local s1 = S.stanSloika("1"); s1.ile = 51; s1.gramy = 510; S.stan:zapisz(s1)
+local s2 = S.stanSloika("2"); s2.ile = 40; s2.gramy = 400; S.stan:zapisz(s2)
+wyczysc()
+odpalTrigger("sloiki-bierzesz", "> Bierzesz 50 czerwonozlotych pozwijanych kwiatow z otwartego szklanego niebieskawego sloika.",
+  { "", "50 czerwonozlotych pozwijanych kwiatow", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("1").ile, 1, "'Bierzesz 50' w przesypie: odjete od sloika zrodlowego (1)")
+rowne(S.stanSloika("1").gramy, 10, "  ...i 500 g (waga z zielnika po temacie slow: 'kwiatow' = kwiat)")
+rowne(Z.poKluczu("czerwonozloty pozwijany kwiat").mnoga or "", "", "  ...'50 ... kwiatow' (dopelniacz) NIE trafia do zielnika jako liczba mnoga")
+rowne(#wyslane, 0, "  ...jeszcze nic nie wysylamy")
+odpalTrigger("sloiki-wkladasz", "> Wkladasz 13 czerwonozlotych pozwijanych kwiatow do otwartego szklanego niebieskawego sloika.",
+  { "", "13 czerwonozlotych pozwijanych kwiatow", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("2").ile, 40 + 13, "'Wkladasz 13': doliczone do sloika docelowego (2), nie do biezacego")
+rowne(S.stanSloika("2").pelny, 1, "  ...przyjal 13 z 50 = PELNY")
+rowne(S.stanSloika("1").ile, 1, "  ...sloik 1 bez zmian")
+rowne(table.concat(wyslane, "; "), "otworz sloik; wloz czerwonozlote pozwijane kwiaty do sloika; zamknij sloik",
+  "  ...37 sztuk wraca do 1: otworz/wloz/zamknij, liczba mnoga z reguly (nie 'kwiatow')")
+ok(tekstEkranu():find("2. sloik PELNY", 1, true) ~= nil and tekstEkranu():find("przyjal tylko 13 z 50", 1, true) ~= nil
+   and tekstEkranu():find("37 szt. wraca do 1. sloik", 1, true) ~= nil, "  ...komunikat: ile weszlo, ile wraca")
+rowne(S.wTrakcie and S.wTrakcie.faza, "zwrot", "  ...faza zwrotu")
+wyczysc()
+odpalTrigger("sloiki-wkladasz", "> Wkladasz 37 czerwonozlotych pozwijanych kwiatow do otwartego szklanego niebieskawego sloika.",
+  { "", "37 czerwonozlotych pozwijanych kwiatow", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("1").ile, 1 + 37, "odpowiedz na zwrot ('Wkladasz 37'): doliczone do sloika 1")
+rowne(S.stanSloika("2").ile, 53, "  ...sloik 2 bez zmian")
+rowne(#wyslane, 0, "  ...i nic wiecej nie wysylamy (zadnej petli)")
+odpalTimery()
+ok(S.wTrakcie == nil, "po czasie: kontekst zamkniety")
+rowne(S.licznik.zwroty, 1, "  ...licznik zwrotow: 1")
+-- poza przesypem 'Wkladasz' liczy sie po staremu (biezacy)
+S.biezacy = "2"
+odpalTrigger("sloiki-wkladasz", "Wkladasz czerwonozloty pozwijany kwiat do otwartego szklanego niebieskawego sloika.",
+  { "", "czerwonozloty pozwijany kwiat", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("2").ile, 54, "poza przesypem: 'Wkladasz' idzie do biezacego")
+S.biezacy = "1"
+-- wszystko weszlo: zadnego zwrotu, kontekst znika od razu
+S.wyzeruj("1"); S.wyzeruj("2"); wyczysc()
+S.przesyp("wszystko", "1", "2")
+rowne(#wyslane, 6, "przesyp wszystko z 1 do 2: 6 komend")
+wyczysc()
+odpalTrigger("sloiki-bierzesz", "> Bierzesz 34 czerwonozlote pozwijane kwiaty i 23 dlugie lisciaste rosliny z otwartego szklanego niebieskawego sloika.",
+  { "", "34 czerwonozlote pozwijane kwiaty i 23 dlugie lisciaste rosliny", "szklanego niebieskawego sloika" })
+rowne(Z.poKluczu("czerwonozloty pozwijany kwiat").mnoga, "czerwonozlote pozwijane kwiaty", "'34 czerwonozlote pozwijane kwiaty' (mianownik po 2-4): liczba mnoga zapamietana")
+odpalTrigger("sloiki-wkladasz", "> Wkladasz 34 czerwonozlote pozwijane kwiaty i 23 dlugie lisciaste rosliny do otwartego szklanego niebieskawego sloika.",
+  { "", "34 czerwonozlote pozwijane kwiaty i 23 dlugie lisciaste rosliny", "szklanego niebieskawego sloika" })
+rowne(#wyslane, 0, "wszystko weszlo: zadnego zwrotu")
+ok(S.wTrakcie == nil, "  ...kontekst zamkniety od razu")
+rowne(S.stanSloika("2").ile, 57, "  ...sloik 2: 57 sztuk")
+rowne(S.stanSloika("2").pelny, 0, "  ...nie jest pelny")
+-- 'zbyt ciezka' w przesypie: nic nie weszlo, wraca do zrodlowego
+S.wyzeruj("1"); S.wyzeruj("2"); wyczysc()
+S.przesyp("borowik", "1", "2")
+wyczysc()
+odpalTrigger("sloiki-bierzesz", "> Bierzesz dwa poduszkowate pekate grzyby z otwartego szklanego niebieskawego sloika.",
+  { "", "dwa poduszkowate pekate grzyby", "szklanego niebieskawego sloika" })
+odpalTrigger("sloiki-pelny", "> \tPoduszkowaty pekaty grzyb jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika.",
+  { "", "Poduszkowaty pekaty grzyb", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("2").pelny, 1, "'zbyt ciezki' w przesypie: sloik 2 PELNY")
+rowne(table.concat(wyslane, "; "), "otworz sloik; wloz poduszkowate pekate grzyby do sloika; zamknij sloik", "  ...grzyby wracaja do 1")
+ok(tekstEkranu():find("odkladam do 1. sloik", 1, true) ~= nil, "  ...komunikat 'odkladam do 1. sloik'")
+odpalTimery()
+-- gra nie zrozumiala 'wez': ostrzezenie, nic nie wraca (nic nie wzieto)
+wyczysc()
+S.przesyp("smocze jezyki", "1", "2")
+wyczysc()
+odpalTrigger("sloiki-niezrozumiane", "> Wez co?", { "", "Wez co" })
+ok(tekstEkranu():find("gra nie zrozumiala komendy z przesypu", 1, true) ~= nil and tekstEkranu():find("Wez co", 1, true) ~= nil,
+   "'Wez co?' w przesypie: ostrzezenie z trescia odpowiedzi")
+wyczysc()
+odpalTrigger("sloiki-niezrozumiane", "> Wloz co do czego?", { "", "Wloz co do czego" })
+rowne(tekstEkranu(), "", "  ...drugie 'nie rozumiem' w tym samym przesypie: cisza")
+odpalTimery()
+ok(S.wTrakcie == nil and #wyslane == 0, "  ...po czasie: nic nie wzieto, nic nie wraca, kontekst zamkniety")
+wyczysc()
+odpalTrigger("sloiki-niezrozumiane", "> Wez co?", { "", "Wez co" })
+rowne(tekstEkranu(), "", "'Wez co?' poza przesypem: cisza")
+-- 'reszta': najpierw 'wloz' do A (zostaja), potem do B
+S.ustawRegule("Paprotka zwyczajna", "1")
+S.przesyp("reszta", "1", "2")
+rowne(table.concat(S.wTrakcie.cele, ","), "1,2", "plan 'reszta': kolejne 'wloz' ida do 1, potem do 2")
+S.usunRegule("Paprotka zwyczajna")
+odpalTimery()
+ok(S.wTrakcie == nil, "  ...kontekst zamkniety")
+wyczysc()
 
 -- ============================================================================
 print("\n=== 5. licznik ===")
@@ -351,7 +466,7 @@ for _, spec in ipairs(zarejestrowane) do
     if not spec.obserwator then wysylajace = wysylajace + 1 end
   end
 end
-rowne(obs, 5, "5 triggerow sloikow")
+rowne(obs, 6, "6 triggerow sloikow")
 rowne(wysylajace, 0, "  ...wszystkie obserwatorami (tylko licza)")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("sloiki", 1, true) then wSpisie = wSpisie + 1 end end
@@ -367,6 +482,17 @@ _G.matches = { "", "regula usun kwiat paproci" }
 aliasy["^sloiki (.+)$"]()
 _G.matches = nil
 rowne(S.regulaDla("kwiat paproci"), nil, "sloiki regula usun kwiat paproci")
+-- bez "=": tak wpisal gracz 19.09.2026
+wyczysc()
+_G.matches = { "", "regula kwiat paproci 2" }
+aliasy["^sloiki (.+)$"]()
+_G.matches = nil
+rowne(S.regulaDla("kwiat paproci"), "2", "'sloiki regula kwiat paproci 2' (bez '=') tez dziala")
+wyczysc()
+_G.matches = { "", "regula kwiat paproci" }
+aliasy["^sloiki (.+)$"]()
+_G.matches = nil
+ok(tekstEkranu():find("sloiki regula [gatunek] = [nr]", 1, true) ~= nil, "'sloiki regula kwiat paproci' (bez sloika): podpowiedz skladni")
 S.ustawRegule("Kwiat paproci", "2")
 wyczysc()
 _G.matches = { "", "biezacy 3" }

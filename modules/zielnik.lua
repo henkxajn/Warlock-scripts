@@ -461,11 +461,40 @@ function Z.formaMnoga(wpis)
   return table.concat(slowa, " "), "regula"
 end
 
+-- Po liczebniku gra odmienia nazwe jak polszczyzna: 2-4 (22-24, 32-34...)
+-- daja mianownik ("34 czerwonozlote pozwijane kwiaty"), reszta dopelniacz
+-- ("50 czerwonozlotych pozwijanych kwiatow"). Tylko mianownik nadaje sie do
+-- "wez X ze sloika" - 19.09.2026 wieczorem zielnik zapamietal dopelniacz
+-- z "Bierzesz 50 ..." i przesyp wysylal "wez czerwonozlotych pozwijanych
+-- kwiatow" (Kwiat paproci) oraz "dlugich lisciastych roslin" (Paprotka).
+function Z.liczebnikMianownik(n)
+  n = tonumber(n)
+  if not n or n < 2 then return false end
+  local j, d = n % 10, n % 100
+  return j >= 2 and j <= 4 and not (d >= 12 and d <= 14)
+end
+
+-- Czy forma WYGLADA na mianownik liczby mnogiej: przymiotniki niemeskoosobowe
+-- koncza sie na -e (nigdy -ych/-ich = dopelniacz), a rzeczownik na
+-- samogloske (kwiaty, liscie, rosliny, nasiona; dopelniacz: kwiatow, roslin).
+function Z.mnogaWyglada(forma)
+  local slowa = {}
+  for w in txt.norm(forma or ""):gmatch("%S+") do slowa[#slowa + 1] = w end
+  if #slowa == 0 then return false end
+  for _, w in ipairs(slowa) do
+    if w:sub(-3) == "ych" or w:sub(-3) == "ich" then return false end
+  end
+  return slowa[#slowa]:sub(-1):match("[aeiouy]") ~= nil
+end
+
 -- Gra napisala liczbe mnoga ("dwa rozowe miesiste kwiaty") - zapamietaj przy
 -- wpisie, do ktorego pasuje (po temacie slow). Zwraca wpis albo nil.
-function Z.zapamietajMnoga(mnoga)
+-- ile = liczebnik sprzed nazwy; przy 5+ gra pisze dopelniacz - nie uczymy.
+function Z.zapamietajMnoga(mnoga, ile)
   mnoga = txt.clean(mnoga or "")
   if mnoga == "" then return nil end
+  if ile ~= nil and not Z.liczebnikMianownik(ile) then return nil end
+  if not Z.mnogaWyglada(mnoga) then return nil end
   local P = rawget(wl, "plecak")
   local pasuje = (P and P.taSamaNazwa) or lup_toSamo
   for _, w in ipairs(ziola:wszystko()) do
@@ -479,6 +508,21 @@ function Z.zapamietajMnoga(mnoga)
     end
   end
   return nil
+end
+
+-- Zapisane wczesniej dopelniacze (sprzed tej poprawki) wracaja do odmiany
+-- regulowej. Zwraca liczbe naprawionych wpisow. Wolane przy ladowaniu.
+function Z.naprawMnoga()
+  local n = 0
+  for _, w in ipairs(ziola:wszystko()) do
+    if (w.mnoga or "") ~= "" and not Z.mnogaWyglada(w.mnoga) then
+      w.mnoga = ""
+      ziola:zapisz(w)
+      n = n + 1
+    end
+  end
+  Z.naprawionoMnoga = n
+  return n
 end
 
 -- Jedna linia po ocenie. Cisza, gdy nic nowego - przy zbieraniu ziol "ocen"
@@ -1015,6 +1059,9 @@ wl.komenda{
     if Z.oczekuje then
       cecho("\n    czekam na ocene: " .. Z.oczekuje.biernik .. " (od " .. (os.time() - Z.oczekuje.kiedy) .. " s)")
     end
+    if (Z.naprawionoMnoga or 0) > 0 then
+      cecho("\n    liczba mnoga: przy ladowaniu wykreslilem " .. Z.naprawionoMnoga .. " dopelniaczy zapamietanych jako mnoga (np. 'kwiatow')")
+    end
     local Herb = rawget(_G, "Herb")
     if type(Herb) == "table" then
       cecho("\n    stary 'Zielnik nowy' w profilu: " .. (Herb.enabled and "WLACZONY (dubluje ocene!)" or "uspiony")
@@ -1043,6 +1090,8 @@ do
     end
   end
 end
+
+Z.naprawMnoga()
 
 if ziola:ile() == 0 and rawget(_G, "getMudletHomeDir") then
   local sciezka = getMudletHomeDir() .. "/zielnik_db.json"

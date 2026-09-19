@@ -38,11 +38,19 @@
 --
 -- Komendy: sloiki, sloiki regula [gatunek] = [sloik], sloiki regula reszta
 --   = [sloik], sloiki regula usun [gatunek], sloiki auto wl|wyl, sloiki
---   przesyp [co] z [A] do [B], sloiki wyzeruj [A], sloiki biezacy [A],
---   wl sloiki.
--- NIE SPRAWDZONE W GRZE (19.09.2026): czy "wez czerwonozlote pozwijane
--- kwiaty ze sloika" bierze wszystkie naraz (po analogii z lisciami - tak)
--- i czy "otworz czerwonawy sloik" jest przyjmowane (kolor jest w nazwie).
+--   przesyp [co] z [nr] do [nr], sloiki wyzeruj [nr], sloiki biezacy [nr],
+--   wl sloiki. W pomocy NIE piszemy "[A]"/"[B]" - gracz wpisal doslownie
+--   "z B do A" i do gry poszlo "otworz b sloik" (19.09.2026).
+-- SPRAWDZONE W GRZE 19.09.2026 wieczorem: "wez czerwonozlote pozwijane
+-- kwiaty ze sloika" bierze wszystkie sztuki naraz ("Bierzesz 50 ..."),
+-- "otworz drugi sloik" / "z drugiego sloika" dzialaja. Gdy sloik docelowy
+-- nie ma miejsca, gra wklada ile wejdzie ("Wkladasz 13 ...") i MILCZY
+-- o reszcie - zostaje w rekach; modul odklada ja do sloika zrodlowego
+-- (S.rozliczPrzesyp). Po liczebniku 5+ gra pisze DOPELNIACZ ("50
+-- czerwonozlotych pozwijanych kwiatow") - liczby mnogiej uczymy tylko
+-- z 2-4 (Z.zapamietajMnoga z liczebnikiem).
+-- NIE SPRAWDZONE: "otworz czerwonawy sloik" (oba sloiki gracza sa
+-- niebieskawe - adresuje je numerami, jak "ob drugi sloik").
 -- ---------------------------------------------------------------------------
 
 return function(wl)
@@ -67,6 +75,7 @@ S.PROGI = { 0.8, 0.9 }    -- ostrzezenia o zapelnieniu
 S.WAGA_DOMYSLNA_G = 8     -- waga ziola, ktorego zielnik jeszcze nie wazyl
 
 S.PORZADKOWE = { "", "drugi", "trzeci", "czwarty", "piaty", "szosty", "siodmy", "osmy" }
+S.ROZLICZ_PO_S = 8        -- ile czekac na odpowiedzi gry po przesypie, zanim rozliczymy, co wrocilo do rak
 
 -- ===========================================================================
 -- Baza
@@ -101,7 +110,7 @@ local function ustaw(klucz, wartosc)
 end
 
 S.ust = { auto = ust("auto", "0") == "1" }
-S.licznik = { schowane = 0, wysylek = 0, przesypan = 0, wlozone = 0, pelne = 0 }
+S.licznik = { schowane = 0, wysylek = 0, przesypan = 0, wlozone = 0, pelne = 0, zwroty = 0 }
 S.biezacy = ust("biezacy", "1")
 
 local function teraz() return os.date("%Y-%m-%d %H:%M") end
@@ -173,7 +182,13 @@ function S.sloik(spec)
       if p == s then id, przym = tostring(i), p end
     end
     if not id then
-      if not s:match("^[a-z%-]+$") then return nil, "kolor sloika to jedno slowo, np. czerwonawy" end
+      -- kolor to przymiotnik: co najmniej 3 litery, konczy sie na -y/-i
+      -- (czerwonawy, niebieskawy, zielonkawy). "b" i "a" z pomocy
+      -- ("z [A] do [B]") lecialy do gry jako "otworz b sloik" (19.09.2026).
+      if not s:match("^[a-z%-]+$") or #s < 3 or not s:match("[yi]$") then
+        return nil, "'" .. s .. "' to nie sloik - podaj numer 1-" .. #S.PORZADKOWE
+                    .. " (jak w 'ob drugi sloik') albo kolor, np. czerwonawy"
+      end
       id, przym = s, s
     end
   end
@@ -184,6 +199,17 @@ function S.sloik(spec)
     z = (przym == "" and "ze " or "z ") .. dop, do_ = "do " .. dop,
     opis = n and (id .. ". sloik") or (przym ~= "" and (przym .. " sloik") or "sloik"),
   }
+end
+
+-- Czy to sloik bez zgadywania: numer, porzadkowy albo kolor, ktory juz
+-- wystepuje w regulach lub liczniku.
+function S.znanySloik(spec)
+  local sl = S.sloik(spec)
+  if not sl then return nil end
+  if tonumber(sl.id) then return sl end
+  for _, r in ipairs(reguly:wszystko()) do if r.sloik == sl.id then return sl end end
+  for _, st in ipairs(stan:wszystko()) do if st.sloik == sl.id then return sl end end
+  return nil
 end
 
 -- Id sloika z opisu w linii gry ("otwartego szklanego niebieskawego sloika"):
@@ -381,12 +407,13 @@ function S.planPrzesypu(co, zA, doB)
     opis = table.concat(nazwy, ", ") .. ": " .. A.opis .. " -> " .. B.opis
           .. (#wpisy == 0 and "  (zielnik nie zna - nazwa wyslana doslownie)" or "")
   end
-  return komendy, opis
+  return komendy, opis, A, B
 end
 
 function S.przesyp(co, zA, doB)
-  local komendy, opis = S.planPrzesypu(co, zA, doB)
+  local komendy, opis, A, B = S.planPrzesypu(co, zA, doB)
   if not komendy then blad(opis) return false end
+  S.rozpocznijPrzesyp(A, B, komendy)
   for _, k in ipairs(komendy) do wyslij(k) end
   S.licznik.przesypan = S.licznik.przesypan + 1
   info(opis)
@@ -441,7 +468,7 @@ function S.rozbierzListe(tekst)
       local ile, nazwa = lup.ilosc(k)
       ile = ile or 1
       out[#out + 1] = { ile = ile, nazwa = txt.trim(nazwa) }
-      if ile >= 2 then Z.zapamietajMnoga(nazwa) end
+      if ile >= 2 then Z.zapamietajMnoga(nazwa, ile) end   -- 5+ to dopelniacz ("kwiatow") - zielnik odrzuci
     end
   end
   return out
@@ -460,9 +487,151 @@ local function ostrzezenie(s, przed, po)
   return false
 end
 
+-- ---------------------------------------------------------------------------
+-- Przesyp w toku. Gra odpowiada na "wez" liniami "Bierzesz ..." (to sloik A)
+-- i na "wloz" liniami "Wkladasz ..." (to sloik B) - oba sloiki nazywaja sie
+-- tak samo ("szklany niebieskawy sloik"), wiec bez kontekstu licznik
+-- ksiegowalby wszystko na biezacy. A gdy B przyjmie mniej, niz wzieto
+-- (19.09.2026: "Bierzesz 50 ... kwiatow", "Wkladasz 13 ..." - 37 zostalo
+-- w rekach, bez zadnego komunikatu), reszta wraca do A.
+-- ---------------------------------------------------------------------------
+
+local nrPrzesypu = 0
+S.wTrakcie = nil
+
+-- Klucz ziola w kontekscie: wpis zielnika (po temacie slow - "Bierzesz 50
+-- czerwonozlotych ..." i "Wkladasz 13 czerwonozlotych ..." to ten sam wpis),
+-- inaczej znormalizowana nazwa z linii.
+local function kluczZiola(nazwa)
+  local _, w = wagaZiola(nazwa)
+  if w then return w.klucz, w end
+  return txt.norm(nazwa), nil
+end
+
+-- komendy = plan z S.planPrzesypu; cele = do ktorego sloika idzie kazde
+-- "wloz" po kolei (plan "reszta" wklada najpierw do A, potem do B).
+function S.rozpocznijPrzesyp(A, B, komendy)
+  nrPrzesypu = nrPrzesypu + 1
+  local cele = {}
+  for _, k in ipairs(komendy or {}) do
+    if k:sub(1, 5) == "wloz " then
+      cele[#cele + 1] = (k:sub(-(#A.do_ + 1)) == " " .. A.do_) and A.id or B.id
+    end
+  end
+  S.wTrakcie = { nr = nrPrzesypu, A = A, B = B, cele = cele, wloz = #cele, odpowiedzi = 0,
+                 wzieto = {}, wlozono = {}, nazwy = {}, wpisy = {}, pelnyLinia = false, bledy = 0 }
+  local nr = nrPrzesypu
+  poCzasie(S.ROZLICZ_PO_S, function()
+    if S.wTrakcie and S.wTrakcie.nr == nr then S.rozliczPrzesyp() end
+  end)
+  return S.wTrakcie
+end
+
+local function oznaczPelny(id)
+  local s = S.stanSloika(id)
+  s.pelny = 1
+  local g = tonumber(s.gramy) or 0
+  local nauczony = nil
+  -- uczymy tylko z licznika liczonego od znanego stanu (19.09: sloik zaczety
+  -- w polowie dal "441 g", a po kilku wlozeniach "1879 g")
+  if (tonumber(s.pewny) or 0) == 1 and g >= S.LIMIT_G_MIN then
+    s.limit = math.floor(g)
+    ustaw("limit", math.floor(g))
+    nauczony = math.floor(g)
+  end
+  s.ostatni = teraz()
+  stan:zapisz(s)
+  S.licznik.pelne = S.licznik.pelne + 1
+  return s, nauczony
+end
+
+-- Co wzieto z A, a nie weszlo do B (ani nie wrocilo do A w planie "reszta"),
+-- odsylamy do A. Wolane, gdy przyszly odpowiedzi na wszystkie "wloz" albo
+-- po S.ROZLICZ_PO_S. Zwraca liczbe sztuk odeslanych.
+function S.rozliczPrzesyp()
+  local k = S.wTrakcie
+  if not k then return 0 end
+  if k.faza == "zwrot" then S.wTrakcie = nil return 0 end
+  local zwroty, nieznane, razem, czesciowo = {}, false, 0, false
+  for klucz, n in pairs(k.wzieto) do
+    local m = k.wlozono[klucz] or 0
+    if n > m then
+      local w = k.wpisy[klucz]
+      zwroty[#zwroty + 1] = { ile = n - m, wzieto = n, wlozono = m,
+                              nazwa = w and Z.formaMnoga(w) or k.nazwy[klucz] }
+      razem = razem + (n - m)
+      if not w then nieznane = true end
+      if m > 0 then czesciowo = true end
+    end
+  end
+  if #zwroty == 0 then S.wTrakcie = nil return 0 end
+  table.sort(zwroty, function(a, b) return a.nazwa < b.nazwa end)
+  -- B nie przyjal wszystkiego = pelny. Ale gdy NIC nie weszlo i gra nie
+  -- powiedziala "zbyt ciezka", to raczej nie zrozumiala "wloz ..." - B
+  -- zostaje bez zmian.
+  local nauczony
+  local pelny = czesciowo or k.pelnyLinia
+  if pelny then nauczony = select(2, oznaczPelny(k.B.id)) end
+  -- "wloz ziola" (wszystko z rak), gdy zielnik nie zna nazwy albo gdy
+  -- nazwa z planu wlasnie nie zadzialala - ta sama poszlaby w blad drugi raz
+  local komendy = { "otworz " .. k.A.mianownik }
+  if nieznane or not pelny then
+    komendy[#komendy + 1] = "wloz ziola " .. k.A.do_
+  else
+    for _, z in ipairs(zwroty) do komendy[#komendy + 1] = "wloz " .. z.nazwa .. " " .. k.A.do_ end
+  end
+  komendy[#komendy + 1] = "zamknij " .. k.A.mianownik
+  k.faza = "zwrot"
+  local nr = k.nr
+  poCzasie(S.ROZLICZ_PO_S, function()
+    if S.wTrakcie and S.wTrakcie.nr == nr then S.wTrakcie = nil end
+  end)
+  for _, c in ipairs(komendy) do wyslij(c) end
+  S.licznik.zwroty = (S.licznik.zwroty or 0) + 1
+  local opis = {}
+  for _, z in ipairs(zwroty) do opis[#opis + 1] = string.format("%d z %d %s", z.wlozono, z.wzieto, z.nazwa) end
+  local powod = pelny and (W.kz("uwaga") .. k.B.opis .. " PELNY<reset> - przyjal tylko " .. table.concat(opis, ", ")
+                           .. (nauczony and (" (pojemnosc zapamietana: " .. nauczony .. " g)") or ""))
+                or (W.kz("uwaga") .. k.B.opis .. " nie przyjal niczego<reset> (" .. table.concat(opis, ", ")
+                    .. ") - gra nie zrozumiala 'wloz ...'? sprawdz nazwe: zielnik")
+  info(powod .. "; " .. W.kz("wartosc") .. razem .. " szt.<reset> wraca do " .. k.A.opis)
+  cecho("          " .. W.kz("drugoplan") .. table.concat(komendy, "; ") .. "<reset>\n")
+  return razem
+end
+
+-- Ktory sloik dostal to "Wkladasz"/"zbyt ciezka": w przesypie kolejne "wloz"
+-- z planu, w fazie zwrotu A, poza przesypem - z opisu (kolor) albo biezacy.
+local function celWlozenia(opisSloika)
+  local k = S.wTrakcie
+  if k and k.faza == "zwrot" then return k.A.id end
+  if k and k.cele[1] then return table.remove(k.cele, 1) end
+  return S.idZOpisu(opisSloika)
+end
+
+local function odpowiedzWPrzesypie()
+  local k = S.wTrakcie
+  if not k or k.faza == "zwrot" then return end
+  k.odpowiedzi = k.odpowiedzi + 1
+  if k.odpowiedzi >= k.wloz then S.rozliczPrzesyp() end
+end
+
+-- "Wez co?", "Wloz co do czego?", "Co chcesz otworzyc?" - poza przesypem
+-- nic nie znacza; w przesypie to znak, ze gra nie zrozumiala ktorejs komendy.
+function S.niezrozumiane(odpowiedz)
+  local k = S.wTrakcie
+  if not k then return false end
+  k.bledy = k.bledy + 1
+  if k.bledy == 1 then
+    info(W.kz("uwaga") .. "gra nie zrozumiala komendy z przesypu<reset> ('" .. txt.clean(odpowiedz)
+         .. "') - sprawdz nazwe ziola (zielnik) i numer sloika (ob drugi sloik)")
+  end
+  return true
+end
+
 -- "Wkladasz X, Y i Z do otwartego szklanego niebieskawego sloika."
 function S.wlozono(lista, opisSloika)
-  local id = S.idZOpisu(opisSloika)
+  local k = S.wTrakcie
+  local id = celWlozenia(opisSloika)
   local s = S.stanSloika(id)
   local przed = tonumber(s.gramy) or 0
   local dodaneG, dodaneN = 0, 0
@@ -470,6 +639,10 @@ function S.wlozono(lista, opisSloika)
     local g = wagaZiola(r.nazwa)
     dodaneG = dodaneG + g * r.ile
     dodaneN = dodaneN + r.ile
+    if k and k.faza ~= "zwrot" then
+      local klucz = kluczZiola(r.nazwa)
+      k.wlozono[klucz] = (k.wlozono[klucz] or 0) + r.ile
+    end
   end
   s.ile = (tonumber(s.ile) or 0) + dodaneN
   s.gramy = przed + dodaneG
@@ -477,17 +650,26 @@ function S.wlozono(lista, opisSloika)
   stan:zapisz(s)
   S.licznik.wlozone = S.licznik.wlozone + dodaneN
   ostrzezenie(s, przed, s.gramy)
+  odpowiedzWPrzesypie()
   return s, dodaneN, dodaneG
 end
 
 -- "Bierzesz X, Y i Z z otwartego szklanego niebieskawego sloika."
 function S.wyjeto(lista, opisSloika)
-  local id = S.idZOpisu(opisSloika)
+  local k = S.wTrakcie
+  if k and k.faza == "zwrot" then k = nil end
+  local id = k and k.A.id or S.idZOpisu(opisSloika)
   local s = S.stanSloika(id)
   local n, g = 0, 0
   for _, r in ipairs(S.rozbierzListe(lista)) do
     n = n + r.ile
     g = g + wagaZiola(r.nazwa) * r.ile
+    if k then
+      local klucz, w = kluczZiola(r.nazwa)
+      k.wzieto[klucz] = (k.wzieto[klucz] or 0) + r.ile
+      k.nazwy[klucz] = r.nazwa
+      k.wpisy[klucz] = w
+    end
   end
   s.ile = math.max((tonumber(s.ile) or 0) - n, 0)
   s.gramy = math.max((tonumber(s.gramy) or 0) - g, 0)
@@ -503,27 +685,22 @@ end
 -- w rekach. Pojemnosc uczymy z licznika, jesli wyglada wiarygodnie
 -- (>= 60 % domyslnej - inaczej licznik byl zerowany w polowie).
 function S.pelny(coNieWeszlo, opisSloika)
-  local id = S.idZOpisu(opisSloika)
-  local s = S.stanSloika(id)
-  s.pelny = 1
+  local k = S.wTrakcie
+  local wPrzesypie = k ~= nil and k.faza ~= "zwrot"
+  local id = celWlozenia(opisSloika)
+  local s, nauczony = oznaczPelny(id)
   local g = tonumber(s.gramy) or 0
-  local nauczony = nil
-  -- uczymy tylko z licznika liczonego od znanego stanu (19.09: sloik zaczety
-  -- w polowie dal "441 g", a po kilku wlozeniach "1879 g")
-  if (tonumber(s.pewny) or 0) == 1 and g >= S.LIMIT_G_MIN then
-    s.limit = math.floor(g)
-    ustaw("limit", math.floor(g))
-    nauczony = math.floor(g)
-  end
-  s.ostatni = teraz()
-  stan:zapisz(s)
-  S.licznik.pelne = S.licznik.pelne + 1
   local sl = S.sloik(id)
   local licznik = (tonumber(s.pewny) or 0) == 1 and string.format("%d ziol, ~%d g", s.ile, g)
                   or string.format("od ostatniego zerowania %d ziol, ~%d g - licznik niepelny", s.ile, g)
   info(W.kz("uwaga") .. (sl and sl.opis or id) .. " PELNY<reset> (" .. licznik .. ")"
        .. (nauczony and (" - pojemnosc zapamietana: " .. nauczony .. " g") or "")
-       .. "; " .. W.kz("wartosc") .. txt.clean(coNieWeszlo) .. "<reset> masz w rekach - wloz do innego sloika")
+       .. "; " .. W.kz("wartosc") .. txt.clean(coNieWeszlo) .. "<reset> masz w rekach - "
+       .. (wPrzesypie and ("odkladam do " .. k.A.opis) or "wloz do innego sloika"))
+  if wPrzesypie then
+    k.pelnyLinia = true
+    odpowiedzWPrzesypie()
+  end
   return s, nauczony
 end
 
@@ -536,7 +713,7 @@ function S.zPojemnika(r)
   local n, g = 0, 0
   for _, rz in ipairs(r.rzeczy or {}) do
     local ile = rz.ile or 1
-    if ile >= 2 then Z.zapamietajMnoga(rz.nazwa) end
+    if ile >= 2 then Z.zapamietajMnoga(rz.nazwa, ile) end
     n = n + ile
     g = g + wagaZiola(rz.nazwa) * ile
   end
@@ -623,8 +800,8 @@ function S.pokaz()
     end
   end
   K.pusta()
-  K.akapit("sloiki auto wl|wyl - sam chowa znaleziska wg regul;  sloiki przesyp [co] z [A] do [B] - [co]: gatunek, wszystko, reszta;  "
-           .. "sloiki wyzeruj [A];  sloiki biezacy [A]", 2)
+  K.akapit("sloiki auto wl|wyl - sam chowa znaleziska wg regul;  sloiki przesyp [co] z [nr] do [nr] - [co]: gatunek, wszystko, reszta;  "
+           .. "sloiki wyzeruj [nr];  sloiki biezacy [nr];  nr sloika: 1-8 jak w 'ob drugi sloik' albo kolor", 2)
   K.stopka()
 end
 
@@ -655,6 +832,17 @@ function S.komenda(arg)
     info((g == "reszta" and "reszta" or S.nazwaGatunku(gat)) .. " -> " .. W.kz("gatunek") .. s.opis .. "<reset>  (zapamietane)")
     return
   end
+  -- sloiki regula kwiat paproci 2 (bez "=": ostatnie slowo to sloik) - tak
+  -- wpisal gracz 19.09.2026 i dostal "nie rozumiem"
+  -- Bez "=" ostatnie slowo musi byc numerem, porzadkowym albo kolorem juz
+  -- uzywanym - "regula kwiat paproci" nie moze zrobic z "paproci" koloru.
+  local reszta = arg:match("^regula%s+(.+)$")
+  if reszta then
+    local gat2, sl2 = reszta:match("^(.-)%s+(%S+)$")
+    if gat2 and gat2 ~= "" and S.znanySloik(sl2) then S.komenda("regula " .. gat2 .. " = " .. sl2) return end
+    blad("sloiki regula [gatunek] = [nr]  - np. sloiki regula kwiat paproci = 2")
+    return
+  end
 
   -- sloiki auto wl|wyl
   local tryb = low:match("^auto%s*(%a*)$")
@@ -667,15 +855,15 @@ function S.komenda(arg)
     return
   end
 
-  -- sloiki przesyp [co] z [A] do [B]
+  -- sloiki przesyp [co] z [nr] do [nr]
   local co, a, b = arg:match("^przesyp%s+(.-)%s+ze?%s+(.-)%s+do%s+(.+)$")
   if co then S.przesyp(co, a, b) return end
   if low:match("^przesyp") then
-    blad("sloiki przesyp [co] z [A] do [B]  - np. sloiki przesyp kwiat paproci z 1 do 2")
+    blad("sloiki przesyp [co] z [nr] do [nr]  - np. sloiki przesyp kwiat paproci z 1 do 2")
     return
   end
 
-  -- sloiki wyzeruj [A]
+  -- sloiki wyzeruj [nr]
   cel = arg:match("^wyzeruj%s+(.+)$")
   if cel then
     local s, err = S.wyzeruj(cel)
@@ -684,7 +872,7 @@ function S.komenda(arg)
     return
   end
 
-  -- sloiki biezacy [A]
+  -- sloiki biezacy [nr]
   cel = arg:match("^biezacy%s+(.+)$")
   if cel then
     local s, err = S.sloik(cel)
@@ -731,6 +919,14 @@ trigger{
   sample = "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.",
   code = function() S.sloikiWyjete() end,
 }
+-- Odpowiedzi gry "nie rozumiem" - znacza cos tylko w trakcie przesypu.
+-- "[?]" to ten sam znak, co "?" z odwrotnym ukosnikiem, ale bez ucieczki.
+trigger{
+  path = "/nowe/sloiki/niezrozumiane", name = "sloiki-niezrozumiane", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*(Wez co|Wloz co do czego|Co chcesz otworzyc|Zamknij co)[?]$" } },
+  sample = "> Wloz co do czego?",
+  code = function() S.niezrozumiane(matches[2]) end,
+}
 trigger{
   path = "/nowe/sloiki/pelny", name = "sloiki-pelny", active = true, obserwator = true,
   patterns = { { "regex", "^[> ]*\\t?(.+) jest zbyt ciezk\\w+ i nie wejdzie do otwartego (.+ sloika)\\.$" } },
@@ -751,9 +947,9 @@ wl.komenda{
     { "sloiki regula reszta = [sloik]",    "wszystko bez wlasnej reguly - do tego sloika" },
     { "sloiki regula usun [gatunek]",      "zdejmij regule" },
     { "sloiki auto wl|wyl",                "po znalezisku sam wysyla otworz/wloz/zamknij do sloika z reguly" },
-    { "sloiki przesyp [co] z [A] do [B]",  "przeloz [co] (gatunek / wszystko / reszta) ze sloika A do B - jedna komenda" },
-    { "sloiki wyzeruj [A]",                "wyzeruj licznik sloika (np. po sprzedazy)" },
-    { "sloiki biezacy [A]",                "ktory sloik liczyc, gdy gra pisze tylko 'sloik'" },
+    { "sloiki przesyp [co] z [nr] do [nr]", "przeloz [co] (gatunek / wszystko / reszta) z jednego sloika do drugiego; nr 1-8 jak w 'ob drugi sloik' albo kolor" },
+    { "sloiki wyzeruj [nr]",               "wyzeruj licznik sloika (np. po sprzedazy)" },
+    { "sloiki biezacy [nr]",               "ktory sloik liczyc, gdy gra pisze tylko 'sloik'" },
   },
   code = function() S.komenda(matches[2]) end,
 }
@@ -763,8 +959,12 @@ wl.komenda{
   code = function()
     wl.info(string.format("sloiki: auto %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s",
       S.ust.auto and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy)))
-    cecho(string.format("\n    ta sesja: schowane %d (wysylek %d), przesypan %d, policzone wlozenia %d, pelne sloiki %d, przesuniec numeracji %d, w kolejce %d\n",
-      S.licznik.schowane, S.licznik.wysylek, S.licznik.przesypan, S.licznik.wlozone, S.licznik.pelne, S.licznik.przesuniec or 0, #S.kolejka))
+    cecho(string.format("\n    ta sesja: schowane %d (wysylek %d), przesypan %d (zwrotow do sloika zrodlowego %d), policzone wlozenia %d, pelne sloiki %d, przesuniec numeracji %d, w kolejce %d\n",
+      S.licznik.schowane, S.licznik.wysylek, S.licznik.przesypan, S.licznik.zwroty or 0, S.licznik.wlozone, S.licznik.pelne, S.licznik.przesuniec or 0, #S.kolejka))
+    if S.wTrakcie then
+      cecho(string.format("    przesyp w toku: %s -> %s, faza %s, odpowiedzi %d/%d\n",
+        S.wTrakcie.A.opis, S.wTrakcie.B.opis, S.wTrakcie.faza or "wez/wloz", S.wTrakcie.odpowiedzi, S.wTrakcie.wloz))
+    end
   end,
 }
 

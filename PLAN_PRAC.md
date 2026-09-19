@@ -384,7 +384,7 @@ modułu i w MANUAL.md „Słoiki"):
    kolejka opróżniana po 0,5 s (`tempTimer` przez `wl.remember`), komendy
    pogrupowane po słoiku (paprotka + kwiat = dwie grupy, każdy słoik otwarty
    raz). Szukanie zostaje ręczne.
-2. **`sloiki przesyp [co] z [A] do [B]`** — `planPrzesypu` składa
+2. **`sloiki przesyp [co] z [nr] do [nr]`** — `planPrzesypu` składa
    `otworz A; wez <mnoga> z A; zamknij A; otworz B; wloz <mnoga> do B;
    zamknij B`; `[co]` = gatunek / nazwa / `wszystko` / `reszta`. Liczba
    mnoga: `Z.formaMnoga` (forma z gry, jeśli ją widzieliśmy — „dwa poduszkowate
@@ -399,8 +399,40 @@ modułu i w MANUAL.md „Słoiki"):
    przelicza od zera.
 
 Adresowanie: `1`–`8` (`drugi sloik` / `drugiego sloika`), `sloik` = 1,
-przymiotnik koloru. **Pułapka:** `<-` w `cecho` to znacznik koloru — opis
-wysyłki zjadał połowę linii; strzałki tylko `->`.
+przymiotnik koloru (≥ 3 litery, na `-y`/`-i`; **nie** litery `a`/`b` —
+gracz wpisał `z B do A` jak w pomocy i do gry poszło `otworz b sloik`).
+**Pułapka:** `<-` w `cecho` to znacznik koloru — opis wysyłki zjadał połowę
+linii; strzałki tylko `->`.
+
+**Pierwszy przesyp w grze (log 19.09 21:49–22:03) — trzy usterki, naprawione
+tej samej nocy:**
+
+1. `Bierzesz 50 czerwonozlotych pozwijanych kwiatow` → `Z.zapamietajMnoga`
+   zapisało **dopełniacz** jako liczbę mnogą (gra odmienia po liczebniku jak
+   polszczyzna: 2–4 mianownik, 5+ dopełniacz) i drugi przesyp wysłał `wez
+   czerwonozlotych pozwijanych kwiatow`. Teraz: nauka tylko po liczebniku
+   2–4 (`Z.liczebnikMianownik`), forma musi wyglądać na mianownik
+   (`Z.mnogaWyglada`: bez `-ych/-ich`, rzeczownik na samogłoskę),
+   `Z.naprawMnoga()` przy starcie wykreśla zepsute wpisy (w bazie były dwa:
+   kwiat paproci i paprotka).
+2. `sloiki przesyp kwiat paproci z B do A` — litery z pomocy (`[A]`/`[B]`)
+   przeszły jako „kolor" → `otworz b sloik` → „Co chcesz otworzyc?". Teraz
+   `S.sloik` odrzuca to z podpowiedzią, pomoc mówi `[nr]`.
+3. `wloz … do drugiego sloika` → `Wkladasz 13 …` — drugi słoik był pełny,
+   gra włożyła 13 z 50 i **o reszcie nie powiedziała nic** (37 zostało w
+   rękach; gracz ratował się `/slo`). Teraz przesyp ma **kontekst**
+   (`S.wTrakcie`, `S.rozpocznijPrzesyp`): `Bierzesz` księguje się na słoik
+   źródłowy, `Wkladasz`/„zbyt ciezka" na docelowy (kolejne `wloz` z planu —
+   oba słoiki nazywają się tak samo), po ostatniej odpowiedzi (albo po 8 s)
+   `S.rozliczPrzesyp` odsyła różnicę do źródłowego (`otworz A; wloz <mnoga>
+   do A; zamknij A`), docelowy dostaje PELNY + naukę pojemności; gdy nic nie
+   weszło i nie było „zbyt ciezka" — `wloz ziola` i podpowiedź, że gra nie
+   zrozumiała nazwy. Nowy trigger-obserwator `sloiki-niezrozumiane` („Wez
+   co?", „Wloz co do czego?", „Co chcesz otworzyc?", „Zamknij co?") ostrzega
+   tylko w trakcie przesypu. Dodatkowo `sloiki regula kwiat paproci 2` (bez
+   `=`) przechodzi, gdy ostatnie słowo to numer / znany kolor.
+   Potwierdzone w grze: `wez <mnoga> ze sloika` bierze wszystko naraz,
+   `otworz drugi sloik` działa; kolor nadal nie sprawdzony (oba niebieskawe).
 
 **Do sprawdzenia w grze** (log po `reload`): „(sloiki) X -> 2. sloik" po
 znalezisku przy `sloiki auto wl`; czy gra przyjmuje `wez czerwonozlote
@@ -1322,11 +1354,13 @@ z paprotką w kilku słoikach; księżyc w pełni wschodzi co dobę później
 Pierwsze kroki następnej sesji:
 
 1. **Logi z 20–21.09** — szukać: `(sloiki)` po `sloiki auto wl` (jeśli
-   użytkownik włączył), wynik `sloiki przesyp …` (czy gra przyjęła `wez
-   czerwonozlote pozwijane kwiaty ze sloika` i `otworz czerwonawy sloik`),
-   `bez-kwiatu` w `wl kalendarz`, „liczniki przesuniete", zdania słońca
-   z lasu w `wl kalendarz` (licznik slonce), ramka pełni 21.09 z oknami
-   19:15…; `kalendarz okna` — czy linie mieszczą się w oknie.
+   użytkownik włączył), wynik `sloiki przesyp …` **po poprawkach z nocy
+   19/20.09** (sekcja 2p: czy „… PELNY - przyjal tylko N z M; K szt. wraca
+   do 1. sloik" i zwrot zadziałał; czy `otworz czerwonawy sloik` przyjęte,
+   jeśli kupił kolorowy), `bez-kwiatu` w `wl kalendarz`, „liczniki
+   przesuniete", zdania słońca z lasu w `wl kalendarz` (licznik slonce),
+   ramka pełni 21.09 z oknami 19:15…; `kalendarz okna` — czy linie mieszczą
+   się w oknie. `wl zielnik` powinno pokazać „wykreslilem 2 dopelniaczy".
 2. **Sortowanie kwiatów z 6 słoików** — użytkownik nie zrobił tego jeszcze
    (`sloiki przesyp kwiat paproci z 1 do 2` itd.); zaproponować słoik innego
    koloru i `zielnik auto nowe`.
