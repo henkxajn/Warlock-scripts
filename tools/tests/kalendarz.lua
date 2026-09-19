@@ -537,16 +537,24 @@ K.stan.alarmy = {}
 while K.sezony[#K.sezony] and K.sezony[#K.sezony].sezon == "jesien" do K.sezony[#K.sezony] = nil end
 rowne(K.sezon(K.dzienAbs(273, 112)), "lato", "DOY 112 to lato")
 local zk = K.zachodKsiezyca(t0)
-ok(zk.szacunek and zk.godzina == K.KSIEZYC_ZACHOD_DOMYSLNY, "bez obserwacji: zachod ksiezyca = szacunek 02:15")
+ok(zk.szacunek and zk.godzina == K.KSIEZYC_ZACHOD_DOMYSLNY, "bez obserwacji: zachod ksiezyca = szacunek (informacyjnie)")
+local gr = K.graniceKwiatu()
+ok(gr.od == 21 and gr["do"] == 2.75 and #gr.bezKwiatu == 0, "bez obserwacji: okno 21:00-02:45 gry (trzy noce 19.09)")
 local tP = unixCEST(2026, 9, 19, 9, 0, 0)
 local okna, pel = K.oknaKwiatu(tP)
 rowne(pel.dni, 4, "pelnia 19.09 trwa 4 doby gry")
 rowne(#okna, 5, "5 okien: koncowka pierwszej nocy + 4 wieczory")
-rowne(hhmmCEST(okna[1].od) .. "-" .. hhmmCEST(okna[1]["do"]), "09:20-09:31", "okno 0: od polnocy pelni do zachodu ksiezyca (02:15 gry = 11 min)")
+rowne(hhmmCEST(okna[1].od) .. "-" .. hhmmCEST(okna[1]["do"]), "09:20-09:34", "okno 0: od polnocy pelni do 02:45 gry (13,75 min)")
 rowne(okna[1].noc, 0, "...to koncowka nocy, w ktorej pelnia sie zaczyna")
-rowne(hhmmCEST(okna[2].od) .. "-" .. hhmmCEST(okna[2]["do"]), "11:00-11:31", "okno 1: zachod slonca 20:00 (11:00) - zachod ksiezyca 02:15 (11:31)")
-rowne(hhmmCEST(okna[5].od) .. "-" .. hhmmCEST(okna[5]["do"]), "17:00-17:20", "okno 4: ostatni wieczor konczy sie z pelnia (17:20), nie z ksiezycem")
-ok(K.oknaTekst(okna):match("^sob 09:20%-09:31, 11:00%-11:31, ") ~= nil, "tekst okien: dzien tygodnia raz, potem same godziny: " .. K.oknaTekst(okna))
+rowne(hhmmCEST(okna[2].od) .. "-" .. hhmmCEST(okna[2]["do"]), "11:05-11:34", "okno 1: 21:00 gry (11:05) - 02:45 gry (11:34)")
+rowne(hhmmCEST(okna[5].od) .. "-" .. hhmmCEST(okna[5]["do"]), "17:05-17:20", "okno 4: ostatni wieczor konczy sie z pelnia (17:20)")
+ok(K.oknaTekst(okna):match("^sob 09:20%-09:34, 11:05%-11:34, ") ~= nil, "tekst okien: dzien tygodnia raz, potem same godziny: " .. K.oknaTekst(okna))
+-- numer nocy
+rowne(K.nocPelni(tP + 25 * 60), 0, "09:25 = noc 0 (poranek pierwszego dnia)")
+rowne(K.nocPelni(unixCEST(2026, 9, 19, 11, 20, 0)), 1, "11:20 (22:00 gry pierwszego dnia) = noc 1")
+rowne(K.nocPelni(unixCEST(2026, 9, 19, 11, 40, 0)), 1, "11:40 (02:00 gry drugiego dnia) = tez noc 1")
+rowne(K.nocPelni(unixCEST(2026, 9, 19, 13, 0, 0)), 2, "13:00 (18:00 gry drugiego dnia) = noc 2")
+rowne(K.nocPelni(unixCEST(2026, 9, 18, 12, 0, 0)), nil, "poza pelnia: nil")
 local tW = unixCEST(2026, 9, 19, 11, 10, 0)
 local okno2, nast = K.oknoTeraz(tW)
 ok(okno2 and okno2.noc == 1 and nast and nast.noc == 2, "11:10: jestesmy w oknie 1, nastepne to 2")
@@ -554,11 +562,11 @@ ok(#K.oknaKwiatu(tW) == 4, "o 11:10 okno 0 juz minelo - zostaja 4")
 -- podpowiedzi: raz na okno i rodzaj
 wypisane = {}
 ok(K.podpowiedzKwiatu("tuz nad zachodnim", tW) ~= nil, "ksiezyc widoczny w oknie -> 'SZUKAJ PAPROTKI'")
-ok(table.concat(wypisane):find("SZUKAJ PAPROTKI", 1, true) ~= nil and table.concat(wypisane):find("11:31", 1, true) ~= nil, "...z koncem okna 11:31")
+ok(table.concat(wypisane):find("SZUKAJ PAPROTKI", 1, true) ~= nil and table.concat(wypisane):find("11:34", 1, true) ~= nil, "...z koncem okna 11:34")
 rowne(K.podpowiedzKwiatu("wysoko nad poludniowym", tW + 60), nil, "...drugi raz w tym samym oknie: cisza")
 wypisane = {}
 ok(K.podpowiedzKwiatu("za horyzontem", tW + 1500) ~= nil, "ksiezyc schowany w pelnie -> podpowiedz z nastepnym oknem")
-ok(table.concat(wypisane):find("13:00%-13:31") ~= nil, "...nastepne okno 13:00-13:31")
+ok(table.concat(wypisane):find("13:05%-13:34") ~= nil, "...nastepne okno 13:05-13:34")
 rowne(K.podpowiedzKwiatu("za horyzontem", tW + 1600), nil, "...i tylko raz")
 rowne(K.podpowiedzKwiatu("za horyzontem", unixCEST(2026, 9, 18, 12, 0, 0)), nil, "poza pelnia: zadnych podpowiedzi")
 -- kwiat: licznik, obserwacja, pierwszy tej nocy
@@ -580,6 +588,30 @@ ok(not zk.szacunek and math.abs(zk.godzina - (1.5 + 2.6667) / 2) < 0.01, "zachod
 ok(zk.zrodlo:find("obserwacji w pelnie", 1, true) ~= nil, "...zrodlo: obserwacje w pelnie")
 K.poPolozeniu("tuz nad zachodnim", "x", unixCEST(2026, 9, 19, 11, 20, 0))
 rowne(K.zachodKsiezyca(noc + 200 * 5).godzina, zk.godzina, "polozenie wieczorem (20:xx) nie zmienia godziny zachodu nad ranem")
+-- kwiat poszerza okno: wieczorem o 20:30 -> od 20:30; nad ranem o 03:10 -> do 03:10
+local noc2 = K.startDoby(pel.odAbs + 1)
+K.poKwiecie("x", noc2 - 3.5 * 300)         -- 20:30 gry poprzedniego dnia
+gr = K.graniceKwiatu()
+ok(math.abs(gr.od - 20.5) < 0.02 and gr.zrodloOd:find("kwiat 20:30", 1, true) ~= nil, "kwiat o 20:30 przesuwa poczatek okna na 20:30")
+K.poKwiecie("x", noc2 + 3 * 300 + 10 * 5)  -- 03:10
+gr = K.graniceKwiatu()
+ok(math.abs(gr["do"] - 3.1667) < 0.02 and gr.zrodloDo:find("kwiat 03:10", 1, true) ~= nil, "kwiat o 03:10 przesuwa koniec okna na 03:10 (do=" .. tostring(gr["do"]) .. ", zrodlo=" .. tostring(gr.zrodloDo) .. ")")
+K.poKwiecie("x", noc2 + 1 * 300)           -- 01:00: w srodku, nic nie zmienia
+gr = K.graniceKwiatu()
+ok(math.abs(gr.od - 20.5) < 0.02 and math.abs(gr["do"] - 3.1667) < 0.02, "kwiat w srodku okna nic nie zmienia")
+-- paprotka bez kwiatu: zapis po chwili, jesli kwiat nie przyszedl
+local tPap = noc2 + 3 * 300 + 30 * 5       -- 03:30
+local rek = K.poPaprotce("Znajdujesz dluga lisciasta rosline.", tPap)
+ok(rek ~= nil, "paprotka w pelnie: czeka na kwiat")
+rowne(K.rozstrzygnijPaprotke(rek), "bez-kwiatu", "  ...bez kwiatu po chwili -> obserwacja 'bez-kwiatu'")
+rowne(K.rozstrzygnijPaprotke(rek), nil, "  ...rozstrzygana raz")
+gr = K.graniceKwiatu()
+ok(#gr.bezKwiatu == 1 and math.abs(gr.bezKwiatu[1] - 3.5) < 0.02, "  ...widoczna w granicach jako 03:30")
+ok(math.abs(gr["do"] - 3.1667) < 0.02, "  ...ale okna nie zweza (tylko do wgladu)")
+local rek2 = K.poPaprotce("Znajdujesz dluga lisciasta rosline.", noc2 + 300)
+K.poKwiecie("x", noc2 + 300 + 1)
+rowne(K.rozstrzygnijPaprotke(rek2), "kwiat", "paprotka, po ktorej przyszedl kwiat: nie jest 'bez kwiatu'")
+rowne(K.poPaprotce("x", unixCEST(2026, 9, 18, 12, 0, 0)), nil, "paprotka poza pelnia: nic")
 wypisane = {}
 K.poKwiecie("x", unixCEST(2026, 9, 18, 12, 0, 0))
 ok(table.concat(wypisane):find("POZA przewidywana pelnia", 1, true) ~= nil, "kwiat poza pelnia z modelu: ostrzezenie")
@@ -589,7 +621,7 @@ wypisane = {}
 K.alarmPelni("zegar", tP + 30 * 60)
 local ramka = table.concat(wypisane)
 ok(ramka:find("SZUKAJ PAPROTKI", 1, true) ~= nil and ramka:find("szukaj kwiatu paproci", 1, true) == nil, "ramka: 'SZUKAJ PAPROTKI', bez zlej komendy")
-ok(ramka:find("okna", 1, true) ~= nil and ramka:find("11:00%-11:3%d") ~= nil, "ramka: lista okien w czasie realnym (zachod ksiezyca juz z obserwacji)")
+ok(ramka:find("okna", 1, true) ~= nil and ramka:find("11:0%d%-11:3%d") ~= nil, "ramka: lista okien w czasie realnym (poczatek juz z kwiatu o 20:30)")
 -- alarm okna z tyku: 5 min przed, na start, przy zamknieciu - kazdy raz
 K.stan.alarmy = {}
 local okno1 = select(2, K.oknoTeraz(tP + 30 * 60))   -- nastepne po koncowce nocy 0 = noc 1 (11:00)
@@ -619,7 +651,7 @@ wypisane = {}
 aliasy["^kalendarz okna$"]()
 local lo = table.concat(wypisane)
 ok(lo:find("K W I A T   P A P R O C I", 1, true) ~= nil or lo:find("KWIAT PAPROCI", 1, true) ~= nil, "kalendarz okna: naglowek")
-ok(lo:find("noc 1", 1, true) ~= nil and lo:find("zachod ksiezyca", 1, true) ~= nil, "  ...lista nocy i zachod ksiezyca")
+ok(lo:find("noc 1", 1, true) ~= nil and lo:find("20:30 czasu gry", 1, true) ~= nil and lo:find("bez kwiatu", 1, true) ~= nil, "  ...lista nocy, granice godzin (od 20:30 z kwiatu) i paprotki bez kwiatu")
 zaSzerokie = 0
 for _, s2 in ipairs(wypisane) do
   for l in tostring(s2):gmatch("[^\n]+") do

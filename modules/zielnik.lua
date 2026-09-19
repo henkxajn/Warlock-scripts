@@ -277,6 +277,13 @@ function Z.znaleziono(biernik, opcje)
     end)
   end
 
+  -- Paprotka w pelnie: kalendarz zapisze, czy przyszla z kwiatem (dowod
+  -- negatywny na okno kwiatu paproci).
+  if not opcje.kwiat and txt.norm(wpis.gatunek or ""):find("paprotk", 1, true) then
+    local Kal = rawget(wl, "kalendarz")
+    if Kal and Kal.poPaprotce then pcall(Kal.poPaprotce, opcje.linia or ("Znajdujesz " .. biernik .. ".")) end
+  end
+
   -- Sloiki (modules/sloiki.lua): schowaj znalezisko do wlasciwego sloika.
   local S = rawget(wl, "sloiki")
   if S and S.poZnalezieniu then pcall(S.poZnalezieniu, biernik, wpis) end

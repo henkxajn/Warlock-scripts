@@ -268,22 +268,37 @@ ok(tekstEkranu():find("~8%d%%") ~= nil and tekstEkranu():find("wez pod reke nast
 wyczysc()
 S.wlozono("dluga lisciasta rosline", "szklanego niebieskawego sloika")
 rowne(tekstEkranu(), "", "  ...kolejne wlozenie ponizej 90 %: cisza")
--- pelny
+-- pelny przy liczniku NIEPEWNYM (zaczetym w polowie sloika - 19.09 dalo "441 g"): bez nauki
 wyczysc()
-st1 = S.stanSloika("1"); st1.gramy = 668; st1.ile = 66; S.stan:zapisz(st1)
+st1 = S.stanSloika("1"); st1.gramy = 668; st1.ile = 66; st1.pewny = 0; S.stan:zapisz(st1)
 odpalTrigger("sloiki-pelny",
   "> \tDluga lisciasta roslina jest zbyt ciezka i nie wejdzie do otwartego szklanego niebieskawego sloika.",
   { "", "Dluga lisciasta roslina", "szklanego niebieskawego sloika" })
 st = S.stanSloika("1")
 rowne(st.pelny, 1, "'zbyt ciezka': sloik oznaczony jako pelny")
-rowne(st.limit, 668, "  ...pojemnosc nauczona z licznika (668 g)")
+rowne(st.limit, 0, "  ...licznik niepewny: pojemnosci NIE uczy")
+ok(tekstEkranu():find("licznik niepelny", 1, true) ~= nil, "  ...i mowi, ze licznik niepelny")
+-- pelny przy liczniku PEWNYM (po ob sloik / wyzerowaniu): uczy
+S.wyzeruj("1")
+st1 = S.stanSloika("1"); st1.gramy = 668; st1.ile = 66; S.stan:zapisz(st1)
+rowne(st1.pewny, 1, "po wyzerowaniu licznik jest pewny")
+wyczysc()
+odpalTrigger("sloiki-pelny",
+  "> \tDluga lisciasta roslina jest zbyt ciezka i nie wejdzie do otwartego szklanego niebieskawego sloika.",
+  { "", "Dluga lisciasta roslina", "szklanego niebieskawego sloika" })
+st = S.stanSloika("1")
+rowne(st.limit, 668, "  ...pojemnosc nauczona z pewnego licznika (668 g)")
 rowne(S.limit(S.stanSloika("2")), 668, "  ...i obowiazuje tez dla innych sloikow")
 ok(tekstEkranu():find("PELNY", 1, true) ~= nil and tekstEkranu():find("Dluga lisciasta roslina", 1, true) ~= nil
    and tekstEkranu():find("masz w rekach", 1, true) ~= nil, "  ...komunikat: PELNY, co nie weszlo, gdzie to jest")
--- pelny przy zerowym liczniku (np. po reload): bez nauki
+-- pewny licznik, ale za malo (441 g jak 19.09): to niedoliczony sloik, nie pojemnosc
 S.wyzeruj("2"); S.biezacy = "2"
+st1 = S.stanSloika("2"); st1.gramy = 441; st1.ile = 47; S.stan:zapisz(st1)
 S.pelny("Sluzowaty oliwkowozielony grzyb", "szklanego niebieskawego sloika")
-rowne(S.stanSloika("2").limit, 0, "pelny przy pustym liczniku: limitu nie uczy (licznik niewiarygodny)")
+rowne(S.stanSloika("2").limit, 0, "pelny przy 441 g: ponizej minimum 600 g - nie uczy")
+S.stan:zapisz{ sloik = "2", limit = 441 }
+rowne(S.limit(S.stanSloika("2")), 668, "zapisany limit 441 g (stara wersja) jest ignorowany")
+S.wyzeruj("2")
 S.biezacy = "1"
 -- wyjecie
 wyczysc()
@@ -303,11 +318,27 @@ rowne(st.ile, 6, "po rysunku: 6 sztuk (2 + 3 + 1)")
 rowne(st.gramy, 2 * 10 + 3 * 10 + 4, "  ...54 g")
 rowne(Z.poKluczu("czerwonozloty pozwijany kwiat").mnoga, "czerwonozlote pozwijane kwiaty", "  ...mnoga kwiatu z rysunku")
 rowne(S.zPojemnika(wl.plecak.rozbierz("Otwarty skorzany mocny plecak", "zawiera wiele zlotych monet.")), nil, "plecak (nie sloik): pomijany")
+-- schowanie sloika do plecaka: dawny 2. jest teraz 1.
+S.wyzeruj("1"); S.wyzeruj("2"); S.wyzeruj("3")
+S.wlozono("dluga lisciasta rosline", "szklanego niebieskawego sloika")          -- 1: 1 szt
+S.biezacy = "2"; S.wlozono("czerwonozloty pozwijany kwiat", "szklanego niebieskawego sloika")  -- 2: 1 szt
+S.wlozono("czerwonozloty pozwijany kwiat", "szklanego niebieskawego sloika")  -- 2: 2 szt
+S.biezacy = "3"; S.wlozono("rozowy miesisty kwiat", "szklanego niebieskawego sloika")  -- 3: 1 szt
+wyczysc()
+odpalTrigger("sloiki-schowany", "Wkladasz zamkniety szklany niebieskawy sloik do otwartego skorzanego mocnego plecaka.", { "" })
+rowne(S.stanSloika("1").ile, 2, "po schowaniu sloika: licznik 1 = dawny 2 (2 szt)")
+rowne(S.stanSloika("2").ile, 1, "  ...licznik 2 = dawny 3 (1 szt)")
+rowne(S.stan:jeden{ sloik = "3" }, nil, "  ...dawny 3 zniknal")
+ok(tekstEkranu():find("liczniki przesuniete", 1, true) ~= nil, "  ...komunikat")
+wyczysc()
+odpalTrigger("sloiki-wyjete", "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.", { "" })
+ok(tekstEkranu():find("wyjete z plecaka", 1, true) ~= nil, "wyjecie sloikow z plecaka: podpowiedz o kolejnosci")
+S.biezacy = "1"
 -- kolor w opisie sloika -> osobny licznik
 S.ustawRegule("reszta", "czerwonawy")
 S.wlozono("rozowy miesisty kwiat", "szklanego czerwonawego sloika")
 rowne(S.stanSloika("czerwonawy").ile, 1, "'do otwartego szklanego czerwonawego sloika' liczy do sloika 'czerwonawy'")
-rowne(S.stanSloika("1").ile, 6, "  ...a nie do biezacego")
+rowne(S.stanSloika("1").ile, 2, "  ...a nie do biezacego (1. sloik zostaje przy 2 szt po przesunieciu)")
 S.usunRegule("reszta")
 
 -- ============================================================================
@@ -320,7 +351,7 @@ for _, spec in ipairs(zarejestrowane) do
     if not spec.obserwator then wysylajace = wysylajace + 1 end
   end
 end
-rowne(obs, 3, "3 triggery sloikow")
+rowne(obs, 5, "5 triggerow sloikow")
 rowne(wysylajace, 0, "  ...wszystkie obserwatorami (tylko licza)")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("sloiki", 1, true) then wSpisie = wSpisie + 1 end end

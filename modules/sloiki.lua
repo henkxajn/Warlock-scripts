@@ -62,6 +62,7 @@ local K = W.karta
 
 S.OPOZNIENIE_S = 0.5      -- ile czekac po znalezisku, zanim wysle komendy (zielnik wysyla "ocen" po 0,1 s)
 S.LIMIT_G_DOMYSLNY = 680  -- pojemnosc sloika w gramach (dwa sloiki z 19.09.2026: ~66 ziol / ~680 g)
+S.LIMIT_G_MIN = 600       -- nauczona pojemnosc ponizej tego to niedoliczony sloik (19.09: "441 g" z licznika zaczetego w polowie)
 S.PROGI = { 0.8, 0.9 }    -- ostrzezenia o zapelnieniu
 S.WAGA_DOMYSLNA_G = 8     -- waga ziola, ktorego zielnik jeszcze nie wazyl
 
@@ -78,7 +79,9 @@ local reguly = wl.baza.otworz{
 }
 local stan = wl.baza.otworz{
   nazwa = "wlsloikistan", tabela = "stan",
-  pola = { sloik = "", ile = 0, gramy = 0, pelny = 0, limit = 0, ostatni = "" },
+  -- pewny = 1: licznik liczony od stanu znanego (rysunek "ob sloik", zerowanie);
+  -- tylko taki uczy pojemnosci przy "zbyt ciezka"
+  pola = { sloik = "", ile = 0, gramy = 0, pelny = 0, limit = 0, pewny = 0, ostatni = "" },
   klucz = { "sloik" },
 }
 local ustawienia = wl.baza.otworz{
@@ -422,9 +425,9 @@ function S.stanSloika(id)
 end
 
 function S.limit(s)
-  if s and (tonumber(s.limit) or 0) > 0 then return tonumber(s.limit) end
+  if s and (tonumber(s.limit) or 0) >= S.LIMIT_G_MIN then return tonumber(s.limit) end
   local ogolny = tonumber(ust("limit", "")) or 0
-  if ogolny > 0 then return ogolny end
+  if ogolny >= S.LIMIT_G_MIN then return ogolny end
   return S.LIMIT_G_DOMYSLNY
 end
 
@@ -505,7 +508,9 @@ function S.pelny(coNieWeszlo, opisSloika)
   s.pelny = 1
   local g = tonumber(s.gramy) or 0
   local nauczony = nil
-  if g >= S.LIMIT_G_DOMYSLNY * 0.6 then
+  -- uczymy tylko z licznika liczonego od znanego stanu (19.09: sloik zaczety
+  -- w polowie dal "441 g", a po kilku wlozeniach "1879 g")
+  if (tonumber(s.pewny) or 0) == 1 and g >= S.LIMIT_G_MIN then
     s.limit = math.floor(g)
     ustaw("limit", math.floor(g))
     nauczony = math.floor(g)
@@ -514,7 +519,9 @@ function S.pelny(coNieWeszlo, opisSloika)
   stan:zapisz(s)
   S.licznik.pelne = S.licznik.pelne + 1
   local sl = S.sloik(id)
-  info(W.kz("uwaga") .. (sl and sl.opis or id) .. " PELNY<reset> (" .. s.ile .. " ziol, ~" .. g .. " g)"
+  local licznik = (tonumber(s.pewny) or 0) == 1 and string.format("%d ziol, ~%d g", s.ile, g)
+                  or string.format("od ostatniego zerowania %d ziol, ~%d g - licznik niepelny", s.ile, g)
+  info(W.kz("uwaga") .. (sl and sl.opis or id) .. " PELNY<reset> (" .. licznik .. ")"
        .. (nauczony and (" - pojemnosc zapamietana: " .. nauczony .. " g") or "")
        .. "; " .. W.kz("wartosc") .. txt.clean(coNieWeszlo) .. "<reset> masz w rekach - wloz do innego sloika")
   return s, nauczony
@@ -533,7 +540,7 @@ function S.zPojemnika(r)
     n = n + ile
     g = g + wagaZiola(rz.nazwa) * ile
   end
-  s.ile, s.gramy, s.ostatni = n, g, teraz()
+  s.ile, s.gramy, s.ostatni, s.pewny = n, g, teraz(), 1
   if n == 0 then s.pelny = 0 end
   stan:zapisz(s)
   S.ostatniRysunek = { id = id, ile = n, gramy = g, rzeczy = r.rzeczy }
@@ -543,8 +550,42 @@ end
 function S.wyzeruj(spec)
   local s, err = S.sloik(spec)
   if not s then return nil, err end
-  stan:zapisz{ sloik = s.id, ile = 0, gramy = 0, pelny = 0, ostatni = teraz() }
+  stan:zapisz{ sloik = s.id, ile = 0, gramy = 0, pelny = 0, pewny = 1, ostatni = teraz() }
   return s
+end
+
+-- "Wkladasz zamkniety szklany niebieskawy sloik do otwartego skorzanego
+-- mocnego plecaka." - schowany sloik to zwykle PIERWSZY (pelny), wiec
+-- numeracja sie przesuwa: dawny drugi jest teraz pierwszy itd. Liczniki
+-- numerowane przesuwamy w dol; kolorowe zostaja.
+function S.sloikSchowany()
+  local numerowane = {}
+  for _, s in ipairs(stan:wszystko()) do
+    local n = tonumber(s.sloik)
+    if n then numerowane[n] = s end
+  end
+  local maks = 0
+  for n in pairs(numerowane) do if n > maks then maks = n end end
+  if maks == 0 then return 0 end
+  for n = 1, maks do
+    local nast = numerowane[n + 1]
+    if nast then
+      stan:zapisz{ sloik = tostring(n), ile = nast.ile, gramy = nast.gramy, pelny = nast.pelny,
+                   limit = nast.limit, pewny = nast.pewny, ostatni = teraz() }
+    else
+      stan:usun{ sloik = tostring(n) }
+    end
+  end
+  S.licznik.przesuniec = (S.licznik.przesuniec or 0) + 1
+  info(W.kz("drugoplan") .. "sloik schowany do plecaka - liczniki przesuniete (dawny 2. jest teraz 1.)<reset>")
+  return maks
+end
+
+-- "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego
+-- mocnego plecaka." - nowe sloiki w rekach, kolejnosc nieznana.
+function S.sloikiWyjete(ile)
+  info(W.kz("drugoplan") .. "sloiki wyjete z plecaka - jesli zmienila sie kolejnosc, sprawdz: ob sloik (przelicza licznik) albo sloiki wyzeruj [nr]<reset>")
+  return ile
 end
 
 -- ===========================================================================
@@ -575,8 +616,9 @@ function S.pokaz()
       local sl = S.sloik(s.sloik)
       local lim = S.limit(s)
       local proc = math.floor((tonumber(s.gramy) or 0) / lim * 100 + 0.5)
-      local tekst = string.format("%d ziol, ~%d g (%d%% z %d g)%s%s", s.ile, s.gramy, proc, lim,
-        (tonumber(s.pelny) or 0) == 1 and "  PELNY" or "", s.sloik == S.biezacy and "  (biezacy)" or "")
+      local tekst = string.format("%d ziol, ~%d g (%d%% z %d g)%s%s%s", s.ile, s.gramy, proc, lim,
+        (tonumber(s.pelny) or 0) == 1 and "  PELNY" or "", s.sloik == S.biezacy and "  (biezacy)" or "",
+        (tonumber(s.pewny) or 0) == 1 and "" or "  [od zerowania?]")
       K.wiersz(sl and sl.opis or s.sloik, tekst, proc >= 90 and W.KZ.uwaga or nil)
     end
   end
@@ -678,6 +720,18 @@ trigger{
   code = function() S.wyjeto(matches[2], matches[3]) end,
 }
 trigger{
+  path = "/nowe/sloiki/schowany", name = "sloiki-schowany", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Wkladasz (?:zamkniety|otwarty) [^,]*sloik do otwartego .+\\.$" } },
+  sample = "Wkladasz zamkniety szklany niebieskawy sloik do otwartego skorzanego mocnego plecaka.",
+  code = function() S.sloikSchowany() end,
+}
+trigger{
+  path = "/nowe/sloiki/wyjete", name = "sloiki-wyjete", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Bierzesz .*sloiki? z otwartego .+\\.$" } },
+  sample = "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.",
+  code = function() S.sloikiWyjete() end,
+}
+trigger{
   path = "/nowe/sloiki/pelny", name = "sloiki-pelny", active = true, obserwator = true,
   patterns = { { "regex", "^[> ]*\\t?(.+) jest zbyt ciezk\\w+ i nie wejdzie do otwartego (.+ sloika)\\.$" } },
   sample = "Dluga lisciasta roslina jest zbyt ciezka i nie wejdzie do otwartego szklanego niebieskawego sloika.",
@@ -709,8 +763,8 @@ wl.komenda{
   code = function()
     wl.info(string.format("sloiki: auto %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s",
       S.ust.auto and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy)))
-    cecho(string.format("\n    ta sesja: schowane %d (wysylek %d), przesypan %d, policzone wlozenia %d, pelne sloiki %d, w kolejce %d\n",
-      S.licznik.schowane, S.licznik.wysylek, S.licznik.przesypan, S.licznik.wlozone, S.licznik.pelne, #S.kolejka))
+    cecho(string.format("\n    ta sesja: schowane %d (wysylek %d), przesypan %d, policzone wlozenia %d, pelne sloiki %d, przesuniec numeracji %d, w kolejce %d\n",
+      S.licznik.schowane, S.licznik.wysylek, S.licznik.przesypan, S.licznik.wlozone, S.licznik.pelne, S.licznik.przesuniec or 0, #S.kolejka))
   end,
 }
 

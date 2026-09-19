@@ -415,9 +415,12 @@ rzeczy:
    zamiast odmiany z reguły.
 3. **Liczy zapełnienie.** Każde „Wkladasz … do otwartego … sloika" dodaje wagi
    z zielnika; przy 80 % i 90 % dostajesz ostrzeżenie, a „X jest zbyt ciezka
-   i nie wejdzie do sloika" oznacza słoik jako **PEŁNY** i zapamiętuje
-   pojemność (zmierzone: ok. 66 ziół, ok. 680 g). `ob sloik` (rysunek plecaka)
-   przelicza licznik od zera — to najpewniejszy stan.
+   i nie wejdzie do sloika" oznacza słoik jako **PEŁNY**. Pojemności uczy się
+   tylko z licznika, który zaczął od znanego stanu — po `ob sloik` (rysunek
+   przelicza od zera) albo `sloiki wyzeruj` — bo licznik zaczęty w połowie
+   słoika dawał 19.09 „441 g" (zmierzone naprawdę: ok. 66 ziół, ok. 680 g).
+   Słoik schowany do plecaka (`wloz sloik do plecaka`) przesuwa numerację:
+   liczniki przesuwają się razem z nim (dawny drugi jest teraz pierwszy).
 
 **Jak nazywać słoiki.** Gra rozróżnia je po kolorze albo kolejności. W sklepie
 z ekwipunkiem w Aer-morkir są słoiki **niebieskawe, czerwonawe i zielonkawe**
@@ -699,24 +702,30 @@ model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
   **razem z paprotką**: „Znajdujesz dluga lisciasta rosline." i zaraz „Po
   dokladnym przygladnieciu sie … czerwonozloty pozwijany kwiat, o ktorym
   mowa glownie w legendach." — 48 kwiatów na 58 paprotek.
-- Tylko gdy księżyc jest **w pełni** (faza zmienia się o północy gry) **i nad
-  horyzontem**. Tej nocy kwiaty szły od 00:00 do ok. 02:10 czasu gry, potem
-  paprotki bez kwiatu, a `ob ksiezyc` powiedział „W tej chwili ksiezyc jest
-  gdzies schowany za horyzontem". W gęstym lesie `ob ksiezyc` widzi tylko
-  „korony drzew" — sprawdzaj na trakcie.
-- Ramka pełni i zwój `kalendarz` pokazują **okna w czasie realnym**: od
-  zachodu słońca każdej nocy pełni do zachodu księżyca (na razie **szacunek
-  02:15 gry z jednej nocy**; każdy znaleziony kwiat i każde „schowany za
-  horyzontem" nad ranem go poprawia). Po `ob ksiezyc` w pełnię dostajesz
-  podpowiedź: „SZUKAJ PAPROTKI, okno do ok. HH:MM" albo „kwiatu nie będzie,
-  następne okno …" — raz na okno.
+- Tylko w **pełnię** (faza zmienia się o północy gry) i tylko **od ok. 21:00
+  do ok. 02:45 czasu gry** — to z trzech nocy 19.09.2026: noc 1 kwiaty
+  00:00–02:10, noc 2 od ~22:30 do ~02:45, noc 3: o 20:00–20:12 **osiem
+  paprotek bez kwiatu** (księżyc dopiero wschodził), od 21:25 kwiaty (~85 %),
+  po ~02:48 znów bez kwiatu, choć księżyc wisiał jeszcze nisko nad zachodnim
+  horyzontem. Czyli: **nie od zachodu słońca** i **nie do samego zachodu
+  księżyca** — jak księżyc jest nisko, kwiatu już nie ma. Nocą w lesie jest
+  ciemno („Panujacy mrok…") — `/msfera` pomaga; `ob ksiezyc` w gęstym lesie
+  widzi tylko „korony drzew".
+- Ramka pełni i zwój `kalendarz` pokazują **okna w czasie realnym** (21:00 →
+  02:45 gry każdej nocy pełni, w czasie realnym po ~29 min). Kwiat znaleziony
+  wcześniej lub później **poszerza** okno na przyszłość; paprotki bez kwiatu
+  w pełnię są zapisywane i widać je w `kalendarz okna`. Po `ob ksiezyc`
+  w pełnię dostajesz podpowiedź: „SZUKAJ PAPROTKI, okno do ok. HH:MM" albo
+  „kwiat pojawia się dopiero ok. 21:00" — raz na okno.
 - **Żeby nie przegapić okna:** w pełnię **pasek na dole** ma dodatkowy
   segment — `kwiat: 13:14-13:45 (za 1h 20min)`, a w oknie `kwiat: TERAZ do
   13:45`; **5 minut przed** każdym oknem i **na jego początku** przychodzi
   ramka, a przy zamknięciu jedna linia z następnym terminem. Pełną listę
   (minęło / TERAZ / za ile) daje `kalendarz okna`.
-- Kwiat: 10 g, 22 zł, w opisie „Osmunda regalis"; słownik go zna. Nocą w
-  lesie jest ciemno („Panujacy mrok…") — `/msfera` pomaga.
+- Kwiat: 10 g, 22 zł, w opisie „Osmunda regalis"; słownik go zna.
+- Gdy gra mówi „tarczy slonecznej znikajacej za horyzontem", to jest 20:00 —
+  przy rozjeździe zegara kalendarz podpowie od razu `kalendarz ustaw 20:00`
+  (19.09 ustawienie 21:00 w tej chwili dało zegar godzinę z przodu).
 
 Zegar po `data` poprawia się teraz **o tyle, ile trzeba** (do początku albo
 końca dnia, który podała gra), a nie o całe doby — 19.09 stara wersja

@@ -247,7 +247,7 @@ gramatyczne muszą łapać wzorce.
 | `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
 | `manekin` / `manekin najemnik` / `manekin najemnicy` / `manekin [imię]` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi. **Każdy najemnik ma własny manekin**; bieżący przełącza się po imieniu z gry (`Wzywasz X, placac`, `X dolacza…`, `Za toba przybywa X`, `Rozkazujesz X:`, `ocen najemnika`) — zaczep na odpowiedzi serwera, nie na `nawezwij` (komendy trigger nie widzi, alias by ją zablokował) (`modules/zbrojmistrz.lua`) |
-| `kalendarz` / `kalendarz ksiezyc` / `kalendarz sync` / `kalendarz auto [min\|wyl]` / `kalendarz pasek wl\|wyl` | **kalendarz Orchii** (`modules/kalendarz.lua`): zegar gry liczony z czasu realnego (doba = 7200 s, kotwica DOY 81/273 = 16.09.2026 19:20:30 CEST), miesiące 9×40+6, wschód/zachód latem 04:00/20:00; księżyc: 8 faz po okres/8 z **całych dni roku** (faza zależy od DOY: nów DOY 14+k·28 co roku — dwie pełnie ze stycznia 2026 + nów 15.09.2026), model 28 dni jedyny zgodny (`K.modele` trzyma wszystkie zgodne i wskazuje dzień rozstrzygający, gdyby znów było ich kilka); po restarcie serwera zegar gry staje — dwa zgodne wschody/zachody przestawiają kotwicę, `data` poprawia dzień **o najmniej, ile trzeba** (do krawędzi podanego dnia — nie o całe doby: 19.09.2026 kaskada −1/+2 doby przez 5 min różnicy), `kalendarz ustaw HH:MM` ręcznie; alarm pełni (ramka pół godziny przed i na starcie okna) z **oknami kwiatu paproci** w czasie realnym (zachód słońca → zachód księżyca, szacunek 02:15 gry uczony z kwiatów i „schowany za horyzontem"); po `ob ksiezyc` w pełnię podpowiedź „SZUKAJ PAPROTKI" / „następne okno" raz na okno; **`kalendarz okna`** (lista: minęło / TERAZ / za ile), alarm okna z tyku (`K.alarmOkna`: ramka 5 min przed i na start, linia przy zamknięciu; noc 0 pomijana — ma ramkę pełni), segment `kwiat: …` w pasku (`K.tekstOkna`); pasek na dole; obserwacje w `Database_wlkalendarz.db`; usypia stary skrypt „Kalendarz najnowszy" (WARLOCK_KAL) |
+| `kalendarz` / `kalendarz ksiezyc` / `kalendarz sync` / `kalendarz auto [min\|wyl]` / `kalendarz pasek wl\|wyl` | **kalendarz Orchii** (`modules/kalendarz.lua`): zegar gry liczony z czasu realnego (doba = 7200 s, kotwica DOY 81/273 = 16.09.2026 19:20:30 CEST), miesiące 9×40+6, wschód/zachód latem 04:00/20:00; księżyc: 8 faz po okres/8 z **całych dni roku** (faza zależy od DOY: nów DOY 14+k·28 co roku — dwie pełnie ze stycznia 2026 + nów 15.09.2026), model 28 dni jedyny zgodny (`K.modele` trzyma wszystkie zgodne i wskazuje dzień rozstrzygający, gdyby znów było ich kilka); po restarcie serwera zegar gry staje — dwa zgodne wschody/zachody przestawiają kotwicę, `data` poprawia dzień **o najmniej, ile trzeba** (do krawędzi podanego dnia — nie o całe doby: 19.09.2026 kaskada −1/+2 doby przez 5 min różnicy), `kalendarz ustaw HH:MM` ręcznie; alarm pełni (ramka pół godziny przed i na starcie okna) z **oknami kwiatu paproci** w czasie realnym (**21:00–02:45 gry** każdej nocy pełni, z 3 nocy 19.09; kwiat poza oknem poszerza granice, „paprotka bez kwiatu" tylko zapisywana — `K.graniceKwiatu`); po `ob ksiezyc` w pełnię podpowiedź „SZUKAJ PAPROTKI" / „kwiat dopiero ok. 21:00" raz na okno; **`kalendarz okna`** (lista: minęło / TERAZ / za ile), alarm okna z tyku (`K.alarmOkna`: ramka 5 min przed i na start, linia przy zamknięciu; noc 0 pomijana — ma ramkę pełni), segment `kwiat: …` w pasku (`K.tekstOkna`); pasek na dole; obserwacje w `Database_wlkalendarz.db`; usypia stary skrypt „Kalendarz najnowszy" (WARLOCK_KAL) |
 | `wl kalendarz` / `wl kalendarz reset` | diagnostyka kalendarza: kotwica, pomiary fazy doby z wschodów/zachodów, liczniki, zachód księżyca (z obserwacji); reset kotwicy |
 | `ctrl+w` | `/nw` (najemnik wspiera w walce) — `modules/klawisze.lua`, spis: `wl klawisze` |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
@@ -288,8 +288,8 @@ lua5.1 tools/tests/zielnik.lua           # 287 asercji: slownik ziol na 51 opisa
 lua5.1 tools/tests/plecak.lua            # 141 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki
 lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
 lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
-lua5.1 tools/tests/kalendarz.lua         # 236 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
-lua5.1 tools/tests/sloiki.lua            # 100 asercji: adresowanie sloikow, reguly, sortowanie w locie, przesyp, licznik z linii 19.09.2026
+lua5.1 tools/tests/kalendarz.lua         # 261 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
+lua5.1 tools/tests/sloiki.lua            # 113 asercji: adresowanie sloikow, reguly, sortowanie w locie, przesyp, licznik z linii 19.09.2026
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
@@ -405,8 +405,14 @@ utworzenia pliku, nie logowania.
 (przesunięta o ~+10 min względem 16.09 — serwer stał). `data` czytane wokół
 północy gry musi przesuwać zegar o minuty, nie o doby (patrz `K.poDacie`).
 Odpowiedzi `czas` są spóźnione względem słońca: „pomiedzy piata a siodma"
-przy słońcu tuż nad horyzontem (wschód 04:00). Księżyc w pełni: 20:15 wysoko
-na południu, ~23:00 tuż nad zachodnim horyzontem, ~02:10–02:30 za horyzontem.
+przy słońcu tuż nad horyzontem (wschód 04:00); „pomiedzy dwudziesta
+a dwudziesta pierwsza" z „tarczy slonecznej znikajacej" = dokładnie zachód
+20:00 (użytkownik ustawił wtedy 21:00 → zegar godzinę z przodu; `czas`
+podpowiada teraz `kalendarz ustaw 20:00`). Księżyc w pełni wschodzi co dobę
+później: DOY 111 o 20:15 wysoko na południu, DOY 114 o 17:00 „tuz nad
+wschodnim", o 21:25 „wysoko nad poludniowym", o ~02:55 „tuz nad zachodnim".
+W lesie słońce ma własne zdania: „Slonce, polyskujac czerwienia, zachodzi."
+i „Slonce wznosi sie nad horyzontem, jasne promienie…" (dodane do triggera).
 
 ## Warstwy wspólne — używaj ich, nie pisz od nowa
 
@@ -537,7 +543,10 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `poZnalezieniu(biernik, wpis)` (wołane z `Z.znaleziono`; kolejka + jeden
   `tempTimer`, komendy pogrupowane po słoiku), `planPrzesypu(co, A, B)` →
   lista komend (nazwy w liczbie mnogiej z `Z.formaMnoga`), licznik `stan`
-  (`wlozono` / `wyjeto` / `pelny` / `zPojemnika` z rysunku plecaka).
+  (`wlozono` / `wyjeto` / `pelny` / `zPojemnika` z rysunku plecaka; pole
+  `pewny` = licznik od znanego stanu — tylko taki uczy pojemności, i tylko
+  ≥ `S.LIMIT_G_MIN` 600 g; `sloikSchowany` przesuwa liczniki numerowane
+  po „Wkladasz … sloik do … plecaka").
   **W `cecho` nie wolno użyć `<-`** — strzałki tylko `->`.
 - `wl.kalendarz` — kalendarz Orchii (`modules/kalendarz.lua`): `czasGry(t)`
   → rok/doy/godzina/minuta/abs, `rzeczywisty(rok, doy, h, m)`, `pelnia(t)` →
@@ -548,15 +557,19 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `ustawGodzine(h, m)`, `K.stan.potwierdzenie` (kiedy gra ostatnio potwierdziła zegar).
   Obserwacje z logów w `K.ARCHIWUM` (kod), nowe w `Database_wlkalendarz.db`.
   Gra nazywa nów „czarna plama" na niebie. Pełnia to 4 doby gry = 8 h realnych.
-  **Kwiat paproci** (19.09.2026): `szukaj paprotki` (nie `kwiatu paproci`),
-  kwiat przychodzi z paprotką osobną linią; tylko przy księżycu **w pełni
-  i nad horyzontem** (zaszedł ok. 02:10–02:30 gry). `rozbiorPolozenia(linia)`
-  → „wysoko nad poludniowym" / „tuz nad zachodnim" / „za horyzontem";
-  `zachodKsiezyca()` z obserwacji `polozenie` + `kwiat` w pełnię przed
-  wschodem słońca (domyślnie `K.KSIEZYC_ZACHOD_DOMYSLNY` = 2,25 h);
-  `oknaKwiatu(t)` → okna [zachód słońca, zachód księżyca] każdej nocy pełni;
-  `poKwiecie(linia)` wołane z zielnika; `podpowiedzKwiatu(polozenie)` raz na
-  okno. `poDacie` przesuwa zegar do **krawędzi** podanego dnia (`K.trwanie`).
+  **Kwiat paproci** (3 noce pełni 19.09.2026): `szukaj paprotki` (nie `kwiatu
+  paproci`), kwiat przychodzi z paprotką osobną linią; tylko w pełnię i tylko
+  **ok. 21:00–02:45 czasu gry** (noc 3: 20:00–20:12 osiem paprotek bez
+  kwiatu, 21:25→02:48 kwiaty ~85 %, potem bez kwiatu przy księżycu jeszcze
+  nisko nad zachodnim horyzontem). `K.KWIAT_OD/DO_DOMYSLNY` = 21,0 / 2,75;
+  `graniceKwiatu()` poszerza je kwiatami z bazy (wieczór ≥ 18, ranek < 6)
+  i zbiera `bez-kwiatu`; `oknaKwiatu(t)` → okna per noc pełni (noc 0 =
+  poranek pierwszego dnia); `nocPelni(t)`; `poKwiecie(linia)` i
+  `poPaprotce(linia)` (timer 1 s → `rozstrzygnijPaprotke`) wołane z zielnika;
+  `podpowiedzKwiatu(polozenie)` raz na okno; `rozbiorPolozenia(linia)`
+  i `zachodKsiezyca()` zostały informacyjnie. `K.hhmm(h)` do godzin
+  ułamkowych (3,1667 → „03:10"; `godzinaTekst` z `minuta = (h%1)*60`
+  dawało „03:09"). `poDacie` przesuwa zegar do **krawędzi** podanego dnia.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

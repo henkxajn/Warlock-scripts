@@ -339,13 +339,27 @@ Użytkownik zebrał **48 kwiatów paproci** — ale nie tak, jak podpowiadał mo
   ręczne `kalendarz ustaw`. Teraz `K.poDacie` przesuwa do **krawędzi**
   podanego dnia (o minuty); dwa `data` po obu stronach północy dają kotwicę
   z dokładnością do odstępu między nimi.
-- Ramka pełni i zwój pokazują **okna kwiatu** (zachód słońca → zachód
-  księżyca, szacunek 02:15 gry z tej jednej nocy; `K.zachodKsiezyca()` uczy
-  się z obserwacji `polozenie` i `kwiat` w pełnię przed wschodem słońca);
-  po `ob ksiezyc` w pełnię podpowiedź raz na okno. Użytkownik potwierdził,
-  że okna się zgadzają, i poprosił o „kiedy mam kolejne okno w tej sesji"
-  → `kalendarz okna`, segment `kwiat: …` w pasku, `K.alarmOkna` z tyku
-  (ramka 5 min przed i na start, linia przy zamknięciu).
+- Ramka pełni i zwój pokazują **okna kwiatu**; po `ob ksiezyc` w pełnię
+  podpowiedź raz na okno. Użytkownik poprosił o „kiedy mam kolejne okno
+  w tej sesji" → `kalendarz okna`, segment `kwiat: …` w pasku, `K.alarmOkna`
+  z tyku (ramka 5 min przed i na start, linia przy zamknięciu).
+- **Noce 2 i 3 (logi 11:29, 14:52, 15:11) obaliły „od zachodu słońca do
+  zachodu księżyca"**: noc 3 o 20:00–20:12 osiem paprotek bez kwiatu (księżyc
+  wzeszedł ~17:00), kwiaty 21:25→02:48, potem 9 bez kwiatu przy księżycu
+  „tuz nad zachodnim" (jeszcze widocznym); noc 2 kwiaty od ~22:30 do ≥02:45.
+  Okno = **21:00–02:45 gry** (`K.KWIAT_OD/DO_DOMYSLNY`), kwiaty poza nim
+  poszerzają, `poPaprotce` zapisuje „bez-kwiatu" (timer 1 s po paprotce).
+  Użytkownik: „jak księżyc jest nisko nad horyzontem, już nie da się
+  znaleźć". Przy okazji: `zachodKsiezyca` kurczył okno po kwiecie
+  (widoczny + 15 min) — teraz tylko podnosi; klucze alarmów per noc pełni
+  (przesunięcie zegara o 3 min dawało drugie „pierwszy kwiat tej nocy");
+  `K.hhmm` zamiast `godzinaTekst` na ułamkach (03:09 zamiast 03:10);
+  komunikaty słońca z lasu; podpowiedź `kalendarz ustaw 20:00` przy
+  „tarczy slonecznej znikajacej".
+- **Słoiki po dwóch sesjach**: licznik zaczęty na napoczętym słoiku „nauczył"
+  441 g, potem 1879 g → pole `pewny` (po `ob sloik` / `wyzeruj`), minimum
+  600 g, `Wkladasz … sloik do … plecaka` przesuwa liczniki numerowane
+  (dawny 2. → 1.), `Bierzesz … sloiki z plecaka` tylko ostrzega.
 - Zielnik nie łapał „Nie znajdujesz tego co chciales, lecz udaje ci sie
   znalezc X." (~40 znalezisk bez oceny; użytkownik dołożył `ocen ziolo` do
   makra → 30× „Co chcesz ocenic?"). Słownik: **wanilia płaskolistna**
