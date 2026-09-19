@@ -1271,6 +1271,70 @@ z trudem N"; `manekin najemnik` po `ocen najemnika` z pawężą na 6 slotach;
 podpowiedź o spodniach najwyżej raz na pół godziny; głos zbrojmistrza po
 `ocen` przedmiotu — wciąż niesprawdzony.
 
+### Koniec sesji 19.09.2026 (pełnia, kwiat paproci, słoiki) — stan i pierwsze kroki następnej
+
+Wszystko skomitowane (HEAD `020ef34`), 17 zestawów testów + smoke zielone
+(88 triggerów, 51 aliasów, 2 keybindy). Repo nadal **bez zdalnego**.
+Sesja szła równolegle z grą: użytkownik grał i podsyłał logi z kolejnych
+nocy pełni, więc część rzeczy jest **potwierdzona w grze** tego samego dnia.
+Po kolei:
+
+1. `4c9250a` — analiza logów porannych (09:13, 09:56): kwiat paproci to
+   `szukaj paprotki` (nie `szukaj kwiatu paproci`), kwiat przychodzi
+   z paprotką osobną linią; korekta `data` do **krawędzi dnia** (stara
+   wersja cofnęła zegar o dobę przez 5 min różnicy); zielnik łapie „Nie
+   znajdujesz tego co chciales, lecz…" i linię kwiatu, słownik +Wanilia
+   płaskolistna, +Kwiat paproci (`Osmunda regalis`), +Borowik szlachetny
+   (ten sam wygląd co szatański → kolumna `takze`), liczba mnoga nazw
+   (`mnoga`, `Z.formaMnoga`), skrót `zielnik [nr] = X`; **nowy moduł
+   `modules/sloiki.lua`** (reguły gatunek → słoik, `sloiki auto wl`,
+   `sloiki przesyp [co] z [A] do [B]`, licznik zapełnienia).
+2. `4afc184` — „kiedy mam kolejne okno": `kalendarz okna`, segment
+   `kwiat: …` w pasku, alarm 5 min przed / na start / przy zamknięciu.
+3. `22bb90b` — **trzy noce pełni obaliły „od zachodu słońca do zachodu
+   księżyca"**: noc 3 o 20:00–20:12 osiem paprotek bez kwiatu, kwiaty
+   21:25→02:48, potem bez kwiatu przy księżycu jeszcze nisko nad zachodnim
+   horyzontem. Okno = **21:00–02:45 czasu gry** (kwiat poza oknem poszerza,
+   „paprotka bez kwiatu" zapisywana); klucze alarmów per noc; `K.hhmm`;
+   leśne komunikaty słońca; `czas` podpowiada `kalendarz ustaw 20:00`;
+   słoiki: `pewny`, minimum 600 g, przesunięcie liczników po schowaniu.
+
+**Potwierdzone w grze (logi 11:29, 14:52, 15:11):** „data z gry … cofam
+o 3 min (do konca dnia 112)"; „(zielnik) KWIAT PAPROCI!" ×~150; ręczna
+nazwa „Kwiat Paproci" przejęła pisownię słownika po ocenie; „(kalendarz)
+KWIAT PAPROCI: okno za 4min" i „OKNO TERAZ"; „pierwszy kwiat paproci tej
+nocy o HH:MM"; „(sloiki) 1. sloik PELNY" (z błędną nauką pojemności —
+naprawione). **Nie sprawdzone:** `sloiki auto wl` (użytkownik grał dalej
+makrem `/slo;szukaj paprotki`), `sloiki przesyp`, `kalendarz okna`, segment
+paska, `bez-kwiatu`, `sloikSchowany`, nowe zdania słońca.
+
+**Fakty o grze z tej sesji:** kwiat paproci 10 g / 3 ml, 22 zł, ~85 %
+paprotek w oknie; skup w Aer-morkir nie ma go w cenniku (prawdziwek 2 zł
+44 s, borowik 81 s, paprotka 16 s); słoik ~66 ziół / ~680 g, limit wagowy;
+sklep z ekwipunkiem: słoiki niebieskawy / czerwonawy / zielonkawy ~8 sr;
+użytkownik ma 6 identycznych niebieskawych, ~150+ kwiatów wymieszanych
+z paprotką w kilku słoikach; księżyc w pełni wschodzi co dobę później
+(DOY 114: ~17:00); w lesie nocą ciemno („Panujacy mrok…", `/msfera`);
+`ob ksiezyc` w gęstym lesie widzi tylko „korony drzew". Granica doby
+19.09 ≈ 09:31–09:34 real. Następna pełnia: pon 21.09 ~17:30 – wt 01:30
+(okna ~19:15–19:44, 21:15–21:44, 23:15–23:44, 01:15–01:30).
+
+Pierwsze kroki następnej sesji:
+
+1. **Logi z 20–21.09** — szukać: `(sloiki)` po `sloiki auto wl` (jeśli
+   użytkownik włączył), wynik `sloiki przesyp …` (czy gra przyjęła `wez
+   czerwonozlote pozwijane kwiaty ze sloika` i `otworz czerwonawy sloik`),
+   `bez-kwiatu` w `wl kalendarz`, „liczniki przesuniete", zdania słońca
+   z lasu w `wl kalendarz` (licznik slonce), ramka pełni 21.09 z oknami
+   19:15…; `kalendarz okna` — czy linie mieszczą się w oknie.
+2. **Sortowanie kwiatów z 6 słoików** — użytkownik nie zrobił tego jeszcze
+   (`sloiki przesyp kwiat paproci z 1 do 2` itd.); zaproponować słoik innego
+   koloru i `zielnik auto nowe`.
+3. Bez odpowiedzi (starsze): ocena przez ślepca, „Wez co?", korzenie (2l);
+   przychód ze sprzedaży ziół, mapa wydajności szukania (2j); lista bossów
+   z gry (2m); profil przy zamkniętym Mudlecie (`profil_wylacz_przejete.py`);
+   push (repo bez zdalnego).
+
 ### Koniec sesji 16/17.09.2026 (Zbrojmistrz) — stan i pierwsze kroki następnej
 
 Wszystko skomitowane (HEAD `6d46efa`), 15 zestawów testów + smoke zielone
