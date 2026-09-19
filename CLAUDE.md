@@ -288,8 +288,8 @@ lua5.1 tools/tests/zielnik.lua           # 287 asercji: slownik ziol na 51 opisa
 lua5.1 tools/tests/plecak.lua            # 141 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki
 lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
 lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
-lua5.1 tools/tests/kalendarz.lua         # 261 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
-lua5.1 tools/tests/sloiki.lua            # 113 asercji: adresowanie sloikow, reguly, sortowanie w locie, przesyp, licznik z linii 19.09.2026
+lua5.1 tools/tests/kalendarz.lua         # 252 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
+lua5.1 tools/tests/sloiki.lua            # 109 asercji: adresowanie sloikow, reguly, sortowanie w locie, przesyp, licznik z linii 19.09.2026
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
