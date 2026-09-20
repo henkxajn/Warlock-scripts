@@ -116,6 +116,16 @@ return {
   -- Stoi PO zbrojowni (miejsce z GMCP do bazy). W grze: kalendarz, wl kalendarz.
   "kalendarz.lua",
 
+  -- Lazik zielarski: sam chodzi po terenie (DFS po id lokacji z GMCP,
+  -- tylko kierunki, cofa sie ze slepych uliczek) i w kazdej lokacji WYSYLA
+  -- "szukaj ziol" wg reguly 3 znaleziska / 2 pudla. Znaleziska dostaje
+  -- z zielnika (zaczep w Z.znaleziono), czeka na "ocen" zielnika i chowanie
+  -- sloikow (cisza), w oknie kwiatu paproci pyta kalendarz - stoi PO nich.
+  -- Stop na walke, reczny ruch, malo zdrowia; pauza na zmeczenie i zgubionego
+  -- najemnika. Przy ladowaniu usypia stary skrypt "Lazik zielarz 2B" z profilu.
+  -- W grze: lazik, lazik start, lazik stop (F9), lazik wroc, lazik mapa, wl lazik.
+  "lazik.lua",
+
   -- Skroty klawiszowe do wlasnych aliasow gracza: ctrl+w = /nw (najemnik
   -- wspiera w walce). Klawisz rozwija alias przez expandAlias, wiec robi
   -- dokladnie to, co wpisanie aliasu z reki. W grze: ctrl+w, "wl klawisze".

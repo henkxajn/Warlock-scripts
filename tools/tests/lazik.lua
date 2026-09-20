@@ -1,0 +1,733 @@
+-- Test lazika zielarskiego (modules/lazik.lua) na zaslepkach.
+--
+-- CO SPRAWDZA
+--   1. cykl lokacji sterowany ODPOWIEDZIAMI gry: "szukaj ziol" -> "Rozgladasz"
+--      -> wynik; regula 3 znaleziska / 2 pudla pod rzad (uzytkownik 20.09.2026);
+--      po znalezisku czeka na cisze (zielnik wysyla "ocen", sloiki chowaja)
+--      i nic nie wysyla, dopoki gra nie ucichnie;
+--   2. DFS po id z GMCP: 4 wyjscia -> nie tam, skad przyszedl; slepa uliczka
+--      -> powrot po stosie i inne wyjscie; petla -> nie szuka drugi raz;
+--      wyjscia nazwane pomijane; zamkniete drzwi pomijane; teren (rodzaj)
+--      i usluga -> "poza", zaraz wraca; koniec -> stop;
+--   3. ruch: przybycie = nowe id (bez linii "Ruszasz"); odmowa ("Nie widzisz
+--      zadnego wyjscia...") -> kierunek zablokowany, nastepny; watchdog bez
+--      GMCP -> zablokowany; "W tej chwili wykonujesz inna czynnosc" -> ponow;
+--   4. stop: "atakuje cie!", reczny ruch gracza, malo zdrowia; pauza: zgubiony
+--      najemnik, zmeczenie z GMCP; zla nazwa szukania -> stop;
+--   5. lazik wroc (BFS po znanych krawedziach), lazik pomin, zapomnij;
+--   6. trwalosc mapy (baza), stary Lazik z profilu uspiony, komendy w spisie,
+--      klawisz F9, wzorce na liniach z logow.
+-- Linie z gry przepisane doslownie z logow 11-20.09.2026.
+
+local BASE = "e:/programy/Warlock-scripts"
+local failures = {}
+local function ok(cond, msg)
+  if not cond then failures[#failures + 1] = msg else print("  ok: " .. msg) end
+end
+local function rowne(a, b, msg)
+  ok(a == b, msg .. "  (dostalem: " .. string.format("%q", tostring(a)) .. ")")
+end
+
+-- --- zaslepki ---------------------------------------------------------------
+local wypisane = {}
+function cecho(s) wypisane[#wypisane + 1] = tostring(s) end
+function echo(s) wypisane[#wypisane + 1] = tostring(s) end
+local wyslane = {}
+function send(c) wyslane[#wyslane + 1] = tostring(c) end
+function expandAlias(c) wyslane[#wyslane + 1] = tostring(c) end
+local nid = 0
+local function newId() nid = nid + 1 return nid end
+for _, n in ipairs({ "tempTrigger", "tempBeginOfLineTrigger",
+                     "tempExactMatchTrigger", "tempComplexRegexTrigger" }) do _G[n] = newId end
+-- triggery "^" (podajnik blokow, kazda linia lazika) dostaja KAZDA linie - jak w Mudlecie
+local kazdaLinia = {}
+function tempRegexTrigger(wzorzec, fn)
+  if wzorzec == "^" and type(fn) == "function" then kazdaLinia[#kazdaLinia + 1] = fn end
+  return newId()
+end
+
+-- Timery z CZASEM: tempTimer(s, fn) planuje na zegar + s; tyknij(dt) przesuwa
+-- zegar i odpala wszystko, co dojrzalo (takze timery zaplanowane w trakcie).
+-- killTimer(id-jako-string) NAPRAWDE usuwa - jak w Mudlecie 4.19.1.
+local zegar = 0
+local timery = {}
+function tempTimer(s, fn) local id = newId(); timery[#timery + 1] = { id = id, kiedy = zegar + s, fn = fn } return id end
+function killTimer(nazwa)
+  for i = #timery, 1, -1 do
+    if tostring(timery[i].id) == tostring(nazwa) then table.remove(timery, i); return true end
+  end
+  return false
+end
+local function tyknij(dt)
+  local cel = zegar + (dt or 0)
+  while true do
+    table.sort(timery, function(a, b) return a.kiedy < b.kiedy end)
+    local t = timery[1]
+    if not t or t.kiedy > cel then break end
+    table.remove(timery, 1)
+    zegar = t.kiedy
+    t.fn()
+  end
+  zegar = cel
+end
+local function ileTimerow() return #timery end
+
+local aliasy = {}
+function tempAlias(regex, kod) aliasy[regex] = kod return newId() end
+local klawisze = {}
+function tempKey(mod, code, fn) klawisze[#klawisze + 1] = { mod = mod, code = code, fn = fn } return newId() end
+local handlery = {}
+function registerAnonymousEventHandler(ev, fn) handlery[ev] = fn return newId() end
+local ubiteAliasy, ubiteTriggery = {}, {}
+function killAlias(id) ubiteAliasy[#ubiteAliasy + 1] = tostring(id) return true end
+function killTrigger(id) ubiteTriggery[#ubiteTriggery + 1] = tostring(id) return true end
+for _, n in ipairs({ "killKey", "killAnonymousEventHandler", "disableTrigger", "deleteLine" }) do _G[n] = function() return true end end
+
+-- stary Lazik z profilu (globalna tabela, jak w lazik_zielarz_2b.lua)
+local staryStop = 0
+Lazik = { active = true, _trigs = { 101, 102 }, _aliases = { 201, 202, 203 },
+          _stopInternal = function() staryStop = staryStop + 1 end }
+
+assert(loadfile(BASE .. "/tools/tests/zaslepka_rex.lua"))()()
+assert(loadfile(BASE .. "/tools/tests/zaslepka_db.lua"))()()
+
+local wl = {}
+_G.wl = wl
+wl.base = BASE
+wl.ids = { triggers = {}, aliases = {}, keys = {}, handlers = {}, timers = {} }
+wl.stats = {}; wl.problems = {}; wl.loadId = 1
+assert(loadfile(BASE .. "/modules/core.lua"))()(wl)
+local zarejestrowane = {}
+local prawdziwyTrigger = wl.trigger
+wl.trigger = function(spec) zarejestrowane[#zarejestrowane + 1] = spec return prawdziwyTrigger(spec) end
+local infos = {}
+wl.info = function(m) infos[#infos + 1] = tostring(m) end
+for _, m in ipairs({ "wspolne/narzedzia.lua", "wspolne/baza.lua", "wspolne/bloki.lua",
+                     "wiedza/skale.lua", "wiedza/ocen.lua", "wiedza/lup.lua", "wiedza/widok.lua",
+                     "wiedza/zbrojownia.lua", "wiedza/zbrojownia_ui.lua", "wiedza/ziola.lua",
+                     "najemnik.lua", "zielnik.lua", "lazik.lua" }) do
+  assert(loadfile(BASE .. "/modules/" .. m))()(wl)
+end
+local L, Z, W = wl.lazik, wl.zielnik, wl.widok
+ok(L ~= nil, "modul wystawia wl.lazik")
+
+local function tekstEkranu() return (table.concat(wypisane):gsub("<[^>]+>", "")) end
+local function wyczysc() wypisane = {}; wyslane = {} end
+local function ostatnie() return wyslane[#wyslane] end
+
+-- linia z gry przez WSZYSTKIE zarejestrowane triggery (jak Mudlet)
+-- Zaslepka PCRE nie umie lookaheadow ((?!sie) w triggerze zielnika) -
+-- dla wzorcow "nie umiem ocenic" probujemy bez grupy lookahead. Sam wzorzec
+-- sprawdzaja tools/tests/wzorce.lua i tools/sprawdz_wzorce.py.
+local function linia(tekst)
+  _G.line = tekst
+  for _, t in ipairs(zarejestrowane) do
+    for _, p in ipairs(t.patterns or {}) do
+      local wz = p[2]
+      local wynik = wl.pasuje("regex", wz, tekst)
+      if wynik == nil then
+        wz = wz:gsub("%(%?![^)]*%)", "")
+        wynik = wl.pasuje("regex", wz, tekst)
+        if wynik and tekst:find("^[> ]*Znajdujesz sie") then wynik = false end
+      end
+      if wynik == true then
+        local m = rex_pcre.new(wz):match(tekst) or {}
+        _G.matches = { tekst, unpack(m) }
+        t.code()
+        break
+      end
+    end
+  end
+  _G.matches = nil
+  for _, fn in ipairs(kazdaLinia) do fn() end
+end
+
+-- GMCP: Room.Info, potem Room.Glance (jak paczka). Skroty budowanego swiata.
+local function przyjdz(id, nazwa, wyjscia, opcje)
+  opcje = opcje or {}
+  _G.gmcp = _G.gmcp or {}
+  _G.gmcp.Room = {
+    Info = { id = id, obszar = opcje.obszar or "Las", rodzaj = opcje.rodzaj == nil and 8 or opcje.rodzaj, idprev = opcje.idprev },
+    Glance = { id = id, nazwa = nazwa, wyjscia = wyjscia, drzwi = opcje.drzwi or {}, usluga = opcje.usluga or 0 },
+  }
+  if opcje.bezRodzaju then _G.gmcp.Room.Info.rodzaj = nil end
+  handlery["gmcp.Room.Info"]("gmcp.Room.Info")
+  if not opcje.bezGlance then handlery["gmcp.Room.Glance"]("gmcp.Room.Glance") end
+end
+local function witalne(hp, zm)
+  _G.gmcp = _G.gmcp or {}
+  _G.gmcp.Char = { Vitals = { self = 1, Hp = hp, Mana = 5, Fatigue = zm } }
+  handlery["gmcp.Char.Vitals"]("gmcp.Char.Vitals")
+end
+
+-- Swiat testowy: siatka lokacji (id -> nazwa, wyjscia, sasiedzi).
+-- Ruch symulujemy: po komendzie kierunku "przychodzi" GMCP sasiada.
+local swiat = {}
+local function lokacja(id, nazwa, sasiedzi, opcje)
+  local wyjscia = {}
+  for _, k in ipairs({ "n", "ne", "e", "se", "s", "sw", "w", "nw", "u", "d" }) do
+    if sasiedzi[k] then wyjscia[#wyjscia + 1] = L.PELNE[k] end
+  end
+  for _, w in ipairs((opcje or {}).nazwane or {}) do wyjscia[#wyjscia + 1] = w end
+  swiat[id] = { id = id, nazwa = nazwa, sasiedzi = sasiedzi, wyjscia = wyjscia, opcje = opcje or {} }
+end
+local tu = nil
+local function wejdz(id)
+  local s = swiat[id]
+  tu = id
+  przyjdz(id, s.nazwa, s.wyjscia, s.opcje)
+end
+-- Wykonuje ostatnia wyslana komende, jesli to kierunek: przenosi do sasiada
+-- albo odpowiada odmowa gry. Zwraca, co zrobil.
+local function ruch()
+  local k = ostatnie()
+  if not k or not L.ODWROTNE[k] then return nil end
+  local s = swiat[tu]
+  local cel = s.sasiedzi[k]
+  if cel then
+    wejdz(cel)
+    return "poszedl " .. k
+  end
+  linia("Nie widzisz zadnego wyjscia prowadzacego na " .. L.PELNE[k] .. ".")
+  return "odmowa " .. k
+end
+-- Odpowiedz gry na szukanie: "Rozgladasz", potem wynik po chwili.
+local function szukanie(wynik)
+  rowne(ostatnie(), "szukaj ziol", "  wyslano 'szukaj ziol'")
+  linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+  tyknij(3)
+  if wynik then
+    linia("Znajdujesz " .. wynik .. ".")
+  else
+    linia("Szukasz wszedzie, ale nie znajdujesz zadnych ziol.")
+  end
+end
+-- Po znalezisku: zielnik wysyla "ocen X" (0,1 s), gra odpowiada opisem.
+local function ocena(co)
+  tyknij(0.2)
+  rowne(ostatnie(), "ocen " .. co, "  zielnik wyslal 'ocen " .. co .. "'")
+  linia("Starannie oceniasz " .. co .. ".")
+  linia("Jest to mieta, ktora powachana moze zregenerowac twoje zmeczenie.")
+  linia("Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo.")
+end
+
+-- ===========================================================================
+print("\n-- rejestracja, stary Lazik uspiony --")
+-- ===========================================================================
+ok(type(handlery["gmcp.Room.Info"]) == "function", "nasluch na gmcp.Room.Info")
+ok(type(handlery["gmcp.Room.Glance"]) == "function", "nasluch na gmcp.Room.Glance")
+ok(type(handlery["gmcp.Char.Vitals"]) == "function", "nasluch na gmcp.Char.Vitals")
+ok(aliasy["^lazik$"] ~= nil and aliasy["^lazik (.+)$"] ~= nil and aliasy["^wl lazik$"] ~= nil, "komendy lazik / lazik [...] / wl lazik")
+ok(#klawisze == 1 and klawisze[1].code == 0x01000030 + 8 and klawisze[1].mod == 0, "klawisz F9")
+for _, n in ipairs({ "lazik-rozgladasz", "lazik-nic", "lazik-zla-nazwa", "lazik-zajety", "lazik-ruch-nieudany",
+                     "lazik-walka", "lazik-najemnik-zgubiony", "lazik-najemnik-dobiegl", "lazik-sloik-pelny" }) do
+  local jest = false
+  for _, t in ipairs(zarejestrowane) do if t.name == n then jest = true end end
+  ok(jest, "trigger " .. n)
+end
+ok(staryStop == 1 and Lazik.active == false, "stary Lazik z profilu zatrzymany")
+ok(#ubiteAliasy >= 3 and #Lazik._aliases == 0 and #Lazik._trigs == 0, "aliasy i triggery starego Lazika ubite (po nazwie = ID jako string)")
+local spis = {}
+for _, k in ipairs(wl.komendy or {}) do spis[k.komenda] = k end
+ok(spis["lazik"] ~= nil and #spis["lazik"].podkomendy >= 10, "'lazik' w spisie z podkomendami")
+ok(spis["wl lazik"] ~= nil, "'wl lazik' w spisie")
+rowne(L.ust.znaleziska, 3, "domyslny prog znalezisk 3")
+rowne(L.ust.pudla, 2, "domyslny prog pudel 2")
+rowne(L.ust.komenda, "szukaj ziol", "domyslna komenda 'szukaj ziol'")
+Z.komenda("auto zawsze")
+
+-- ===========================================================================
+print("\n-- bez GMCP: start odmawia --")
+-- ===========================================================================
+_G.gmcp = nil
+wyczysc()
+L.stan.tutaj.id = ""
+ok(L.start() == false, "start bez gmcp.Room.Info -> false")
+ok(tekstEkranu():find("brak gmcp", 1, true) ~= nil, "  ...i mowi, ze brak GMCP")
+ok(not L.stan.aktywny, "  ...lazik nie chodzi")
+
+-- ===========================================================================
+print("\n-- swiat: trakt z rozwidleniem, slepa uliczka, petla --")
+-- ===========================================================================
+--      [F]
+--       |n
+-- [A]-e-[B]-e-[C]-e-[D]   D: slepa uliczka (tylko w)
+--            |s
+--           [E]-e-[G]-n-[C]   petla: E->G->C
+lokacja("A", "Trakt Krolewski.", { e = "B" })
+lokacja("B", "Rozstaje.", { w = "A", e = "C", n = "F", s = "E" })
+lokacja("C", "Gdzies w lesie.", { w = "B", e = "D", s = "G" })
+lokacja("D", "Mroczny las.", { w = "C" })
+lokacja("E", "Lesna glusza.", { n = "B", e = "G" })
+lokacja("F", "Skraj lasu.", { s = "B" })
+lokacja("G", "W glebi lasu.", { w = "E", n = "C" })
+
+wejdz("A")
+wyczysc()
+ok(L.start(), "lazik start na A")
+ok(L.stan.aktywny and L.stan.start.id == "A", "  aktywny, start = A")
+ok(tekstEkranu():find("start z: Trakt Krolewski", 1, true) ~= nil, "  komunikat startu z nazwa lokacji")
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  po chwili wysyla 'szukaj ziol' (najpierw szuka TU)")
+rowne(L.stan.faza, "szukanie", "  faza: szukanie")
+
+print("\n-- A: pudlo, pudlo -> idz (regula: 2 pudla pod rzad) --")
+local n0 = #wyslane
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+ok(L.stan.szukanie.przyjete, "  'Rozgladasz' = przyjete")
+tyknij(2)
+rowne(#wyslane, n0, "  w trakcie szukania NIC nie wysyla")
+linia("Szukasz wszedzie, ale nie znajdujesz zadnych ziol.")
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  po 1. pudle szuka jeszcze raz")
+szukanie(nil)
+tyknij(0.5)
+rowne(L.stan.szukanie.pudla, 2, "  2 pudla")
+rowne(ostatnie(), "e", "  po 2. pudle idzie: jedyne wyjscie e")
+rowne(L.stan.faza, "ruch", "  faza: ruch")
+ok(L.stan.odwiedzone["A"], "  A oznaczone jako przeszukane")
+
+print("\n-- B (4 wyjscia): 3 znaleziska -> idz, nie wraca na w --")
+rowne(ruch(), "poszedl e", "  gra: nowa lokacja B (GMCP), bez linii 'Ruszasz'")
+rowne(L.stan.faza, "przybycie", "  faza: przybycie")
+ok(L.mapa["A"].krawedzie.e == "B", "  mapa: A.e = B")
+tyknij(0.6)
+rowne(ostatnie(), "szukaj ziol", "  szuka w B")
+ok(L.mapa["B"].krawedzie.w == "A", "  mapa: krawedz powrotna B.w = A (B ma wyjscie w)")
+szukanie("wlosiasty lisc")
+rowne(L.stan.faza, "po-znalezisku", "  po 'Znajdujesz' faza: po-znalezisku")
+rowne(L.stan.szukanie.znaleziska, 1, "  1 znalezisko")
+ocena("wlosiasty lisc")
+tyknij(0.3)
+rowne(ostatnie(), "ocen wlosiasty lisc", "  0,3 s po ocenie: jeszcze cisza nie minela - nic nowego")
+tyknij(0.6)
+rowne(ostatnie(), "szukaj ziol", "  po ciszy (0,7 s) szuka dalej")
+szukanie("wlosiasty lisc")
+ocena("wlosiasty lisc")
+tyknij(1)
+rowne(ostatnie(), "szukaj ziol", "  po 2. znalezisku szuka dalej")
+szukanie("wlosiasty lisc")
+ocena("wlosiasty lisc")
+tyknij(1)
+rowne(L.stan.szukanie.znaleziska, 3, "  3 znaleziska")
+ok(ostatnie() ~= "szukaj ziol", "  po 3. znalezisku NIE szuka")
+ok(ostatnie() ~= "w", "  ...i nie wraca na w (skad przyszedl)")
+rowne(ostatnie(), "e", "  idzie pierwszym wolnym wyjsciem z gry: e")
+rowne(L.licznik.znalezisk, 3, "  licznik znalezisk 3")
+
+print("\n-- C: znalezisko, pudlo, pudlo -> idz --")
+rowne(ruch(), "poszedl e", "  jest w C")
+tyknij(0.6)
+szukanie("bialy dlugi korzen")
+ocena("bialy dlugi korzen")
+tyknij(1)
+rowne(ostatnie(), "szukaj ziol", "  szuka dalej")
+szukanie(nil)
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  po pudle (1 znalezisko) szuka jeszcze raz")
+szukanie(nil)
+tyknij(0.5)
+ok(ostatnie() == "e" or ostatnie() == "s", "  po 2 pudlach pod rzad idzie dalej (" .. tostring(ostatnie()) .. ")")
+rowne(ostatnie(), "e", "  pierwsze wolne wyjscie wg gry: e (do D)")
+
+print("\n-- D: slepa uliczka -> powrot do C, potem s (inne wyjscie) --")
+rowne(ruch(), "poszedl e", "  jest w D")
+tyknij(0.6)
+szukanie(nil); tyknij(0.5)
+szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "w", "  slepa uliczka: wraca w (po stosie)")
+rowne(L.licznik.powrotow, 1, "  licznik cofniec 1")
+rowne(ruch(), "poszedl w", "  jest z powrotem w C")
+tyknij(0.6)
+ok(ostatnie() ~= "szukaj ziol", "  C juz przeszukane - NIE szuka drugi raz")
+rowne(ostatnie(), "s", "  wybiera niewyprobowane wyjscie s (do G)")
+
+print("\n-- G, potem E (petla), B, F; koniec tam, gdzie nic nie zostalo --")
+rowne(ruch(), "poszedl s", "  jest w G")
+tyknij(0.6)
+szukanie("wlosiasty lisc"); ocena("wlosiasty lisc"); tyknij(1)
+szukanie(nil); tyknij(0.5)
+szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "w", "  z G idzie w (do E; n prowadzi do C = przeszukane)")
+rowne(ruch(), "poszedl w", "  jest w E")
+tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "n", "  E: e->G przeszukane, n prowadzi w nieznane (to B, ale mapa tego nie wie) - idzie n")
+rowne(ruch(), "poszedl n", "  w B (petla zamknieta)")
+tyknij(0.6)
+ok(ostatnie() ~= "szukaj ziol", "  B przeszukane - nie szuka drugi raz")
+ok(L.mapa["E"].krawedzie.n == "B" and L.mapa["B"].krawedzie.s == "E", "  mapa: E.n = B i B.s = E")
+rowne(ostatnie(), "n", "  z B zostalo n (do F) - prosto, jak weszlismy")
+rowne(ruch(), "poszedl n", "  jest w F")
+tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil)
+wyczysc()
+tyknij(0.6)
+ok(not L.stan.aktywny, "  F slepa i nigdzie nic niezbadanego -> stop (tam, gdzie stoi)")
+ok(tekstEkranu():find("przeszukalem wszystko", 1, true) ~= nil, "  komunikat: przeszukalem wszystko")
+rowne(L.licznik.lokacji, 7, "  7 lokacji przeszukanych")
+rowne(#wyslane, 0, "  po stopie nic nie wysyla")
+rowne(ileTimerow(), 0, "  po stopie zadnych timerow")
+
+-- ===========================================================================
+print("\n-- trwalosc mapy --")
+-- ===========================================================================
+local w = L.mapaDb:jeden{ id = "B" }
+ok(w ~= nil and w.nazwa == "Rozstaje." and w.znalezisk == 3, "B w bazie: nazwa, 3 znaleziska")
+ok(w and w.krawedzie:find("e=C", 1, true) and w.krawedzie:find("w=A", 1, true), "  krawedzie zapisane (e=C, w=A)")
+local kopia = L.mapa
+L.wczytajMape()
+ok(L.mapa["B"] and L.mapa["B"].krawedzie.e == "C" and L.mapa["D"].wyjscia[1] == "zachod", "wczytanie mapy z bazy odtwarza krawedzie i wyjscia")
+ok(L.sciezka("A", "G") and table.concat(L.sciezka("A", "G"), " ") == "e e s", "sciezka A -> G po znanych krawedziach: e e s")
+ok(L.sciezka("D", "A") and table.concat(L.sciezka("D", "A"), " ") == "w w w", "sciezka D -> A: w w w")
+ok(L.sciezka("A", "X") == nil, "sciezka do nieznanej: nil")
+
+-- ===========================================================================
+print("\n-- lazik wroc --")
+-- ===========================================================================
+wejdz("G")
+wyczysc()
+local szukanPrzed = L.licznik.szukan
+ok(L.wroc(), "wroc z G na start (A)")
+ok(tekstEkranu():find("3 krokow", 1, true) ~= nil, "  3 kroki (n w w albo w n w - obie rownie krotkie)")
+local trasa = table.concat(L.stan.trasa, " ")
+ok(trasa == "n w w" or trasa == "w n w", "  trasa: " .. trasa)
+tyknij(0.5)
+for krok = 1, 3 do
+  ok(L.ODWROTNE[ostatnie() or ""] ~= nil, "  krok " .. krok .. ": kierunek " .. tostring(ostatnie()))
+  ok(ruch():find("^poszedl"), "  ...ruch udany")
+  if krok < 3 then tyknij(0.6) end
+end
+ok(L.licznik.szukan == szukanPrzed, "  w drodze powrotnej nie szuka (licznik szukan bez zmian: " .. L.licznik.szukan .. ")")
+rowne(tu, "A", "  doszedl do A")
+wyczysc()
+tyknij(0.6)
+ok(not L.stan.aktywny, "  na starcie: stop")
+ok(tekstEkranu():find("jestem na miejscu", 1, true) ~= nil, "  komunikat: jestem na miejscu")
+
+-- ===========================================================================
+print("\n-- zapomnij + nowy przebieg; odmowa ruchu; watchdog; zajety --")
+-- ===========================================================================
+L.zapomnij()
+ok(L.stan.start == nil and next(L.stan.odwiedzone) == nil, "zapomnij czysci przebieg")
+ok(L.mapa["B"] ~= nil, "  ...a mapa zostaje")
+-- swiat, w ktorym gra klamie o wyjsciu: H ma w GMCP "polnoc", ale gra odmawia
+lokacja("H", "Trakt Krolewski.", { n = false, e = "I" })
+swiat["H"].wyjscia = { "polnoc", "wschod" }
+lokacja("I", "Trakt Krolewski.", { w = "H", e = "J" })
+lokacja("J", "Trakt Krolewski.", { w = "I" })
+wejdz("H")
+wyczysc()
+L.start()
+tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "n", "  probuje n")
+rowne(ruch(), "odmowa n", "  gra: 'Nie widzisz zadnego wyjscia prowadzacego na polnoc.'")
+tyknij(0.5)
+ok(L.mapa["H"].zablokowane.n, "  n zablokowane w mapie")
+rowne(ostatnie(), "e", "  bierze nastepne: e")
+rowne(ruch(), "poszedl e", "  w I")
+tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "  z I prosto: e (do J)")
+-- watchdog: gra milczy po komendzie ruchu (ani GMCP, ani odmowy)
+local n1 = #wyslane
+tyknij(4.5)
+ok(L.mapa["I"].zablokowane.e, "  brak GMCP przez 4 s -> kierunek zablokowany (watchdog)")
+wyczysc(); tyknij(1)
+ok(not L.stan.aktywny and L.stan.powod:find("przeszukalem", 1, true) ~= nil, "  nic wiecej do zbadania: stop")
+-- zajety: komenda poszla za wczesnie
+L.zapomnij()
+wejdz("A")
+wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "start: szukaj")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+local n2 = #wyslane
+tyknij(1)
+rowne(#wyslane, n2, "  po 'zajety' czeka (nie strzela od razu)")
+tyknij(1.5)
+rowne(ostatnie(), "szukaj ziol", "  ...i ponawia po 2 s")
+rowne(L.licznik.zajetych, 1, "  licznik zajetych 1")
+-- brak "Rozgladasz" -> ponawia; po 3 razach stop
+for i = 1, 3 do tyknij(4.5); tyknij(2.5) end
+ok(not L.stan.aktywny, "  gra 4x nie potwierdza szukania -> stop")
+ok(L.stan.powod:find("nie potwierdzila", 1, true) ~= nil, "  powod: nie potwierdzila")
+
+-- ===========================================================================
+print("\n-- zla nazwa szukania -> stop; lazik szukaj [co] --")
+-- ===========================================================================
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Nie udalo ci sie znalezc niczego interesujacego.")
+ok(not L.stan.aktywny and L.stan.powod:find("gra nie zna", 1, true) ~= nil, "'Nie udalo ci sie znalezc niczego interesujacego' -> stop (zla nazwa)")
+L.komenda("szukaj paprotki")
+rowne(L.ust.komenda, "szukaj paprotki", "lazik szukaj paprotki -> 'szukaj paprotki'")
+L.komenda("szukaj szukaj jemioly")
+rowne(L.ust.komenda, "szukaj jemioly", "lazik szukaj szukaj jemioly -> bez podwojnego 'szukaj'")
+L.komenda("szukaj ziol")
+rowne(L.ust.komenda, "szukaj ziol", "z powrotem 'szukaj ziol'")
+ok(L.mapaDb ~= nil, "baza mapy istnieje")
+
+-- "Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc X." = znalezisko
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc jasnoszary rozgaleziony korzen.")
+rowne(L.stan.szukanie.znaleziska, 1, "'Nie znajdujesz tego co chciales, lecz...' liczy sie jako znalezisko")
+-- kwiat paproci: dodatkowa linia, to samo znalezisko
+tyknij(0.2)
+linia("Po dokladnym przygladnieciu sie dlugiej lisciastej roslinie ktora znalazles zauwazasz cos dziwnego - czerwonozloty pozwijany kwiat, o ktorym mowa glownie w legendach.")
+rowne(L.stan.szukanie.znaleziska, 1, "kwiat paproci NIE jest drugim znaleziskiem")
+rowne(L.licznik.kwiatow, 1, "  ...ale jest liczony osobno")
+L.stop()
+ok(not L.stan.aktywny, "lazik stop")
+
+-- ===========================================================================
+print("\n-- stop: walka, reczny ruch, malo zdrowia; pauza: zmeczenie, najemnik --")
+-- ===========================================================================
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+ok(not L.stan.aktywny and L.stan.powod:find("WALKA", 1, true) ~= nil, "'atakuje cie!' -> stop (walka)")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Zawistny krepy ork przebija sie przez twoja obrone!")
+ok(not L.stan.aktywny, "'przebija sie przez twoja obrone!' -> stop")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch(); tyknij(0.6)
+rowne(ostatnie(), "szukaj ziol", "  szuka w B")
+wejdz("F")   -- gracz poszedl sam (w trakcie szukania)
+ok(not L.stan.aktywny and L.stan.powod:find("ruszyles sam", 1, true) ~= nil, "nowa lokacja bez mojej komendy -> stop (ruszyles sam)")
+-- wznowienie z miejsca zatrzymania: ten sam przebieg (A przeszukane, start A)
+wyczysc()
+L.start()
+ok(L.stan.aktywny and L.stan.start.id == "A" and L.stan.odwiedzone["A"], "  'lazik start' wznawia (start nadal A, A przeszukane)")
+ok(tekstEkranu():find("wznawiam", 1, true) ~= nil, "  komunikat: wznawiam")
+L.stop()
+-- z obcego miejsca = nowy przebieg
+wejdz("D"); wyczysc(); L.start()
+ok(L.stan.start.id == "D" and next(L.stan.odwiedzone) == nil, "  start z obcego miejsca = nowy przebieg (start D)")
+L.stop()
+-- malo zdrowia
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+witalne(3, 9)
+ok(not L.stan.aktywny and L.stan.powod:find("malo zdrowia", 1, true) ~= nil, "Hp 3/13 -> stop (malo zdrowia)")
+-- zmeczenie: pauza przed kolejnym krokiem, wznowienie gdy odpoczety
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+witalne(13, 3)
+ok(L.stan.zmeczony, "Fatigue 3 -> zmeczony")
+szukanie(nil); tyknij(0.5)
+local n3 = #wyslane
+ok(ostatnie() ~= "szukaj ziol" or #wyslane == n3, "  przed kolejnym szukaniem: pauza")
+rowne(L.stan.faza, "pauza", "  faza: pauza")
+ok(tekstEkranu():find("zmeczenie 3/9", 1, true) ~= nil, "  komunikat o zmeczeniu")
+tyknij(20)
+rowne(#wyslane, n3, "  po 20 s nadal zmeczony - nic nie wysyla")
+witalne(13, 8)
+ok(not L.stan.zmeczony, "  Fatigue 8 -> odpoczety")
+tyknij(20)
+rowne(ostatnie(), "szukaj ziol", "  ...i szuka dalej")
+L.stop()
+-- zgubiony najemnik: po przybyciu czeka na "wbiega"
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "  idzie e")
+ruch()
+linia("Gdzies po drodze zagubiles Gorzoma.")
+local n4 = #wyslane
+tyknij(3)
+rowne(#wyslane, n4, "  zgubiony Gorzom: 3 s bez szukania")
+ok(tekstEkranu():find("zgubiony Gorzom", 1, true) ~= nil, "  komunikat: zgubiony Gorzom - czekam")
+linia("Gorzom wbiega lekko zdyszany.")
+tyknij(1.2)
+rowne(ostatnie(), "szukaj ziol", "  po 'wbiega lekko zdyszany' szuka")
+L.stop()
+
+-- ===========================================================================
+print("\n-- teren: miasto/usluga -> poza (wraca), nazwane i drzwi pomijane --")
+-- ===========================================================================
+lokacja("T1", "Na trakcie przez las.", { e = "T2", s = "T3" }, { rodzaj = 12 })
+lokacja("T2", "Wioska Aer-morkir.", { w = "T1", e = "T4" }, { rodzaj = 14 })
+lokacja("T4", "Na ulicy.", { w = "T2" }, { rodzaj = 13 })
+lokacja("T3", "Sklep z ekwipunkiem.", { n = "T1" }, { rodzaj = 0, usluga = 3, nazwane = { "wyjscie" } })
+L.zapomnij(); wejdz("T1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "z T1 idzie e (do wioski)")
+ruch(); wyczysc(); tyknij(0.6)
+ok(tekstEkranu():find("to nie teren", 1, true) ~= nil and tekstEkranu():find("wioska", 1, true) ~= nil, "  wioska (rodzaj 14) -> 'to nie teren' ...")
+ok(ostatnie() ~= "szukaj ziol", "  ...nie szuka tam")
+rowne(ostatnie(), "w", "  ...i od razu wraca w")
+ok(L.mapa["T2"].poza ~= "", "  T2 oznaczone jako poza")
+ruch(); tyknij(0.6)
+rowne(ostatnie(), "s", "  z T1 probuje s (sklep)")
+ruch(); wyczysc(); tyknij(0.6)
+ok(tekstEkranu():find("usluga", 1, true) ~= nil, "  sklep (usluga 3) -> poza")
+rowne(ostatnie(), "n", "  wraca n")
+ruch(); wyczysc(); tyknij(0.6)
+ok(not L.stan.aktywny, "  nic wiecej -> stop")
+rowne(L.licznik.poza, 2, "  licznik poza 2")
+-- nazwane wyjscia i zamkniete drzwi nie sa kandydatami
+lokacja("U1", "Przed brama.", { n = "U2", e = "U3" }, { nazwane = { "brama", "schody" }, drzwi = { { "polnoc", 0 } } })
+lokacja("U2", "Za brama.", { s = "U1" })
+lokacja("U3", "Gdzies w lesie.", { w = "U1" })
+L.zapomnij(); wejdz("U1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "wyjscia 'brama', 'schody' i zamknieta polnoc pominiete: idzie e")
+L.stop()
+-- teren wyl: wchodzi wszedzie
+L.komenda("teren wyl")
+ok(L.ust.teren == false, "lazik teren wyl")
+L.zapomnij(); wejdz("T1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch(); tyknij(0.6)
+rowne(ostatnie(), "szukaj ziol", "  z 'teren wyl' szuka w wiosce")
+L.stop()
+L.komenda("teren wl")
+-- bez rodzaju z GMCP: nazwa decyduje
+lokacja("N1", "Gdzies w lesie.", { e = "N2" }, { bezRodzaju = true })
+lokacja("N2", "W korytarzu.", { w = "N1" }, { bezRodzaju = true })
+L.zapomnij(); wejdz("N1"); wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "bez rodzaju: 'Gdzies w lesie.' to teren")
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch(); wyczysc(); tyknij(0.6)
+ok(tekstEkranu():find("nazwa: korytarz", 1, true) ~= nil, "  bez rodzaju: 'W korytarzu.' to nie teren (po nazwie)")
+L.stop()
+-- obszar: inny obszar -> poza
+L.komenda("obszar wl")
+lokacja("O1", "Gdzies w lesie.", { e = "O2" }, { obszar = "Las" })
+lokacja("O2", "Gdzies w lesie.", { w = "O1" }, { obszar = "Stepy" })
+L.zapomnij(); wejdz("O1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch(); wyczysc(); tyknij(0.6)
+ok(tekstEkranu():find("inny obszar: Stepy", 1, true) ~= nil, "obszar wl: 'Stepy' poza obszarem startu 'Las'")
+L.stop()
+L.komenda("obszar wyl")
+
+-- ===========================================================================
+print("\n-- progi, zasieg, odstep, pomin, start [kierunek] --")
+-- ===========================================================================
+L.komenda("progi 1 1")
+rowne(L.ust.znaleziska, 1, "lazik progi 1 1: znaleziska 1")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie("wlosiasty lisc"); ocena("wlosiasty lisc"); tyknij(1)
+rowne(ostatnie(), "e", "  po 1 znalezisku idzie (prog 1)")
+L.stop()
+L.komenda("progi 3 2")
+-- zasieg 1: z B nie idzie dalej, tylko wraca
+L.komenda("zasieg 1")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch(); tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil); wyczysc(); tyknij(0.6)
+ok(not L.stan.aktywny and tekstEkranu():find("przeszukalem wszystko", 1, true) ~= nil,
+   "zasieg 1: z B (1 krok od startu) nie idzie dalej - koniec")
+L.stop()
+L.komenda("zasieg 0")
+-- odstep: lokacja przeszukana chwile temu jest pomijana w NOWYM przebiegu
+L.komenda("odstep 30")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+ok(ostatnie() ~= "szukaj ziol", "odstep 30 min: A przeszukane przed chwila - pomija")
+ok(tekstEkranu():find("min temu - pomijam", 1, true) ~= nil, "  komunikat: pomijam")
+L.stop()
+L.komenda("odstep 0")
+-- pomin
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+L.komenda("pomin")
+ok(L.stan.faza == "szukanie", "pomin w trakcie szukania: czeka na wynik")
+linia("Szukasz wszedzie, ale nie znajdujesz zadnych ziol.")
+tyknij(0.5)
+rowne(ostatnie(), "e", "  ...po wyniku idzie dalej (bez 2. szukania)")
+L.stop()
+-- start [kierunek]: pierwszy ruch w podanym kierunku
+L.zapomnij(); wejdz("B"); wyczysc()
+ok(L.start("s"), "lazik start s")
+tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "s", "  po przeszukaniu B idzie NAJPIERW s (podany kierunek)")
+L.stop()
+wyczysc()
+ok(L.start("x") == false and tekstEkranu():find("nie znam kierunku", 1, true) ~= nil, "lazik start x -> nie znam kierunku")
+
+-- ===========================================================================
+print("\n-- paprotka w oknie kwiatu (kalendarz) --")
+-- ===========================================================================
+wl.kalendarz = { oknoTeraz = function() return { od = 1, ["do"] = 2, noc = 1 } end }
+rowne(L.komendaSzukania(), "szukaj paprotki", "okno kwiatu paproci -> 'szukaj paprotki'")
+wl.kalendarz.oknoTeraz = function() return nil end
+rowne(L.komendaSzukania(), "szukaj ziol", "poza oknem -> 'szukaj ziol'")
+L.komenda("paprotka wyl")
+wl.kalendarz.oknoTeraz = function() return { od = 1, ["do"] = 2 } end
+rowne(L.komendaSzukania(), "szukaj ziol", "paprotka wyl -> zawsze 'szukaj ziol'")
+L.komenda("paprotka wl")
+wl.kalendarz = nil
+
+-- ===========================================================================
+print("\n-- karty: lazik, lazik mapa, wl lazik --")
+-- ===========================================================================
+for _, k in ipairs({ "^lazik$", "^wl lazik$" }) do
+  wyczysc()
+  local okk, err = pcall(aliasy[k])
+  ok(okk, "komenda " .. k .. " wykonuje sie bez bledu  " .. tostring(err or ""))
+  ok(#wypisane > 3, "  ...i cos wypisuje")
+end
+wyczysc()
+_G.matches = { "lazik mapa", "mapa" }
+local okk, err = pcall(aliasy["^lazik (.+)$"])
+ok(okk, "lazik mapa bez bledu  " .. tostring(err or ""))
+ok(tekstEkranu():find("Rozstaje", 1, true) ~= nil and tekstEkranu():find("lokacji", 1, true) ~= nil, "  karta mapy z lokacja B")
+_G.matches = { "lazik cos", "cos" }
+wyczysc(); pcall(aliasy["^lazik (.+)$"])
+ok(tekstEkranu():find("nie znam: lazik cos", 1, true) ~= nil, "nieznana podkomenda -> podpowiedz")
+ok(not tekstEkranu():find("<-", 1, true), "bez '<-' w wypisach")
+
+-- ===========================================================================
+print("\n-- wzorce triggerow na liniach z logow --")
+-- ===========================================================================
+local function lapie(nazwa, tekst)
+  for _, t in ipairs(zarejestrowane) do
+    if t.name == nazwa then
+      for _, p in ipairs(t.patterns) do
+        if wl.pasuje("regex", p[2], tekst) == true then return true end
+      end
+      return false
+    end
+  end
+  return nil
+end
+ok(lapie("lazik-rozgladasz", "> Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac paprotki."), "rozgladasz z promptem, paprotki")
+ok(lapie("lazik-nic", "Szukasz wszedzie, ale nie znajdujesz zadnych ziol."), "nic")
+ok(lapie("lazik-nic", "Nie znajdujesz zadnych ziol. Wydaje ci sie ze paprotka tutaj nie rosnie."), "nic: paprotka tu nie rosnie")
+ok(not lapie("lazik-nic", "Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc lekki rozowawy kwiat."), "'lecz udaje ci sie znalezc' to NIE pudlo")
+ok(lapie("lazik-ruch-nieudany", "Schodzisz z traktu na zachod, lecz zawracasz nie znalazlszy sciezki."), "odmowa: schodzisz z traktu")
+ok(lapie("lazik-ruch-nieudany", "Probujesz przedrzec sie przez geste zarosla, ale ci sie to nie udaje."), "odmowa: zarosla")
+ok(lapie("lazik-ruch-nieudany", "Brama prowadzaca na poludnie jest zamknieta."), "odmowa: brama")
+ok(lapie("lazik-ruch-nieudany", "Zawistny dlugoreki ork zagradza przejscie na gore."), "odmowa: mob zagradza")
+ok(lapie("lazik-ruch-nieudany", "Ogromny lysy splugawiony minotaur blokuje ci droge ucieczki na wschod."), "odmowa: blokuje droge ucieczki")
+ok(not lapie("lazik-ruch-nieudany", "Ruszasz szybkim biegiem na wschod."), "'Ruszasz' NIE jest odmowa")
+ok(not lapie("lazik-ruch-nieudany", "Nie mozesz opanowac otaczajacej cie energii i ruchu jednoczesnie."), "'energii i ruchu' NIE jest odmowa (ruch sie odbywa)")
+ok(lapie("lazik-walka", "Wsciekla monstrualna splugawiona wilczyca atakuje cie!"), "walka: atakuje cie")
+ok(lapie("lazik-walka", "Koncentrujesz sie na walce z zawistnym krepym orkiem."), "walka: koncentrujesz sie")
+ok(lapie("lazik-walka", "Wpadasz w panike!"), "walka: panika")
+ok(not lapie("lazik-walka", "Wielki niebiezpieczny wilk atakuje Gorzoma."), "'atakuje Gorzoma' (bez !) NIE zatrzymuje")
+ok(not lapie("lazik-walka", "Gorzom koncentruje sie na walce z wilkiem."), "'Gorzom koncentruje sie' NIE zatrzymuje")
+ok(lapie("lazik-najemnik-zgubiony", "Gdzies po drodze zagubiles Gorzoma."), "zgubiony Gorzom")
+ok(lapie("lazik-najemnik-dobiegl", "Gorzom wbiega lekko zdyszany."), "dobiegl Gorzom")
+ok(lapie("lazik-zajety", "> W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz."), "zajety z promptem")
+do  -- wzorzec z \t i \w+ jest poza zaslepka PCRE (sprawdza go sprawdz_wzorce.py); tu sam kod
+  local kod
+  for _, t in ipairs(zarejestrowane) do if t.name == "lazik-sloik-pelny" then kod = t.code end end
+  L.stan.aktywny = true; wyczysc()
+  _G.line = "\tWlosiasty lisc jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika."
+  _G.matches = { _G.line, "Wlosiasty lisc", "szklanego niebieskawego sloika" }
+  kod(); kod()
+  L.stan.aktywny = false
+  ok(tekstEkranu():find("sloik pelny", 1, true) ~= nil, "pelny sloik: ostrzezenie dla chodzacego")
+  ok(select(2, tekstEkranu():gsub("sloik pelny", "")) == 1, "  ...tylko raz")
+end
+
+print("")
+if #failures > 0 then
+  print("BLEDY (" .. #failures .. "):")
+  for _, f in ipairs(failures) do print("  ZLE: " .. f) end
+  os.exit(1)
+end
+print("WSZYSTKIE TESTY LAZIKA ZALICZONE")

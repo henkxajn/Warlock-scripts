@@ -287,6 +287,10 @@ function Z.znaleziono(biernik, opcje)
   -- Sloiki (modules/sloiki.lua): schowaj znalezisko do wlasciwego sloika.
   local S = rawget(wl, "sloiki")
   if S and S.poZnalezieniu then pcall(S.poZnalezieniu, biernik, wpis) end
+  -- Lazik (modules/lazik.lua): to jego wynik szukania (liczy znaleziska
+  -- w lokacji; kwiat paproci = to samo znalezisko co paprotka).
+  local Lz = rawget(wl, "lazik")
+  if Lz and Lz.poZnalezieniu then pcall(Lz.poZnalezieniu, biernik, wpis, opcje) end
   return wpis
 end
 
