@@ -23,7 +23,8 @@
 -- RYSUNEK: plecak - szelki, klapa z klamrami, korpus. Szerokosc bierze
 -- z okna gry (getColumnCount), kategorie stoja OBOK SIEBIE w kolumnach,
 -- dobierane do najkrotszej kolumny, zeby nic nie wisialo samotnie na dole.
--- Sloik, kufer, sejf i stojak dostaja ten sam korpus bez szelek (z pokrywa).
+-- Sloik, kufer, sejf i stojak dostaja ten sam korpus bez szelek (z pokrywa);
+-- powierzchnia ("Na wielkiej hubie leza ...") - plaski blat.
 --
 -- Nic nie wysyla do gry. Jedyne, co robi poza rysowaniem: kasuje z ekranu
 -- oryginalna linie "X zawiera ..." (deleteLine), zeby nie stala nad rysunkiem
@@ -411,10 +412,21 @@ end
 -- -> { pojemnik = "skorzany mocny plecak", rodzaj = "plecak", stan = "otwarty",
 --      wskazowka = "zbroje", rzeczy = { rekordy z P.rzecz } }
 
+-- Rzeczowniki pojemnikow, po ktorych poznajemy linie "X zawiera A, B i C."
+-- BEZ slowa "nastepujace" (tak gra opisuje pojemniki noszone: plecak, sloik,
+-- skrzyneczka z monetami). Pojemniki posiadlosci i gildii ("Otwarty drewniany
+-- regal zawiera nastepujace przedmioty: ...") lapie osobny wzorzec po samym
+-- "nastepujace <kategoria>:" - dowolny rzeczownik, bo to slowo nie pada
+-- w zadnym innym zdaniu gry (ksiega "zawiera osiem stron" go nie ma).
+-- regal, sloj, skrzyneczka, pochwa: logi 16-19.09.2026 (regal zostawal surowy).
 P.POJEMNIKI = { "plecak", "sakwa", "torba", "szkatulka", "sloik", "woreczek", "kufer",
-                "sejf", "skrzynia", "urna", "stojak", "worek", "sakiewka", "mieszek" }
+                "sejf", "skrzynia", "urna", "stojak", "worek", "sakiewka", "mieszek",
+                "regal", "sloj", "skrzyneczka", "pochwa" }
 
-function P.rozbierz(pojemnik, tresc)
+-- opcje.powierzchnia = true: to nie wnetrze, tylko blat ("Na wielkiej hubie
+-- leza nastepujace jedzenie: ..."); pojemnik przychodzi w miejscowniku
+-- ("wielkiej hubie") i tak zostaje na klapie - z "na" z przodu.
+function P.rozbierz(pojemnik, tresc, opcje)
   pojemnik = txt.clean(pojemnik or "")
   tresc = txt.clean(tresc or ""):gsub("%.%s*$", "")
   local r = { pojemnik = pojemnik, rzeczy = {}, nierozpoznane = 0 }
@@ -426,6 +438,10 @@ function P.rozbierz(pojemnik, tresc)
     r.pojemnik = reszta
   end
   r.rodzaj = txt.norm(r.pojemnik):match("(%S+)$") or ""
+  if opcje and opcje.powierzchnia then
+    r.powierzchnia = true
+    r.pojemnik = "na " .. r.pojemnik
+  end
 
   local wsk, lista = tresc:match("^nastepujace%s+(%a+):%s*(.+)$")
   if wsk then r.wskazowka = txt.norm(wsk); tresc = lista end
@@ -577,6 +593,9 @@ local function rysujGore(S, r, ileRzeczy)
     linie[#linie + 1] = maluj(b, KP.szew, {})
     linie[#linie + 1] = maluj(c, KP.skora, { { s1, s1 + 5, KP.szew }, { s2, s2 + 5, KP.szew } })
     linie[#linie + 1] = maluj(d, KP.skora, { { s1, s1 + 5, KP.szew }, { s2, s2 + 5, KP.szew } })
+  elseif r.powierzchnia then
+    -- blat: huba, stol - sama krawedz, bez pokrywy
+    linie[#linie + 1] = maluj("/" .. powtorz("_", S - 2) .. "\\", KP.skora, {})
   else
     -- pokrywa: kufer, sejf, sloik, stojak
     linie[#linie + 1] = maluj("   " .. powtorz("_", S - 6) .. "   ", KP.szew, {})
@@ -804,6 +823,18 @@ P.licznik = { pokazane = 0, rzeczy = 0, nierozpoznane = 0 }
 --   Dodatkowo w srodku widzisz bronie: D, E i F.
 --   Oprocz tego wewnatrz zauwazasz pojemniki: G i H.
 --   We wnetrzu spostrzegasz przedmioty: I, J i K.
+--   Ponadto dostrzegasz przedmioty: L i M.
+--
+-- Wstep kazdej kolejnej linii gra SKLADA z czesci - przyslowek (Dodatkowo /
+-- Oprocz tego / Ponadto / We wnetrzu), miejsce (w srodku / wewnatrz / nic;
+-- dla blatu: polozone / na wierzchu / na niej), czasownik (widzisz /
+-- zauwazasz / spostrzegasz / dostrzegasz, bywa "spostrzegasz tez"). Do 20.09
+-- modul znal trzy zestawienia z jednego logu i piata linia skrzyni
+-- w posiadlosci ("Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie, ...",
+-- 20 rzeczy) zostawala surowa pod rysunkiem. Teraz linie poznaje sie po
+-- CZASOWNIKU przed "<kategoria>:" - wstep dowolny (P.rozbierzKontynuacje),
+-- slownik czasownikow i miejsc jest ten sam, ktory zna trigger "Skrzynie"
+-- paczki warlock_scripts (warlock_scripts.xml).
 --
 -- Do 17.09 rysunek powstawal z PIERWSZEJ linii, a reszta zostawala pod nim
 -- surowa. Teraz pierwsza linia otwiera rysunek "w oczekiwaniu", kazda linia
@@ -811,12 +842,26 @@ P.licznik = { pokazane = 0, rzeczy = 0, nierozpoznane = 0 }
 -- sa kasowane z ekranu; rysunek powstaje po P.OKNO_MS ciszy (tempTimer) - gra
 -- wysyla je jedna porcja. Poza Mudletem (testy) konczy P.dokoncz().
 P.OKNO_MS = 400
-P.KONTYNUACJE = {
-  "^[>%s]*Dodatkowo w srodku widzisz%s+(%a+):%s*(.+)$",
-  "^[>%s]*Oprocz tego wewnatrz zauwazasz%s+(%a+):%s*(.+)$",
-  "^[>%s]*We wnetrzu spostrzegasz%s+(%a+):%s*(.+)$",
-}
+P.CZASOWNIKI = { widzisz = true, zauwazasz = true, spostrzegasz = true, dostrzegasz = true }
 P.oczekuje = nil        -- { r = rekord, linii = n }
+
+-- "Oprocz tego wewnatrz zauwazasz pojemniki: A i B." -> "pojemniki", "A i B"
+-- Warunki: wielka litera na poczatku, 1-4 slowa wstepu ("Oprocz tego na
+-- wierzchu"), czasownik z listy, ewentualne "tez", jedno slowo kategorii,
+-- dwukropek. Inaczej nil.
+function P.rozbierzKontynuacje(linia)
+  local tekst = txt.clean(linia or ""):gsub("^[>%s]+", "")
+  local przed, lista = tekst:match("^(%u[%l%s]-):%s*(.+)$")
+  if not przed then return nil end
+  local slowa = {}
+  for s in przed:gmatch("%S+") do slowa[#slowa + 1] = s end
+  local n = #slowa
+  if n < 2 then return nil end
+  local i = n - 1
+  if slowa[i] == "tez" then i = i - 1 end
+  if i < 1 or i > 5 or not P.CZASOWNIKI[slowa[i]] then return nil end
+  return txt.norm(slowa[n]), (lista:gsub("%.%s*$", ""))
+end
 local idOkna = nil
 
 local function zapomnijTimer(id)
@@ -868,11 +913,11 @@ local function odswiezOkno()
   end))
 end
 
--- Pierwsza linia ("X zawiera ...") - otwiera oczekiwanie. Gdy poprzedni
--- pojemnik jeszcze czeka, najpierw go rysujemy.
-function P.zLinii(pojemnik, tresc)
+-- Pierwsza linia ("X zawiera ..." / "Na X leza ...") - otwiera oczekiwanie.
+-- Gdy poprzedni pojemnik jeszcze czeka, najpierw go rysujemy.
+function P.zLinii(pojemnik, tresc, opcje)
   if P.oczekuje then P.dokoncz() end
-  local r = P.rozbierz(pojemnik, tresc)
+  local r = P.rozbierz(pojemnik, tresc, opcje)
   P.oczekuje = { r = r, linii = 1 }
   skasujLinie()
   odswiezOkno()
@@ -884,54 +929,64 @@ end
 -- (moze dotyczyc pojemnika, ktorego wzorzec nie zna) - zostawiamy ja.
 function P.zKontynuacji(linia)
   if not P.oczekuje then return false end
-  local tekst = txt.clean(linia or "")
-  for _, wz in ipairs(P.KONTYNUACJE) do
-    local wsk, lista = tekst:match(wz)
-    if wsk then
-      local r = P.oczekuje.r
-      local wskazowka = txt.norm(wsk)
-      lista = lista:gsub("%.%s*$", "")
-      for _, kawalek in ipairs(lup.rozdziel(lista)) do
-        if txt.trim(kawalek) ~= "" then
-          local rz = P.rzecz(kawalek, wskazowka)
-          r.rzeczy[#r.rzeczy + 1] = rz
-          if rz.kategoria == "inne" and rz.skad == nil then r.nierozpoznane = r.nierozpoznane + 1 end
-        end
-      end
-      P.oczekuje.linii = P.oczekuje.linii + 1
-      skasujLinie()
-      odswiezOkno()
-      return true
+  local wskazowka, lista = P.rozbierzKontynuacje(linia)
+  if not wskazowka then return false end
+  local r = P.oczekuje.r
+  for _, kawalek in ipairs(lup.rozdziel(lista)) do
+    if txt.trim(kawalek) ~= "" then
+      local rz = P.rzecz(kawalek, wskazowka)
+      r.rzeczy[#r.rzeczy + 1] = rz
+      if rz.kategoria == "inne" and rz.skad == nil then r.nierozpoznane = r.nierozpoznane + 1 end
     end
   end
-  return false
+  P.oczekuje.linii = P.oczekuje.linii + 1
+  skasujLinie()
+  odswiezOkno()
+  return true
 end
 
 local POJEMNIKI_WZORZEC = table.concat(P.POJEMNIKI, "|")
 
 -- Czyta linie i rysuje - obserwator (nic nie wysyla). Trigger paczki
 -- "plecaki" na tej samej linii jest wylaczany nizej, zeby nie bylo dwoch
--- rysunkow.
+-- rysunkow. Dwa wzorce: po rzeczowniku pojemnika (forma bez kategorii)
+-- i po "nastepujace <kategoria>:" (dowolny pojemnik, takze w liczbie mnogiej:
+-- "zawieraja"). Linia kufra pasuje do obu - bramka rdzenia po numerze
+-- i tresci linii odpala kod raz. Tresc jest zawsze OSTATNIA grupa.
 local spec = {
   path = "/nowe/plecak/zawiera", name = "plecak-zawiera", active = true,
   obserwator = true,
-  patterns = { { "regex", "^[> ]*(.*(" .. POJEMNIKI_WZORZEC .. ")) zawiera (.+)\\.$" } },
+  patterns = {
+    { "regex", "^[> ]*(.*(" .. POJEMNIKI_WZORZEC .. ")) zawiera (.+)\\.$" },
+    { "regex", "^[> ]*(.+) (?:zawiera|zawieraja) (nastepujace [a-z]+: .+)\\.$" },
+  },
   sample = "Otwarty skorzany mocny plecak zawiera wiele srebrnych monet, wiele zlotych monet i trzy platynowe monety.",
-  code = function() P.zLinii(matches[2], matches[4]) end,
+  code = function() P.zLinii(matches[2], matches[#matches]) end,
 }
 if wl.checkConflicts(spec) then wl.trigger(spec) end
 
--- Kolejne kategorie tej samej zawartosci (patrz P.KONTYNUACJE). Obserwator:
--- czyta i kasuje linie z ekranu tylko wtedy, gdy czeka rysunek.
+-- Blat zamiast wnetrza: "Na wielkiej hubie leza nastepujace jedzenie: ..."
+-- (gildia, log 18.09.2026). Tylko z "nastepujace" - "Na ziemi lezy ..."
+-- to nie pojemnik.
+local specBlatu = {
+  path = "/nowe/plecak/lezy", name = "plecak-lezy", active = true,
+  obserwator = true,
+  patterns = { { "regex", "^[> ]*Na (.+) (?:leza|lezy) (nastepujace [a-z]+: .+)\\.$" } },
+  sample = "Na wielkiej hubie leza nastepujace jedzenie: czaszka czarnotrupa, 23 krwiste kawalki miesa jelenia, 21 krwistych kawalkow miesa borsuka, 54 krwiste kawalki miesa losia, piec krwistych kawalkow miesa lisa, 47 krwistych kawalkow miesa dzika, krwisty kawalek miesa wiewiorki, dwa krwiste kawalki miesa wilka, szesc krwistych kawalkow miesa kuny i krwisty kawalek miesa jeza.",
+  code = function() P.zLinii(matches[2], matches[3], { powierzchnia = true }) end,
+}
+if wl.checkConflicts(specBlatu) then wl.trigger(specBlatu) end
+
+-- Kolejne kategorie tej samej zawartosci (patrz P.rozbierzKontynuacje).
+-- Obserwator: czyta i kasuje linie z ekranu tylko wtedy, gdy czeka rysunek -
+-- dlatego wzorzec moze byc szeroki (wstep dowolny, czasownik z listy).
 local specKontynuacji = {
   path = "/nowe/plecak/zawiera-dalej", name = "plecak-zawiera-dalej", active = true,
   obserwator = true,
   patterns = {
-    { "regex", "^[> ]*Dodatkowo w srodku widzisz [a-z]+: .+\\.$" },
-    { "regex", "^[> ]*Oprocz tego wewnatrz zauwazasz [a-z]+: .+\\.$" },
-    { "regex", "^[> ]*We wnetrzu spostrzegasz [a-z]+: .+\\.$" },
+    { "regex", "^[> ]*[A-Z][a-z ]+ (?:widzisz|zauwazasz|spostrzegasz|dostrzegasz) [a-z ]+: .+\\.$" },
   },
-  sample = "Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce.",
+  sample = "Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie, cztery niewielkie okragle wegielki, trzy plaskie kamienne miseczki, dziesiec niewielkich czarnych brylek wegla drzewnego, szesc flakonikow, dwie dlugie srebrne lyzki, szesc gruboziarnistych bialych proszkow, niewielki alchemiczny palnik, niewielki alchemiczny zakraplacz, niewielki zelazny mozdzierz, 30 gladkich wielobarwnych krysztalow, 13 bialych sypkich proszkow, drobna pogieta kartka, drobna biala kartka, mala pogieta kartka, 30 czarnych grudek smoly, delikatne biale krysztalki, trzy mgliste szmaragdowe krysztaly, 25 przezroczystych teczowych krysztalow i ogromny stos splugawionych symboli.",
   code = function() P.zKontynuacji(rawget(_G, "line") or "") end,
 }
 if wl.checkConflicts(specKontynuacji) then wl.trigger(specKontynuacji) end

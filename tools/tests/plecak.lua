@@ -398,6 +398,134 @@ for _, k in ipairs(wl.komendy or {}) do kom[k.komenda] = true end
 ok(kom["wl plecak"] and kom["/oslo"] and kom["/owor"], "komendy w spisie indra-pomoc")
 
 -- ============================================================================
+print("\n=== 6b. pojemniki posiadlosci: wszystkie frazy gry, blat, nowe rzeczowniki ===")
+-- ============================================================================
+-- Linie przepisane doslownie z logow 14.09 (skrzynia przed modulem), 18.09
+-- (huba w gildii) i 20.09.2026 (piata linia "Ponadto dostrzegasz ...", ktorej
+-- modul nie znal - 20 rzeczy zostawalo pod rysunkiem). Do tego bramka rdzenia
+-- po numerze linii pomijala "Oprocz tego ..." zaraz po skasowanej
+-- "Dodatkowo ..." (test w unit.lua) - tu wolamy kod wprost, wiec sprawdzamy
+-- same wzorce i rozbior.
+
+-- rozbior wstepu: kazda fraza, jaka gra sklada (slownik z triggera "Skrzynie"
+-- paczki warlock_scripts + logi)
+local function wsk(linia) return (P.rozbierzKontynuacje(linia)) end
+rowne(wsk("Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce."), "mikstury", "kontynuacja: Dodatkowo w srodku widzisz")
+rowne(wsk("Oprocz tego wewnatrz zauwazasz pojemniki: zamkniety skorzany mocny plecak i skorzana nabijana pochwa."), "pojemniki", "kontynuacja: Oprocz tego wewnatrz zauwazasz")
+rowne(wsk("We wnetrzu spostrzegasz przedmioty: rzemienne dlugie wodze i 54 metalowe gwozdzie."), "przedmioty", "kontynuacja: We wnetrzu spostrzegasz")
+rowne(wsk("Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie i ogromny stos splugawionych symboli."), "przedmioty", "kontynuacja: Ponadto dostrzegasz (nowa, 20.09)")
+rowne(wsk("Ponadto spostrzegasz tez bronie: zdobiony starozytny mlot."), "bronie", "kontynuacja: 'spostrzegasz tez' (slownik paczki)")
+rowne(wsk("Dodatkowo polozone widzisz mikstury: dwie niebieskie fantazyjne fiolki i szesc klarownych purpurowych mikstur."), "mikstury", "blat: Dodatkowo polozone widzisz")
+rowne(wsk("Oprocz tego na wierzchu zauwazasz pojemniki: cialo Gorzoma i piec otwartych duzych zielonkawych sloikow."), "pojemniki", "blat: Oprocz tego na wierzchu zauwazasz")
+rowne(wsk("Ponadto na niej spostrzegasz kosztownosci: piec krwawych szafirow i maly symboliczny totem otoczony nikla szara poswiata."), "kosztownosci", "blat: Ponadto na niej spostrzegasz")
+rowne(wsk("Ponadto na nim spostrzegasz kosztownosci: piec krwawych szafirow."), "kosztownosci", "blat: Ponadto na nim spostrzegasz")
+rowne(wsk("Dodatkowo polozone dostrzegasz przedmioty: morska turkusowa ksiazka i mieciutki pluszowy mis."), "przedmioty", "blat: Dodatkowo polozone dostrzegasz")
+rowne(wsk("> Ponadto dostrzegasz przedmioty: drobna biala kartka."), "przedmioty", "kontynuacja ze sklejonym promptem")
+local _, listaK = P.rozbierzKontynuacje("Ponadto dostrzegasz przedmioty: drobna biala kartka i mala pogieta kartka.")
+rowne(listaK, "drobna biala kartka i mala pogieta kartka", "  ...lista bez kropki")
+-- to NIE sa kontynuacje
+rowne(wsk("Umorusany tegi mezczyzna mowi: Czym moge sluzyc ?"), nil, "nie-kontynuacja: 'mowi:' (brak czasownika widzenia)")
+rowne(wsk("Sa tutaj dwa widoczne wyjscia: polnoc i poludnie."), nil, "nie-kontynuacja: wyjscia")
+rowne(wsk("Widzisz cos: dziwnego."), nil, "nie-kontynuacja: czasownik jako pierwsze slowo (wielka litera)")
+rowne(wsk("Nagle w oddali za wzgorzem cos dostrzegasz przedmioty: x."), nil, "nie-kontynuacja: za dlugi wstep")
+rowne(wsk("Jest otwarta."), nil, "nie-kontynuacja: bez dwukropka")
+
+-- wzorzec triggera na tych samych liniach (zaslepka umie (?:a|b) i klasy)
+local dalejWz
+for _, z in ipairs(zarejestrowane) do if z.name == "plecak-zawiera-dalej" then dalejWz = z.patterns[1][2] end end
+ok(dalejWz ~= nil and #zarejestrowane > 0, "trigger plecak-zawiera-dalej ma jeden wzorzec")
+for _, l in ipairs({
+  "Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce.",
+  "Oprocz tego wewnatrz zauwazasz pojemniki: zamkniety skorzany mocny plecak i skorzana nabijana pochwa.",
+  "We wnetrzu spostrzegasz przedmioty: rzemienne dlugie wodze i 54 metalowe gwozdzie.",
+  "Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie i ogromny stos splugawionych symboli.",
+  "Ponadto spostrzegasz tez bronie: zdobiony starozytny mlot.",
+  "Dodatkowo polozone widzisz mikstury: dwie niebieskie fantazyjne fiolki.",
+  "Oprocz tego na wierzchu zauwazasz pojemniki: cialo Gorzoma.",
+  "Ponadto na niej spostrzegasz kosztownosci: piec krwawych szafirow.",
+  "Dodatkowo polozone dostrzegasz przedmioty: morska turkusowa ksiazka.",
+  "> Ponadto dostrzegasz przedmioty: drobna biala kartka.",
+}) do
+  rowne(wl.pasuje("regex", dalejWz, l), true, "wzorzec kontynuacji lapie: " .. l:sub(1, 44))
+end
+rowne(wl.pasuje("regex", dalejWz, "Umorusany tegi mezczyzna mowi: Czym moge sluzyc ?"), false, "wzorzec kontynuacji NIE lapie 'mowi:'")
+
+-- pierwsza linia: forma z "nastepujace" dla DOWOLNEGO pojemnika (regal zostawal
+-- surowy 19.09, bo nie bylo go na liscie rzeczownikow) i liczba mnoga
+local zawieraWz2 = t.patterns[2][2]
+rowne(wl.pasuje("regex", zawieraWz2, "Otwarty drewniany regal zawiera nastepujace przedmioty: dwie rozmyte niebieskie ksiazki, wybrzuszony zwoj i cztery czerwone pachnace ksiazki."), true, "regal 'zawiera nastepujace przedmioty:' lapany po samym 'nastepujace'")
+rowne(wl.pasuje("regex", zawieraWz2, "Wielki sloj zawiera nastepujace ziola: bulwiasty brazowy grzyb i lekki rozowawy kwiat."), true, "sloj 'zawiera nastepujace ziola:'")
+rowne(wl.pasuje("regex", zawieraWz2, "Drewniane stojaki zawieraja nastepujace bronie: blekitne ornamentowane kukri."), true, "liczba mnoga: 'zawieraja nastepujace'")
+rowne(wl.pasuje("regex", zawieraWz2, "Makabryczna zywa ksiega zawiera osiem stron."), false, "ksiega 'zawiera osiem stron' to NIE pojemnik")
+rowne(wl.pasuje("regex", zawieraWz2, "Wielka marmurowa tablica zawiera cztery ogloszenia."), false, "tablica z ogloszeniami to NIE pojemnik")
+local maRegal, maSloj, maSkrzyneczke = false, false, false
+for _, n in ipairs(P.POJEMNIKI) do
+  if n == "regal" then maRegal = true elseif n == "sloj" then maSloj = true elseif n == "skrzyneczka" then maSkrzyneczke = true end
+end
+ok(maRegal and maSloj and maSkrzyneczke, "regal, sloj i skrzyneczka na liscie rzeczownikow (forma bez kategorii)")
+
+-- PELNA SEKWENCJA z 20.09.2026 (prosta skrzynia w posiadlosci, 5 linii):
+-- rysunek pokazywal 4 rzeczy zamiast 28, "pochwa." i "Ponadto ..." pod nim
+wyczysc()
+skasowane = 0
+_G.matches = { "", "Otwarta prosta skrzynia", "nastepujace jedzenie: kosc trolla i duzy zeliwny kociol" }
+t.code()
+_G.line = "Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce."
+dalej.code()
+_G.line = "Oprocz tego wewnatrz zauwazasz pojemniki: zamkniety skorzany mocny plecak i skorzana nabijana pochwa."
+dalej.code()
+_G.line = "We wnetrzu spostrzegasz ziola: wlosiasty lisc."
+dalej.code()
+_G.line = "Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie, cztery niewielkie okragle wegielki, trzy plaskie kamienne miseczki, dziesiec niewielkich czarnych brylek wegla drzewnego, szesc flakonikow, dwie dlugie srebrne lyzki, szesc gruboziarnistych bialych proszkow, niewielki alchemiczny palnik, niewielki alchemiczny zakraplacz, niewielki zelazny mozdzierz, 30 gladkich wielobarwnych krysztalow, 13 bialych sypkich proszkow, drobna pogieta kartka, drobna biala kartka, mala pogieta kartka, 30 czarnych grudek smoly, delikatne biale krysztalki, trzy mgliste szmaragdowe krysztaly, 25 przezroczystych teczowych krysztalow i ogromny stos splugawionych symboli."
+dalej.code()
+rowne(skasowane, 5, "skrzynia 20.09: piec linii gry skasowanych (zawiera + 4 kontynuacje)")
+local skrz = P.dokoncz()
+rowne(skrz and #skrz.rzeczy, 26, "  ...26 rzeczy razem (2 + 1 + 2 + 1 + 20)")
+local katS = {}
+for _, rz in ipairs(skrz.rzeczy) do katS[rz.nazwa] = rz.kategoria end
+rowne(katS["skorzana nabijana pochwa"], "pojemniki", "  ...pochwa z trzeciej linii jest w rysunku (pojemniki)")
+rowne(katS["mala pogieta kartka"], "inne", "  ...kartka z piatej linii jest w rysunku")
+ok(katS["kosc trolla"] == "trofea" and katS["krysztalowe karmazynowe serce"] == "magia", "  ...jedzenie i mikstury jak dotad")
+local ekranS = tekstEkranu()
+ok(ekranS:find("prosta skrzynia", 1, true) ~= nil and ekranS:find("26 rzeczy", 1, true) ~= nil, "  ...klapa: prosta skrzynia, 26 rzeczy")
+ok(ekranS:find("POJEMNIKI", 1, true) ~= nil and ekranS:find("splugawionych symboli", 1, true) ~= nil, "  ...POJEMNIKI i symbole na rysunku")
+
+-- BLAT: huba w gildii (18.09.2026) - pierwsza linia "Na X leza nastepujace",
+-- cztery kontynuacje "polozone / na wierzchu / na niej"
+local blat
+for _, z in ipairs(zarejestrowane) do if z.name == "plecak-lezy" then blat = z end end
+ok(blat ~= nil and blat.obserwator == true, "trigger plecak-lezy zarejestrowany jako obserwator")
+local blatWz = blat and blat.patterns[1][2]
+rowne(wl.pasuje("regex", blatWz, blat.sample), true, "  ...wzorzec lapie probke (huba)")
+rowne(wl.pasuje("regex", blatWz, "Na ziemi lezy cialo goblina."), false, "  ...'Na ziemi lezy cialo' to NIE blat")
+wyczysc()
+skasowane = 0
+_G.matches = { "", "wielkiej hubie", "nastepujace jedzenie: czaszka czarnotrupa, 23 krwiste kawalki miesa jelenia, 21 krwistych kawalkow miesa borsuka, 54 krwiste kawalki miesa losia, piec krwistych kawalkow miesa lisa, 47 krwistych kawalkow miesa dzika, krwisty kawalek miesa wiewiorki, dwa krwiste kawalki miesa wilka, szesc krwistych kawalkow miesa kuny i krwisty kawalek miesa jeza" }
+blat.code()
+_G.line = "Dodatkowo polozone widzisz mikstury: dwie niebieskie fantazyjne fiolki, szesc klarownych purpurowych mikstur, cztery klarowne blekitne mikstury, cztery klarowne zoltawe mikstury i dwie klarowne rubinowe mikstury."
+dalej.code()
+_G.line = "Oprocz tego na wierzchu zauwazasz pojemniki: cialo Gorzoma, cialo kasztanowookiego szpetnego kmarana, piec otwartych duzych zielonkawych sloikow i cztery otwarte skorzane poreczne woreczki."
+dalej.code()
+_G.line = "Ponadto na niej spostrzegasz kosztownosci: piec krwawych szafirow, zasniedzialy stary splugawiony pierscien otoczony delikatna szara poswiata, trzy wypalane drewniane splugawione obraczki otoczone nikla szara poswiata, wiele srebrnych zasniedzialych pierscieni otoczonych nikla szara poswiata, dwa zelazne stare pierscienie otoczone nikla szara poswiata, zasniedzialy stary pierscien otoczony nikla szara poswiata i maly symboliczny totem otoczony nikla szara poswiata."
+dalej.code()
+_G.line = "Dodatkowo polozone dostrzegasz przedmioty: morska turkusowa ksiazka, rozmyta niebieska ksiazka, trzy piaskowe pylace ksiazki, wiele przykurzonych zwojow, wiele wybrzuszonych zwojow, wiele ciemnych zwojow, wiele zakletych zwojow, cztery zanikajace zwoje, wiele powykrecanych zwojow, piec delikatnych bialych krysztalkow, siedem zoltych smierdzacych kulek, siedem jasnych zwojow, pokreslony zwoj, 31 bialych sypkich proszkow, dwie srebrzyste miekkie brylki, 42 czarne grudki smoly, dwa polprzejrzyste zwoje, ogromny stos splugawionych symboli, wiele przypalonych zwojow, wiele wyblaklych zwojow, duza biala skora, miekka wygarbowana skora, wiele wonnych zwojow, wiele wilgotnych zwojow, zwoj, czerwona pachnaca roza i mieciutki pluszowy mis."
+dalej.code()
+rowne(skasowane, 5, "huba: piec linii gry skasowanych")
+local huba = P.dokoncz()
+ok(huba ~= nil and huba.powierzchnia == true, "  ...rekord oznaczony jako blat")
+rowne(huba and huba.pojemnik, "na wielkiej hubie", "  ...na klapie 'na wielkiej hubie' (miejscownik z gry)")
+rowne(huba and #huba.rzeczy, 10 + 5 + 4 + 7 + 27, "  ...53 rzeczy razem")
+local ekranH = tekstEkranu()
+local pierwsza = ekranH:match("[^\n]+")
+ok(pierwsza:sub(1, 1) == "/" and pierwsza:sub(-1) == "\\", "  ...rysunek zaczyna sie od plaskiej krawedzi blatu, bez pokrywy")
+ok(ekranH:find("na wielkiej hubie", 1, true) ~= nil and ekranH:find("53 rzeczy", 1, true) ~= nil, "  ...klapa: na wielkiej hubie, 53 rzeczy")
+ok(ekranH:find("KLEJNOTY", 1, true) ~= nil and ekranH:find("mieciutki pluszowy mis", 1, true) ~= nil, "  ...kosztownosci i mis z ostatniej linii na rysunku")
+kolumnOkna = 93
+wyczysc()
+P.pokaz(huba)
+sprawdzSzerokosc(92, "blat przy 92")
+
+-- ============================================================================
 print("\n=== 7. wiedza z wiki (wl.legendy): kamienie, mikstury, legendy ===")
 -- ============================================================================
 -- Legendy ladowane dopiero teraz: plecak ma dzialac bez nich (sekcje 1-6)

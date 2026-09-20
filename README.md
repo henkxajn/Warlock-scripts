@@ -155,8 +155,13 @@ przeładowaniem dochodziły dwa kolejne.
 
 Teraz każdy wzorzec dostaje **własny obiekt z unikalną nazwą**
 (`wl#3:/ścieżka#2`), do rejestru `wl.ids` idzie **nazwa** (tego chce
-`killTrigger`), a kod jest owinięty w bramkę po `getLineNumber()`: gdy kilka
-wzorców trafi w tę samą linię, kod wykonuje się raz — tak jak w Mudlecie.
+`killTrigger`), a kod jest owinięty w bramkę po `getLineNumber()` **i treści
+linii** (`line`): gdy kilka wzorców trafi w tę samą linię, kod wykonuje się
+raz — tak jak w Mudlecie. Sam numer nie wystarcza: po `deleteLine()` następna
+linia gry dostaje ten sam numer (`TBuffer::translateToPlainText` liczy od
+`lineBuffer.size()-1`, a bufor jest po skasowaniu o linię krótszy) i bramka
+po numerze pomijała ją — tak plecak gubił „Oprocz tego wewnatrz zauwazasz
+pojemniki: …" zaraz po skasowanej „Dodatkowo w srodku widzisz …" (20.09.2026).
 Przy rejestracji rdzeń dodatkowo sprząta osierocone obiekty ze starego
 nazewnictwa (`wl#k:/ścieżka` dla k ≤ bieżące załadowanie), więc po jednym
 `reload` sesja Mudleta jest czysta bez restartu. Triggery `multiline` (AND

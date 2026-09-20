@@ -502,11 +502,16 @@ poświaty, `!` gdy splugawiona, liczba (`x3`, `wiele`, `stos`).
 > pojemnik rysowałby się dwa razy. Trwałe wyłączenie w profilu wymaga
 > zamkniętego Mudleta (`tools/profil_wylacz_przejete.py`).
 
-Pojemnik z **wieloma kategoriami** (skrzynia gildii, urna: „…zawiera
-nastepujace zbroje: …", potem „Dodatkowo w srodku widzisz bronie: …",
-„Oprocz tego wewnatrz zauwazasz pojemniki: …", „We wnetrzu spostrzegasz
-przedmioty: …") trafia do **jednego** rysunku — zestaw czeka pół sekundy na
+Pojemnik z **wieloma kategoriami** (skrzynia gildii, urna, kufry i skrzynie
+w posiadłości: „…zawiera nastepujace zbroje: …", potem „Dodatkowo w srodku
+widzisz bronie: …", „Oprocz tego wewnatrz zauwazasz pojemniki: …", „We
+wnetrzu spostrzegasz przedmioty: …", „Ponadto dostrzegasz przedmioty: …" —
+gra układa te wstępy z kilku słów na zmianę, zestaw poznaje je po
+czasowniku) trafia do **jednego** rysunku — zestaw czeka pół sekundy na
 kolejne linie i dopiero rysuje. Gdyby coś nie doszło: `wl plecak dokoncz`.
+Regał, sejf, kufer, stojak, słój, skrzyneczka — każdy pojemnik, który mówi
+„zawiera nastepujace …", dostaje rysunek; huba w gildii („Na wielkiej hubie
+leza nastepujace jedzenie: …") rysuje się jako blat, bez pokrywy.
 
 ### Podręczny klawisz — `ctrl+\`
 

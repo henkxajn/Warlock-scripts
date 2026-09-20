@@ -132,9 +132,24 @@ ok(odpalen == 2, "nastepna linia -> kod znowu (jest " .. odpalen .. ")")
 nrLinii = 101
 complexCode["wl#1:/t/multi#1"]()
 ok(odpalen == 2, "ta sama linia drugi raz -> nic")
+-- Po deleteLine() NASTEPNA linia gry ma ten sam numer (TBuffer 4.19.1:
+-- runTriggers(lineBuffer.size()-1), a bufor po skasowaniu jest o linie
+-- krotszy). Bramka ma ja poznac po TRESCI: to byla dziura, przez ktora
+-- "Oprocz tego wewnatrz zauwazasz pojemniki: ..." przelatywala obok rysunku
+-- skrzyni zaraz po skasowanej "Dodatkowo w srodku widzisz ..." (18-20.09.2026).
+_G.line = "Dodatkowo w srodku widzisz mikstury: krysztalowe karmazynowe serce."
+nrLinii = 102
+complexCode["wl#1:/t/multi#1"]()
+ok(odpalen == 3, "linia 102 -> kod (jest " .. odpalen .. ")")
+_G.line = "Oprocz tego wewnatrz zauwazasz pojemniki: zamkniety skorzany mocny plecak."
+complexCode["wl#1:/t/multi#2"]()
+ok(odpalen == 4, "ten sam numer, INNA tresc (poprzednia skasowana) -> kod znowu (jest " .. odpalen .. ")")
+complexCode["wl#1:/t/multi#3"]()
+ok(odpalen == 4, "ten sam numer, ta sama tresc -> nic")
+_G.line = nil
 getLineNumber = nil
 complexCode["wl#1:/t/multi#1"]()
-ok(odpalen == 3, "bez getLineNumber (poza Mudletem) bramka przepuszcza")
+ok(odpalen == 5, "bez getLineNumber (poza Mudletem) bramka przepuszcza")
 
 print("\n-- sprzatanie osieroconych obiektow ze starej wersji (jedna nazwa, bez #nr) --")
 -- Symulujemy stan Mudleta uzytkownika z 15.09: dwa obiekty "wl#1:/nowe/x"

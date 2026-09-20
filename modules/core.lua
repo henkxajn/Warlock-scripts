@@ -313,7 +313,17 @@ function wl.trigger(spec)
   --
   -- Mudlet odpala trigger wielowzorcowy RAZ na linie, nawet gdy pasuje kilka
   -- wzorcow. Osobne obiekty odpalilyby kod tyle razy, ile wzorcow trafi -
-  -- dlatego kod jest owiniety w bramke po numerze linii (getLineNumber()).
+  -- dlatego kod jest owiniety w bramke po numerze linii (getLineNumber())
+  -- I TRESCI linii (globalne "line"). Sam numer nie wystarcza: gdy trigger
+  -- (albo ktokolwiek inny) skasuje linie przez deleteLine(), NASTEPNA linia
+  -- gry dostaje ten sam numer - TBuffer::translateToPlainText (4.19.1) wola
+  -- runTriggers(lineBuffer.size()-1), a po skasowaniu bufor ma o jedna linie
+  -- mniej. Bramka po samym numerze pomijala wtedy druga linie z rzedu:
+  -- plecak.lua kasowal "Dodatkowo w srodku widzisz mikstury: ..." i zaraz
+  -- po niej "Oprocz tego wewnatrz zauwazasz pojemniki: ..." przelatywala
+  -- obok rysunku (skrzynia w posiadlosci, logi 18-20.09.2026). Dwie
+  -- IDENTYCZNE linie pod rzad, z ktorych pierwsza zostala skasowana, nadal
+  -- zlaly by sie w jedna - gra tak nie pisze, a to jedyna luka.
   -- Poza Mudletem getLineNumber nie istnieje i bramka przepuszcza wszystko.
   local hlFg, hlBg = 0, 0
   if spec.highlight then
@@ -363,14 +373,15 @@ function wl.trigger(spec)
 
   local bramka = fn
   if #spec.patterns > 1 then
-    local ostatniaLinia = nil
+    local ostatniaLinia, ostatniaTresc = nil, nil
     bramka = function(...)
       local gl = rawget(_G, "getLineNumber")
       if type(gl) == "function" then
         local ok, nr = pcall(gl)
         if ok and nr ~= nil then
-          if nr == ostatniaLinia then return end
-          ostatniaLinia = nr
+          local tresc = rawget(_G, "line")
+          if nr == ostatniaLinia and tresc == ostatniaTresc then return end
+          ostatniaLinia, ostatniaTresc = nr, tresc
         end
       end
       return fn(...)

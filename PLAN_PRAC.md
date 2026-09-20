@@ -27,6 +27,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2n** | **Zbrojmistrz: wiedza z wiki (runy nazw, poświaty, 66 unikatów, typy broni, warstwy), manekin z `i`, kronika ran, głos po `ocen`, kowal pod `ctrl+\`, dopiski w plecaku** | ✔ **17.09.2026 (noc)**, `wiedza/legendy.lua` + `modules/zbrojmistrz.lua`, 357 nowych asercji, 16 zestawów testów zielonych — patrz sekcja 2n; **NIE sprawdzone w grze** |
 | **2o** | **Logi 16.09 (22:24) i 17.09 (08:16): manekin i kronika działają w grze; 6 poprawek** | ✔ **17.09.2026**, 16 zestawów zielonych — patrz sekcja 2o |
 | **2p** | **Pełnia 19.09: kwiat paproci (`szukaj paprotki`, okna księżyca), korekta `data` do krawędzi dnia, zielnik (3 formy znaleziska, dwa gatunki pod jedną nazwą, liczba mnoga), SŁOIKI (reguły, auto-chowanie, przesyp, licznik)** | ✔ **19.09.2026**, `modules/sloiki.lua`, 17 zestawów zielonych — patrz sekcja 2p; **NIE sprawdzone w grze** |
+| **2q** | **Pojemniki posiadłości: bramka rdzenia po `deleteLine`, wszystkie frazy „Ponadto/Dodatkowo/Oprocz tego … widzisz/zauwazasz/spostrzegasz/dostrzegasz", blat („Na wielkiej hubie leza…"), regał/słój/skrzyneczka** | ✔ **20.09.2026**, `core.lua` + `plecak.lua`, 208 asercji plecaka — patrz sekcja 2q; **NIE sprawdzone w grze** |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | 5 | Boty: zielarz, łazik, górnik | czeka na opis |
@@ -444,6 +445,58 @@ z oknami, „(kalendarz) ksiezyc w pelni nad horyzontem … SZUKAJ PAPROTKI" po
 „(zielnik) KWIAT PAPROCI!", linia po „Nie znajdujesz tego co chciales…",
 „ta sama nazwa bywa tez: Borowik …". Sugestia dla użytkownika: `zielnik auto
 nowe` (61× `ocen` paprotki = ~430 linii szumu) i jeden słoik innego koloru.
+
+## ✔ 2q. Pojemniki posiadłości (20.09.2026)
+
+**Zgłoszenie:** „mam swoja posiadlosc mala w grze, ale kufry, skrzynie itd
+zle pokazuja swoja zawartosc" + log `2026-09-20#08-04-35`. W logu: `ob druga
+skrzynie` → rysunek „prosta skrzynia . 4 rzeczy", pod nim resztka „pochwa."
+i surowa linia „Ponadto dostrzegasz przedmioty: 54 metalowe gwozdzie, …"
+(20 rzeczy). To samo w logach 18.09 i 19.09 22:03 (4×); `ob regal` 19.09
+został w całości surowy. Trzy przyczyny, każda osobno sprawdzona:
+
+1. **Bramka rdzenia „raz na linię" gubiła linię po `deleteLine()`.**
+   `wl.trigger` z kilkoma wzorcami zakłada osobne obiekty i dedupluje kod po
+   `getLineNumber()`. Ze źródeł 4.19.1 (`TBuffer::translateToPlainText`):
+   po skasowaniu linii bufor jest o jedną krótszy, więc **następna linia gry
+   dostaje ten sam numer** — i bramka ją pomijała. Sekwencja skrzyni:
+   „zawiera…" (skasowana) → „Dodatkowo…" (skasowana) → „Oprocz tego…
+   pochwa." **pominięta** (ten sam numer co „Dodatkowo") → „We wnetrzu…"
+   (nowy numer, skasowana). Stąd 2 pojemniki brakowało i „pochwa." na
+   ekranie — a w logu widać tylko końcówkę, bo Mudlet loguje z opóźnieniem
+   jednej linii i deduplikuje po numerach (`TBuffer::log`, ten sam
+   mechanizm zjada pierwszą połowę opisu słoika po `ob sloik`). Teraz
+   bramka porównuje **numer + treść** (`line`). Test w `unit.lua`.
+2. **Piąta fraza gry.** Gra składa wstęp z części: przysłówek (Dodatkowo /
+   Oprocz tego / Ponadto / We wnetrzu) × miejsce (w srodku / wewnatrz / nic;
+   blat: polozone / na wierzchu / na niej / na nim) × czasownik (widzisz /
+   zauwazasz / spostrzegasz / dostrzegasz, bywa „spostrzegasz tez").
+   Moduł znał trzy zestawienia. Słownik potwierdzony triggerem „Skrzynie"
+   paczki `warlock_scripts` (`warlock_scripts.xml`, koloruje wstęp na
+   niebiesko — nieszkodliwy, linia i tak kasowana). Teraz jeden wzorzec
+   po czasowniku przed `<kategoria>:` i rozbiór `P.rozbierzKontynuacje`
+   (wstęp 1–4 słowa, czasownik z listy, „tez", kategoria, dwukropek);
+   linia jest konsumowana **tylko, gdy czeka rysunek** (400 ms po
+   „zawiera"), więc szeroki wzorzec nic nie ryzykuje.
+3. **Brakujące rzeczowniki i blat.** `regal`, `sloj`, `skrzyneczka`,
+   `pochwa` dopisane do `P.POJEMNIKI`; osobny wzorzec po samym
+   `zawiera(ja) nastepujace <kategoria>:` łapie **dowolny** pojemnik
+   posiadłości/gildii (ksiąg „zawiera osiem stron" i tablicy ogłoszeń nie
+   — brak „nastepujace"). Huba w gildii to **blat**: „Na wielkiej hubie leza
+   nastepujace jedzenie: …" → `plecak-lezy`, rysunek bez pokrywy (sama
+   krawędź), na klapie „na wielkiej hubie" (miejscownik z gry — odmiany
+   na mianownik nie robimy).
+
+Testy: sekcja 6b w `plecak.lua` (pełna sekwencja 5 linii z 20.09 → 26 rzeczy;
+huba z 4 kontynuacjami → 53 rzeczy, blat przy 92; 10 fraz + 5 nie-fraz),
+`unit.lua` (bramka: ten sam numer, inna treść). `sprawdz_wzorce.py` na logach
+14/18/19/20.09: każdy trigger łapie próbkę; kontynuacje 3–4 trafień na log.
+
+**Do sprawdzenia w grze po `reload`:** `ob druga skrzynie` → jeden rysunek
+z ~28 rzeczami (POJEMNIKI: plecak, pochwa), **nic** pod rysunkiem; `ob regal`,
+`ob kufer`, `ob sejf`, `ob stojak`, `ob skrzynie` (tajemnicza — pusta) →
+rysunek; w gildii `ob hube` → blat. Gdyby „pochwa."-podobna resztka nadal
+się pojawiała — `wl plecak surowe` i log.
 
 ### Pierwotny plan (dla porządku)
 

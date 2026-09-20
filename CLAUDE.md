@@ -175,6 +175,16 @@ gramatyczne muszą łapać wzorce.
   `killTrigger` **tylko oznacza** obiekt do skasowania (kasuje `doCleanup()`
   po zakończeniu przebiegu); `disableTrigger(nazwa)` wyłącza od razu wszystkie
   o tej nazwie.
+  **Po `deleteLine()` następna linia gry ma TEN SAM numer** (`getLineNumber()`):
+  `TBuffer::translateToPlainText` woła `runTriggers(lineBuffer.size()-1)`,
+  a po skasowaniu bufor jest o linię krótszy. Bramka „raz na linię" dla
+  triggerów wielowzorcowych w `wl.trigger` porównuje dlatego numer **i**
+  treść (`line`) — po samym numerze pomijała linię zaraz po skasowanej
+  (skrzynia w posiadłości, 18–20.09.2026). Ten sam mechanizm psuje **log**:
+  `TBuffer::log` pisze z opóźnieniem jednej linii i deduplikuje po numerach,
+  więc po skasowanej linii w `.txt` ginie pierwsza połowa poprzedniej
+  zawiniętej linii („szkla z wybitym…" bez „Niezbyt duzy zamykany sloik…",
+  samo „pochwa.") — to artefakt logu, nie gry.
   **`getColumnCount()` to NIE szerokość linii.** Mudlet zawija tekst na
   `wrapAt` z ustawień profilu (tu **100**; Preferences → Main display → „Wrap
   lines at") niezależnie od szerokości okna (135 kolumn). Rysunek szerszy niż
@@ -240,7 +250,7 @@ gramatyczne muszą łapać wzorce.
 | `sloiki` | **słoiki na zioła** (`modules/sloiki.lua`): `sloiki regula [gatunek] = [słoik]` / `reszta = …` / `usun`, `sloiki auto wl|wyl` — po znalezisku (zaczep w `Z.znaleziono`) sam wysyła `otworz S; wloz X do S; zamknij S` do słoika z reguły, zbierając znaleziska z 0,5 s w jedną wysyłkę; `sloiki przesyp [co] z [nr] do [nr]` (`[co]`: gatunek / `wszystko` / `reszta`; `[nr]` = numer 1–8 albo kolor, **nie** litery — w pomocy nie pisz `[A]`/`[B]`, gracz wpisał je dosłownie) składa całą sekwencję z nazwami w liczbie mnogiej; w trakcie przesypu `Bierzesz` księguje się na źródłowy, `Wkladasz` na docelowy (oba słoiki mają tę samą nazwę), a gdy docelowy przyjął mniej, niż wzięto (`Bierzesz 50` → `Wkladasz 13`, o reszcie gra **milczy**), reszta wraca do źródłowego (`S.rozliczPrzesyp`); **liczby mnogiej uczy się tylko po liczebniku 2–4** — po 5+ gra pisze dopełniacz (`50 … kwiatow`), `Z.zapamietajMnoga(forma, ile)` + `Z.mnogaWyglada`, `Z.naprawMnoga()` przy starcie; licznik zapełnienia z wag zielnika (`Wkladasz … do otwartego … sloika`, `Bierzesz … z …`, `… jest zbyt ciezka i nie wejdzie …` = PEŁNY + nauka pojemności, zmierzone ~680 g), `ob sloik` (plecak) przelicza od zera. Słoik = `1`–`8` (`drugi sloik`) albo kolor (`czerwonawy`) |
 | `wl sloiki` | liczniki sesji modułu słoików |
 | `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
-| `ob plecak` / `ctrl+p` | **rysunek plecaka**: kategorie obok siebie, szerokość z okna (`getColumnCount`), gatunki ziół z zielnika, Suma/ochrona ze zbrojowni (`modules/plecak.lua`); `/oslo`, `/owor`. Pojemnik w kilku liniach („Dodatkowo w srodku widzisz X:", „Oprocz tego wewnatrz zauwazasz X:", „We wnetrzu spostrzegasz X:") zbierany do jednego rysunku po 400 ms ciszy (`P.OKNO_MS`, `tempTimer`); `wl plecak dokoncz` |
+| `ob plecak` / `ctrl+p` | **rysunek plecaka**: kategorie obok siebie, szerokość z okna (`getColumnCount`), gatunki ziół z zielnika, Suma/ochrona ze zbrojowni (`modules/plecak.lua`); `/oslo`, `/owor`. Pojemnik w kilku liniach zbierany do jednego rysunku po 400 ms ciszy (`P.OKNO_MS`, `tempTimer`); `wl plecak dokoncz`. Gra **składa** wstęp kolejnych linii z części (Dodatkowo / Oprocz tego / Ponadto / We wnetrzu × w srodku / wewnatrz / polozone / na wierzchu / na niej × widzisz / zauwazasz / spostrzegasz / dostrzegasz [tez]) — rozpoznaje je `P.rozbierzKontynuacje` po **czasowniku przed `<kategoria>:`**, nie po dosłownej frazie (20.09.2026: „Ponadto dostrzegasz przedmioty:" zostawiało 20 rzeczy pod rysunkiem). Pierwsza linia: `X zawiera A, B i C.` (rzeczownik z `P.POJEMNIKI`) **albo** `X zawiera(ja) nastepujace K: …` (dowolny pojemnik posiadłości/gildii: regał, sejf, kufer, stojak, słój) **albo** blat `Na X leza nastepujace K: …` (huba; rysunek bez pokrywy) |
 | `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
 | **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (po „laduje" **i** gdy stoi w opisie lokacji „Czerwony ogromny balon."; wsiadanie i `/y` po „Dolecielismy") / **kowal** (`wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp` — monety z plecaka i z powrotem, kowal kasuje przy oddaniu; drugi raz `odbierz zbroje;odbierz bronie;/dob` — „napraw/naostrz wszystkie" z wiki, niesprawdzone w grze; `/dob` to alias profilu gracza) / tablica / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
@@ -274,7 +284,7 @@ na 50 zwykłych goborów w jednej sesji (16.09.2026).
 ## Testy
 
 ```bash
-lua5.1 tools/tests/unit.lua              # 46 asercji na rdzeniu (w tym wyciek triggerow zlozonych)
+lua5.1 tools/tests/unit.lua              # 49 asercji na rdzeniu (w tym wyciek triggerow zlozonych, bramka po deleteLine)
 lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
 lua5.1 tools/tests/ocen.lua              # 201 asercji na tekscie Z EKRANU (w tym listy czesci ciala w pancerzu)
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
@@ -285,7 +295,7 @@ lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to n
 lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii walki -> baza, sprzatanie katalogu
 lua5.1 tools/tests/podreczny.lua         # 131 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko/kowal)
 lua5.1 tools/tests/zielnik.lua           # 324 asercje: slownik ziol na 51 opisach z gry, trzy formy znaleziska, kwiat paproci, dwa gatunki pod jedna nazwa, liczba mnoga (tylko po liczebniku 2-4, naprawa dopelniaczy), import
-lua5.1 tools/tests/plecak.lua            # 141 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki
+lua5.1 tools/tests/plecak.lua            # 208 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki, wszystkie frazy kontynuacji (skrzynia 20.09 -> 26 rzeczy), blat (huba), regal/sloj/skrzyneczka
 lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
 lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
 lua5.1 tools/tests/kalendarz.lua         # 252 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
