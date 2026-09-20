@@ -369,6 +369,69 @@ P.stan.kowal = { czas = os.time() - P.KOWAL_ODBIOR_S - 1, idLokacji = "kuznia1" 
 ok(P.akcja().co == "kowal", "stary odbior (po oknie) nie obowiazuje")
 P.stan.kowal = nil
 
+-- ===========================================================================
+print("\n-- sklep / karczma: /tab (uzytkownik 20.09.2026) --")
+-- ===========================================================================
+-- Sklep z ekwipunkiem (log 18.09: /tab -> "Tabliczka ze wskazowkami dla
+-- klientow." + "Oto przyklady tego, co mozesz tu uczynic: kup ..."), usluga 3
+P.lokacjaZ({ id = "sklep1", nazwa = "Sklep z ekwipunkiem.", wyjscia = { "wyjscie" }, drzwi = {}, usluga = 3 })
+a = P.akcja()
+ok(a and a.co == "tabliczka" and #a.komendy == 1 and a.komendy[1] == "/tab", "usluga 3 (sklep) -> /tab (alias gracza)")
+ok(a and a.opis:find("drugi raz: wyjscie", 1, true) ~= nil, "opis mowi, ze drugie nacisniecie to wyjscie")
+wyczysc()
+P.nacisnij()
+ok(wyslane[#wyslane] == "/tab", "klawisz w sklepie wysyla /tab")
+a = P.akcja()
+ok(a and a.co == "wyjscie" and a.komendy[1] == "wyjscie", "drugie nacisniecie w tym samym sklepie -> wyjscie nazwane")
+-- GMCP potrafi przyslac Glance tej samej lokacji jeszcze raz (np. po 'sp') - to nie jest nowa lokacja
+P.lokacjaZ({ id = "sklep1", nazwa = "Sklep z ekwipunkiem.", wyjscia = { "wyjscie" }, drzwi = {}, usluga = 3 })
+ok(P.akcja().co == "wyjscie", "ponowny Glance tej samej lokacji nie cofa do /tab")
+P.nacisnij()
+ok(wyslane[#wyslane] == "wyjscie", "...i klawisz wychodzi")
+-- sklep bez wyjscia nazwanego: po /tab klawisz nie ma co robic (nie strzela /tab w kolko)
+P.lokacjaZ({ id = "sklep-bez", nazwa = "Sklep wojskowy.", wyjscia = { "poludnie" }, drzwi = {}, usluga = 3 })
+a = P.akcja()
+ok(a and a.co == "tabliczka" and a.opis:find("drugi raz", 1, true) == nil, "bez wyjscia nazwanego opis nie obiecuje drugiego razu")
+P.nacisnij()
+ok(P.akcja() == nil, "po /tab bez wyjscia nazwanego klawisz milczy")
+-- karczma (usluga 7 = ROOM_SERVICE_PUB)
+P.lokacjaZ({ id = "karczma1", nazwa = "Karczma 'Pod Gora'.", wyjscia = { "wyjscie", "schody" }, drzwi = {}, usluga = 7 })
+ok(P.akcja().co == "tabliczka", "usluga 7 (karczma) -> /tab")
+P.nacisnij()
+ok(wyslane[#wyslane] == "/tab" and P.akcja().co == "wyjscie", "w karczmie tak samo: /tab, potem wyjscie")
+-- powrot do pierwszego sklepu = nowa lokacja -> znow /tab
+P.lokacjaZ({ id = "sklep1", nazwa = "Sklep z ekwipunkiem.", wyjscia = { "wyjscie" }, drzwi = {}, usluga = 3 })
+ok(P.akcja().co == "tabliczka", "powrot do sklepu (zmiana lokacji) -> znow /tab")
+-- bez uslugi z GMCP: slowo w nazwie (z logow)
+for _, nazwa in ipairs({ "Skup ziol.", "W sklepie.", "Gospoda Gornicza.", "Gospoda \"U Hassana\".", "Sklep 'Ostoja podroznych'." }) do
+  P.lokacjaZ({ id = "n-" .. nazwa, nazwa = nazwa, wyjscia = { "wyjscie" }, drzwi = {}, usluga = 0 })
+  ok(P.akcja().co == "tabliczka", "bez uslugi GMCP, nazwa '" .. nazwa .. "' -> /tab")
+end
+for _, nazwa in ipairs({ "Przed sklepami.", "Zachodnia czesc targowiska.", "Rynek.", "Przy karczmie." }) do
+  P.lokacjaZ({ id = "n-" .. nazwa, nazwa = nazwa, wyjscia = { "polnoc" }, drzwi = {}, usluga = 0 })
+  ok(P.akcja() == nil, "nazwa '" .. nazwa .. "' to NIE sklep")
+end
+-- inna usluga z GMCP wygrywa z nazwa: kowal w "Sklepie kowalskim" to kowal, tablica to tablica
+P.lokacjaZ({ id = "kuznia-sklep", nazwa = "Sklep kowalski.", wyjscia = { "wyjscie" }, drzwi = {}, usluga = 2 })
+ok(P.akcja().co == "kowal", "usluga 2 w 'Sklepie kowalskim' -> kowal, nie /tab")
+P.lokacjaZ({ id = "tablica-sklep", nazwa = "Sklep.", wyjscia = { "wyjscie" }, drzwi = {}, usluga = 5 })
+ok(P.akcja().co == "tablica", "usluga 5 w 'Sklepie' -> przejrzyj tablice, nie /tab")
+-- brama i balon nadal przed sklepem
+P.lokacjaZ({ id = "sklep-brama", nazwa = "Sklep.", wyjscia = { "wyjscie" }, drzwi = { { "wyjscie", 0 } }, usluga = 3 })
+ok(P.akcja().co == "brama", "zamkniete drzwi w sklepie -> najpierw otwieranie")
+P.stan.lokacja.drzwi = {}
+linia("Czerwony ogromny balon laduje nieopodal.")
+ok(P.akcja().co == "balon", "balon przed sklepem")
+P.balonOdlecial()
+ok(P.akcja().co == "tabliczka", "bez balonu i drzwi -> /tab")
+-- podpowiedz w sklepie sie pokazuje (w przeciwienstwie do samego wyjscia nazwanego)
+wyczysc()
+P.stan.ostatniaPodpowiedz = nil
+P.odswiezPodpowiedz()
+ok(table.concat(wypisane):find("/tab", 1, true) ~= nil, "podpowiedz w sklepie wymienia /tab")
+ok(P.licznik.tabliczek == 3, "licznik sklepow: 3 nacisniecia z /tab (sklep1, sklep-bez, karczma1)  (" .. P.licznik.tabliczek .. ")")
+P.stan.tabliczka = nil
+
 -- zmiana lokacji gasi kontekst
 linia("Brama prowadzaca na polnoc jest zamknieta.")
 linia("Czerwony ogromny balon laduje nieopodal.")

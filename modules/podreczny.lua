@@ -50,6 +50,18 @@
 --                              lokacji - kolejny raz oba od razu.
 --   5. tablica ogloszen      -> przejrzyj   (19 z 22 "przejrzyj" w logu szlo
 --                              w prozne, bo tablicy nie bylo)
+--   5b. sklep / karczma       -> "/tab" (Twoj alias: ob tablice;ob tabliczke;
+--       (GMCP usluga 3 / 7)      przeczytaj tablice;przeczytaj tabliczke;
+--                              przejrzyj) - w sklepie czyta cennik/wskazowki
+--                              z tabliczki i wypisuje towar ("Na sprzedaz mam
+--                              takie ziola"), w karczmie menu. Uzytkownik
+--                              (20.09.2026): "chce aby ctrl+\ rowniez
+--                              w gospodach i karczmach i sklepach wywolywal
+--                              moj alias /tab". W logach 14x /tab recznie,
+--                              w Sklepie z ekwipunkiem, Skupie ziol, Sklepie
+--                              wojskowym. DRUGIE nacisniecie w tej samej
+--                              lokacji przepuszcza do wyjscia nazwanego
+--                              (w sklepach prawie zawsze "wyjscie").
 --   6. wyjscie nazwane       -> wchodzi w nie ("brama", "schody", "pomost",
 --                              "drzwi", "wyjscie" - wpisywane recznie 40 razy)
 --   Przy zmianie kontekstu jedna cicha linijka mowi, co klawisz zrobi.
@@ -154,6 +166,21 @@ P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie", "/dob" }
 P.KOWAL_ODBIOR_S = 15 * 60
 -- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
 P.NA_POKLADZIE = { "kosz" }
+-- Sklep / karczma: alias PROFILU uzytkownika (conflicts.lua: "^/tab$",
+-- aktywny; snapshot 2026-09-20#11-02-36: isActive="yes"), rozwija sie w
+-- "ob tablice;ob tabliczke;przeczytaj tablice;przeczytaj tabliczke;przejrzyj".
+-- Idzie przez expandAlias jak "/y" i "/dob".
+P.TABLICZKA = "/tab"
+-- Uslugi GMCP, przy ktorych klawisz wysyla /tab (mapper.lua paczki:
+-- service[3] = ROOM_SERVICE_SHOP, service[7] = ROOM_SERVICE_PUB).
+P.TABLICZKA_USLUGI = { [3] = true, [7] = true }
+-- Slowa w nazwie lokacji, gdy GMCP nie podaje uslugi. Nazwy z logow
+-- 11-20.09.2026: "Sklep z ekwipunkiem.", "Sklep wojskowy.", "W sklepie.",
+-- "Skup ziol.", "Gospoda Gornicza.", "Karczma 'Pod Gora'.", "Gospoda
+-- \"U Hassana\"". Nazwy zaczynajace sie od P.TABLICZKA_NIE ("Przed sklepami.")
+-- to ulica przed budynkiem - tam /tab dostaje piec razy "Nie ma tu niczego".
+P.TABLICZKA_W_NAZWIE = { "sklep", "skup", "karczm", "gospod", "tawern", "oberz", "zajazd" }
+P.TABLICZKA_NIE = { "przed", "obok", "przy", "za", "nieopodal", "kolo", "naprzeciw" }
 
 -- ===========================================================================
 -- Stan
@@ -169,10 +196,11 @@ P.stan = {
   pojazd = nil,     -- { rodzaj = "balon"|"zeppelin", czas = t }  wsiedlismy klawiszem
   przylot = nil,    -- { czas = t }  kapitan krzyknal "Dolecielismy"
   kowal = nil,      -- { czas = t, idLokacji = id }  oddalismy rzeczy do naprawy
+  tabliczka = nil,  -- { czas = t, idLokacji = id }  /tab juz poszlo w tej lokacji
   ostatniaPodpowiedz = nil,
 }
 P.licznik = { nacisniec = 0, bram = 0, picia = 0, balonow = 0, wysiadek = 0, tablic = 0, wyjsc = 0,
-              pustych = 0, nauczonoBram = 0, nauczonoWody = 0, kowali = 0, odbiorow = 0 }
+              pustych = 0, nauczonoBram = 0, nauczonoWody = 0, kowali = 0, odbiorow = 0, tabliczek = 0 }
 
 local function teraz()
   return os.time()
@@ -223,7 +251,7 @@ function P.lokacjaZ(glance)
     -- nowa lokacja: kontekst poprzedniej nie obowiazuje
     local balon = P.stan.balon
     P.stan.brama, P.stan.otwarta, P.stan.balon, P.stan.picie, P.stan.strzelanie = nil, nil, nil, nil, nil
-    P.stan.przylot = nil
+    P.stan.przylot, P.stan.tabliczka = nil, nil
     -- Balon, ktory STOI w lokacji, poznajemy z opisu ("Czerwony ogromny
     -- balon.") - a nie wiemy, czy GMCP nowej lokacji przyjdzie przed ta linia,
     -- czy po niej. Zapis sprzed chwili (P.BALON_LASKA_S) przezywa zmiane
@@ -271,6 +299,28 @@ function P.wodaTutaj()
     if n:find(s, 1, true) then return true end
   end
   return false
+end
+
+-- Sklep / karczma / gospoda: usluga z GMCP, a bez niej - slowo w nazwie
+-- lokacji (nie liczac ulicy "Przed sklepami.").
+function P.tabliczkaTutaj()
+  if P.TABLICZKA_USLUGI[P.stan.lokacja.usluga] then return true end
+  if P.stan.lokacja.usluga ~= 0 then return false end
+  local n = wl.txt.norm(P.stan.lokacja.nazwa)
+  if n == "" then return false end
+  for _, s in ipairs(P.TABLICZKA_NIE) do
+    if n:find("^" .. s .. "%f[%W]") then return false end
+  end
+  for _, s in ipairs(P.TABLICZKA_W_NAZWIE) do
+    if n:find(s, 1, true) then return true end
+  end
+  return false
+end
+
+-- Czy /tab juz poszlo w TEJ lokacji (drugie nacisniecie = wyjscie nazwane).
+function P.tabliczkaPrzeczytana()
+  local tb = P.stan.tabliczka
+  return tb ~= nil and tb.idLokacji == P.stan.lokacja.id
 end
 
 -- Czy ta nazwa lokacji to poklad ("Kosz.").
@@ -369,6 +419,15 @@ function P.akcja()
     return { co = "tablica", komendy = { "przejrzyj" }, opis = "przejrzyj tablice" }
   end
 
+  -- 6b. sklep / karczma / gospoda: tabliczka i towar Twoim aliasem /tab.
+  --     Po nim klawisz w tej samej lokacji przepuszcza do wyjscia nazwanego,
+  --     zeby dalo sie wyjsc ze sklepu tym samym klawiszem.
+  if P.tabliczkaTutaj() and not P.tabliczkaPrzeczytana() then
+    local w = P.wyjscieNazwane()
+    return { co = "tabliczka", komendy = { P.TABLICZKA },
+             opis = "tabliczka i towar (" .. P.TABLICZKA .. ")" .. (w and ("; drugi raz: " .. w) or "") }
+  end
+
   -- 7. wyjscie nazwane
   local w = P.wyjscieNazwane()
   if w then
@@ -417,7 +476,7 @@ function P.nacisnij()
   local a = P.akcja()
   if not a then
     P.licznik.pustych = P.licznik.pustych + 1
-    podpowiedz("nic podrecznego w tej lokacji (brama / woda / balon / kowal / tablica / wyjscie nazwane)")
+    podpowiedz("nic podrecznego w tej lokacji (brama / woda / balon / kowal / tablica / sklep / karczma / wyjscie nazwane)")
     return nil
   end
   local t = teraz()
@@ -445,6 +504,9 @@ function P.nacisnij()
   elseif a.co == "odbior" then
     P.licznik.odbiorow = P.licznik.odbiorow + 1
     P.stan.kowal = nil
+  elseif a.co == "tabliczka" then
+    P.licznik.tabliczek = P.licznik.tabliczek + 1
+    P.stan.tabliczka = { czas = t, idLokacji = P.stan.lokacja.id }
   elseif a.co == "wyjscie" then
     P.licznik.wyjsc = P.licznik.wyjsc + 1
   end
@@ -756,7 +818,7 @@ if wl.checkConflicts(klawisz) then wl.key(klawisz) end
 wl.komenda{
   komenda = "wl podreczny", regex = "^wl podreczny$", sample = "wl podreczny",
   grupa = "diagnostyka",
-  opis = "co zrobi ctrl+\\ tutaj: lokacja z GMCP, brama/woda/balon, nauczone miejsca",
+  opis = "co zrobi ctrl+\\ tutaj: lokacja z GMCP, brama/woda/balon/kowal/sklep, nauczone miejsca",
   code = function()
     local W = wl.widok
     local L, S = P.stan.lokacja, P.stan
@@ -781,11 +843,14 @@ wl.komenda{
              .. (S.przylot and "  - DOLECIELISMY, klawisz wysiada" or "")) or "-")
     W.wiersz("woda", P.wodaTutaj() and ("tak" .. (P.znane("woda") and ("  " .. P.znane("woda")) or "  (zrodlo nieznane)")) or "-")
     W.wiersz("brama tutaj", P.znane("brama") or "-")
+    W.wiersz("sklep/karczma", P.tabliczkaTutaj()
+             and ("tak" .. (P.tabliczkaPrzeczytana() and ("  (" .. P.TABLICZKA .. " juz poszlo - klawisz: wyjscie)") or ("  (" .. P.TABLICZKA .. ")")))
+             or "-")
     W.przegroda()
     local Lc = P.licznik
     W.wiersz("nacisniec", tostring(Lc.nacisniec))
-    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d/%d, kowal %d/%d, tablice %d, wyjscia %d, pustych %d",
-      Lc.bram, Lc.picia, Lc.balonow, Lc.wysiadek, Lc.kowali, Lc.odbiorow, Lc.tablic, Lc.wyjsc, Lc.pustych))
+    W.wiersz("z tego", string.format("bramy %d, woda %d, balony %d/%d, kowal %d/%d, tablice %d, sklepy %d, wyjscia %d, pustych %d",
+      Lc.bram, Lc.picia, Lc.balonow, Lc.wysiadek, Lc.kowali, Lc.odbiorow, Lc.tablic, Lc.tabliczek, Lc.wyjsc, Lc.pustych))
     W.wiersz("nauczone dzis", string.format("bram %d, zrodel wody %d", Lc.nauczonoBram, Lc.nauczonoWody))
     local wszystkie = pamiec:wszystko()
     if #wszystkie > 0 then
