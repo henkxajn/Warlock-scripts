@@ -53,6 +53,7 @@ local zegar = 0
 local timery = {}
 function tempTimer(s, fn) local id = newId(); timery[#timery + 1] = { id = id, kiedy = zegar + s, fn = fn } return id end
 function killTimer(nazwa)
+  assert(type(nazwa) == "string", "killTimer: ID jako STRING (CoreMudlet.lua 4.19.1), dostalem " .. type(nazwa))
   for i = #timery, 1, -1 do
     if tostring(timery[i].id) == tostring(nazwa) then table.remove(timery, i); return true end
   end
@@ -105,11 +106,12 @@ wl.info = function(m) infos[#infos + 1] = tostring(m) end
 for _, m in ipairs({ "wspolne/narzedzia.lua", "wspolne/baza.lua", "wspolne/bloki.lua",
                      "wiedza/skale.lua", "wiedza/ocen.lua", "wiedza/lup.lua", "wiedza/widok.lua",
                      "wiedza/zbrojownia.lua", "wiedza/zbrojownia_ui.lua", "wiedza/ziola.lua",
-                     "najemnik.lua", "zielnik.lua", "lazik.lua" }) do
+                     "najemnik.lua", "zielnik.lua", "sloiki.lua", "lazik.lua" }) do
   assert(loadfile(BASE .. "/modules/" .. m))()(wl)
 end
 local L, Z, W = wl.lazik, wl.zielnik, wl.widok
 ok(L ~= nil, "modul wystawia wl.lazik")
+L.teraz = function() return math.floor(zegar) end   -- modul liczy czas sztucznym zegarem testu
 
 local function tekstEkranu() return (table.concat(wypisane):gsub("<[^>]+>", "")) end
 local function wyczysc() wypisane = {}; wyslane = {} end
@@ -174,8 +176,11 @@ end
 local tu = nil
 local function wejdz(id)
   local s = swiat[id]
+  local op = {}
+  for k, v in pairs(s.opcje) do op[k] = v end
+  op.idprev = tu   -- gmcp.Room.Info.idprev = poprzednia lokacja (jak serwer)
   tu = id
-  przyjdz(id, s.nazwa, s.wyjscia, s.opcje)
+  przyjdz(id, s.nazwa, s.wyjscia, op)
 end
 -- Wykonuje ostatnia wyslana komende, jesli to kierunek: przenosi do sasiada
 -- albo odpowiada odmowa gry. Zwraca, co zrobil.
@@ -299,9 +304,11 @@ rowne(L.stan.faza, "po-znalezisku", "  po 'Znajdujesz' faza: po-znalezisku")
 rowne(L.stan.szukanie.znaleziska, 1, "  1 znalezisko")
 ocena("wlosiasty lisc")
 tyknij(0.3)
-rowne(ostatnie(), "ocen wlosiasty lisc", "  0,3 s po ocenie: jeszcze cisza nie minela - nic nowego")
-tyknij(0.6)
-rowne(ostatnie(), "szukaj ziol", "  po ciszy (0,7 s) szuka dalej")
+rowne(ostatnie(), "ocen wlosiasty lisc", "  0,5 s po znalezisku: minimum (1,2 s) nie minelo - nic nowego")
+tyknij(0.5)
+rowne(ostatnie(), "ocen wlosiasty lisc", "  1,0 s: nadal nic")
+tyknij(0.4)
+rowne(ostatnie(), "szukaj ziol", "  po minimum i ciszy szuka dalej")
 szukanie("wlosiasty lisc")
 ocena("wlosiasty lisc")
 tyknij(1)
@@ -432,8 +439,8 @@ szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
 rowne(ostatnie(), "e", "  z I prosto: e (do J)")
 -- watchdog: gra milczy po komendzie ruchu (ani GMCP, ani odmowy)
 local n1 = #wyslane
-tyknij(4.5)
-ok(L.mapa["I"].zablokowane.e, "  brak GMCP przez 4 s -> kierunek zablokowany (watchdog)")
+tyknij(6.5)
+ok(L.mapa["I"].chwilowe.e and not L.mapa["I"].zablokowane.e, "  brak GMCP przez 6 s -> kierunek zablokowany na te sesje (nie w bazie)")
 wyczysc(); tyknij(1)
 ok(not L.stan.aktywny and L.stan.powod:find("przeszukalem", 1, true) ~= nil, "  nic wiecej do zbadania: stop")
 -- zajety: komenda poszla za wczesnie
@@ -445,12 +452,12 @@ linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co c
 local n2 = #wyslane
 tyknij(1)
 rowne(#wyslane, n2, "  po 'zajety' czeka (nie strzela od razu)")
-tyknij(1.5)
-rowne(ostatnie(), "szukaj ziol", "  ...i ponawia po 2 s")
+tyknij(2.5)
+rowne(ostatnie(), "szukaj ziol", "  ...i ponawia po 3 s")
 rowne(L.licznik.zajetych, 1, "  licznik zajetych 1")
--- brak "Rozgladasz" -> ponawia; po 3 razach stop
-for i = 1, 3 do tyknij(4.5); tyknij(2.5) end
-ok(not L.stan.aktywny, "  gra 4x nie potwierdza szukania -> stop")
+-- brak "Rozgladasz" -> ponawia; po 5 powtorzeniach stop
+for i = 1, 6 do tyknij(4.5); tyknij(3.5) end
+ok(not L.stan.aktywny, "  gra 6x nie potwierdza szukania -> stop")
 ok(L.stan.powod:find("nie potwierdzila", 1, true) ~= nil, "  powod: nie potwierdzila")
 
 -- ===========================================================================
@@ -552,7 +559,7 @@ L.zapomnij(); wejdz("T1"); wyczysc(); L.start(); tyknij(0.5)
 szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
 rowne(ostatnie(), "e", "z T1 idzie e (do wioski)")
 ruch(); wyczysc(); tyknij(0.6)
-ok(tekstEkranu():find("to nie teren", 1, true) ~= nil and tekstEkranu():find("wioska", 1, true) ~= nil, "  wioska (rodzaj 14) -> 'to nie teren' ...")
+ok(tekstEkranu():find("to nie teren", 1, true) ~= nil and tekstEkranu():find("nazwa: wiosk", 1, true) ~= nil, "  wioska (rodzaj 14 + 'Wioska Aer-morkir.') -> 'to nie teren' po nazwie ...")
 ok(ostatnie() ~= "szukaj ziol", "  ...nie szuka tam")
 rowne(ostatnie(), "w", "  ...i od razu wraca w")
 ok(L.mapa["T2"].poza ~= "", "  T2 oznaczone jako poza")
@@ -659,6 +666,277 @@ wl.kalendarz.oknoTeraz = function() return { od = 1, ["do"] = 2 } end
 rowne(L.komendaSzukania(), "szukaj ziol", "paprotka wyl -> zawsze 'szukaj ziol'")
 L.komenda("paprotka wl")
 wl.kalendarz = nil
+
+-- ===========================================================================
+print("\n-- z przegladu: odstep -> odwiedzone; drzwi bez ping-ponga; watchdog + spozniony Room.Info --")
+-- ===========================================================================
+-- odstep: pominieta lokacja liczy sie jako odwiedzona (inaczej sasiedzi prowadza do niej w kolko)
+L.komenda("odstep 30")
+L.zapomnij(); wejdz("B"); wyczysc(); L.start(); tyknij(0.5)
+ok(L.stan.odwiedzone["B"] == true and not L.stan.aktywny or L.stan.odwiedzone["B"] == true,
+   "odstep: pominieta lokacja trafia do odwiedzonych")
+L.stop()
+L.komenda("odstep 0")
+-- zamkniete drzwi: dwie lokacje, kazda z zamknietymi drzwiami na n - bez ping-ponga
+lokacja("P", "Przed brama.", { n = "PN", e = "Q" }, { drzwi = { { "polnoc", 0 } } })
+lokacja("Q", "Za brama.", { w = "P", n = "QN" }, { drzwi = { { "polnoc", 0 } } })
+lokacja("PN", "Za brama.", { s = "P" })
+lokacja("QN", "Za brama.", { s = "Q" })
+L.zapomnij(); wejdz("P"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "drzwi: z P tylko e (n = zamkniete drzwi)")
+ok(L.mapa["P"].drzwi.n == true, "  mapa pamieta zamkniete drzwi P.n")
+ruch(); tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil); wyczysc(); tyknij(0.6)
+ok(not L.stan.aktywny, "  Q: n zamkniete, w przeszukane, P nie ma niezbadanych (drzwi) -> stop, bez ping-ponga")
+rowne(L.licznik.powrotow, 0, "  zero cofniec")
+-- watchdog + spozniony Room.Info: to nasz ruch, nie reczny
+lokacja("W1", "Gdzies w lesie.", { e = "W2" })
+lokacja("W2", "Gdzies w lesie.", { w = "W1", e = "W3" })
+lokacja("W3", "Gdzies w lesie.", { w = "W2" })
+L.zapomnij(); wejdz("W1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "watchdog: wyslano e")
+tyknij(6.5)
+ok(L.mapa["W1"].chwilowe.e, "  po 6 s bez GMCP: e chwilowo zablokowane")
+ok(not L.stan.aktywny or L.stan.faza ~= "ruch", "  ...i lazik poszedl dalej (tu: nic wiecej -> stop)")
+local aktywnyPrzed = L.stan.aktywny
+wejdz("W2")   -- spozniony Room.Info z idprev = W1
+ok(L.mapa["W1"].krawedzie.e == "W2", "  spozniony Room.Info: krawedz W1.e = W2 zapisana")
+ok(not L.mapa["W1"].chwilowe.e, "  ...blokada zdjeta")
+if aktywnyPrzed then
+  ok(L.stan.aktywny and L.stan.faza == "przybycie", "  ...i to NIE jest 'ruszyles sam' - normalne przybycie")
+  L.stop()
+end
+-- brama zamknieta = chwilowe, 'Nie widzisz zadnego wyjscia' = trwale
+lokacja("G1", "Przed brama.", { n = "G2", e = "G3" })
+lokacja("G2", "Za brama.", { s = "G1" })
+lokacja("G3", "Trakt.", { w = "G1" })
+swiat["G1"].sasiedzi.n = false
+L.zapomnij(); wejdz("G1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "n", "brama: probuje n")
+linia("Brama prowadzaca na polnoc jest zamknieta.")
+tyknij(0.5)
+ok(L.mapa["G1"].chwilowe.n and not L.mapa["G1"].zablokowane.n, "  'Brama ... zamknieta' blokuje tylko na sesje")
+rowne(ostatnie(), "e", "  ...i bierze e")
+ruch(); tyknij(0.6)
+szukanie(nil); tyknij(0.5); szukanie(nil); wyczysc(); tyknij(0.6)
+ok(not L.stan.aktywny, "  G3 slepa, G1.n chwilowo zablokowane - nic do zbadania -> stop")
+local w1 = L.mapaDb:jeden{ id = "G1" }
+ok(w1 and not tostring(w1.zablokowane):find("n", 1, true), "  w bazie G1 bez 'n' w zablokowanych")
+-- siedzenie
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+linia("Nie mozesz wyjsc siedzac!")
+ok(not L.stan.aktywny and L.stan.powod:find("siedzisz", 1, true) ~= nil, "'Nie mozesz wyjsc siedzac!' -> stop (wstan)")
+
+-- ===========================================================================
+print("\n-- z przegladu: woda to teren; wroc/pomin w drodze; atak na najemnika; ruch w locie po stopie --")
+-- ===========================================================================
+lokacja("Z1", "Lesne zrodelko.", { e = "Z2" }, { usluga = 6 })
+lokacja("Z2", "Gdzies w lesie.", { w = "Z1" })
+L.zapomnij(); wejdz("Z1"); wyczysc()
+ok(L.start(), "start przy zrodelku (usluga 6 = woda)")
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  usluga 6 (woda) to teren - szuka")
+L.stop()
+-- wroc w drodze: konczy krok, potem wraca
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "wroc w drodze: lazik wyslal e")
+local n5 = #wyslane
+L.komenda("wroc")
+rowne(#wyslane, n5, "  'lazik wroc' w fazie ruch NIE wysyla drugiej komendy")
+ruch(); tyknij(1.0)
+rowne(ostatnie(), "w", "  po przybyciu do B: wraca w (na start A)")
+ruch(); wyczysc(); tyknij(0.6)
+ok(not L.stan.aktywny and tekstEkranu():find("jestem na miejscu", 1, true) ~= nil, "  ...i staje na starcie")
+-- pomin w drodze: nastepna lokacja pominieta
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+L.komenda("pomin")
+ruch(); tyknij(0.6)
+ok(ostatnie() ~= "szukaj ziol" and L.stan.odwiedzone["B"], "pomin w drodze: B pominiete bez szukania")
+L.stop()
+-- atak na najemnika: stop tylko dla NASZEGO najemnika
+linia("Za toba przybywa Gorzom.")   -- najemnik uczy sie imienia
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje Brumbaxa.")
+ok(L.stan.aktywny, "'atakuje Brumbaxa' (obcy) NIE zatrzymuje")
+linia("Wielki niebiezpieczny wilk atakuje Gorzoma.")
+ok(not L.stan.aktywny and L.stan.powod:find("najemnika", 1, true) ~= nil, "'atakuje Gorzoma' (nasz najemnik) -> stop")
+-- ruch w locie po stopie: przybycie zapisuje krawedz i miejsce zatrzymania -> wznowienie
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "ruch w locie: wyslano e")
+L.stop()
+ruch()   -- gra: doszlismy do B juz po stopie
+ok(L.stan.zatrzymanyW == "B" and L.mapa["A"].krawedzie.e == "B", "  po stopie przybycie do B: zatrzymanyW = B, krawedz A.e = B")
+wyczysc(); L.start()
+ok(L.stan.aktywny and L.stan.start.id == "A" and tekstEkranu():find("wznawiam", 1, true) ~= nil, "  'lazik start' w B wznawia przebieg ze startu A")
+L.stop()
+-- ruch w locie NIE pasuje do przybycia (teleport gdzie indziej, idprev inne) -> bez falszywej krawedzi
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+L.stop()
+L.mapa["A"].krawedzie.e = nil
+tu = "G"; wejdz("D")   -- Room.Info z idprev = G
+ok(L.mapa["A"].krawedzie.e == nil, "  przybycie z innym idprev nie zapisuje krawedzi A.e")
+-- najemnik: timeout 30 s na sztucznym zegarze
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch()
+linia("Gdzies po drodze zagubiles Gorzoma.")
+tyknij(31)
+ok(tekstEkranu():find("nie dobiegl w 30 s", 1, true) ~= nil, "zgubiony najemnik nie dobiegl w 30 s -> ide dalej")
+rowne(ostatnie(), "szukaj ziol", "  ...i szuka")
+L.stop()
+
+-- ===========================================================================
+print("\n-- sloiki naprawde zaladowane: kolejnosc ocen -> sloik -> szukaj --")
+-- ===========================================================================
+local Sl = wl.sloiki
+ok(Sl ~= nil, "modul sloikow zaladowany")
+Sl.komenda("auto wl")
+ok(Sl.ust.auto, "  sloiki auto wl")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  szuka")
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+tyknij(3)
+linia("Znajdujesz wlosiasty lisc.")
+tyknij(0.15)
+rowne(ostatnie(), "ocen wlosiasty lisc", "  0,15 s: zielnik wyslal ocen")
+linia("Starannie oceniasz wlosiasty lisc.")
+linia("Jest to mieta, ktora powachana moze zregenerowac twoje zmeczenie.")
+linia("Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo.")
+tyknij(0.4)
+ok(wyslane[#wyslane - 2] == "otworz sloik" and wyslane[#wyslane - 1]:find("^wloz wlosiasty lisc") and ostatnie() == "zamknij sloik",
+   "  0,55 s: sloiki wyslaly otworz / wloz / zamknij  (" .. table.concat(wyslane, " | ") .. ")")
+linia("Otwierasz szklany niebieskawy sloik.")
+linia("> Wkladasz wlosiasty lisc do otwartego szklanego niebieskawego sloika.")
+linia("> Zamykasz szklany niebieskawy sloik.")
+tyknij(0.5)
+rowne(ostatnie(), "zamknij sloik", "  0,5 s po zamknieciu: jeszcze cisza")
+tyknij(0.3)
+rowne(ostatnie(), "szukaj ziol", "  po ciszy: szukaj - PO ocenie i PO sloiku")
+L.stop()
+Sl.komenda("auto wyl")
+
+-- ===========================================================================
+print("\n-- z przegladu (2): zajety w szukaniu = cierpliwosc; spoznione Rozgladasz; bez Glance; rodzaj 14; najemnik w sklepie --")
+-- ===========================================================================
+-- zajety x3 (np. start tuz po recznym szukaniu), wynik cudzego szukania przychodzi po 8 s -> znalezisko, bot zyje
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "zajety: 1. szukaj")
+local ileSzukaj = function() local n = 0 for _, k in ipairs(wyslane) do if k == "szukaj ziol" then n = n + 1 end end return n end
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+tyknij(3.2)
+rowne(ileSzukaj(), 2, "  po 3 s ponowka (2. szukaj)")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+tyknij(3.2)
+rowne(ileSzukaj(), 2, "  odstep rosnie: po kolejnych 3 s jeszcze nic")
+tyknij(3.2)
+rowne(ileSzukaj(), 3, "  ...3. szukaj po 6 s")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+tyknij(1)
+linia("Znajdujesz wlosiasty lisc.")   -- wynik trwajacego (cudzego) szukania
+ok(L.stan.aktywny and L.stan.szukanie.znaleziska == 1, "  wynik cudzego szukania przyjety: znalezisko 1, bot zyje")
+rowne(ileSzukaj(), 3, "  bez dalszych szukaj")
+L.stop()
+-- zajety bez konca (inna czynnosc, np. wycinanie) -> stop dopiero po ~60 s lacznie
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+local widziane = 0
+for t = 1, 120 do
+  if not L.stan.aktywny then break end
+  if ileSzukaj() > widziane then
+    widziane = ileSzukaj()
+    linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")   -- gra odpowiada od razu
+  end
+  tyknij(1)
+end
+ok(not L.stan.aktywny and L.stan.powod:find("caly czas zajeta", 1, true) ~= nil, "gra caly czas zajeta -> stop z jasnym powodem")
+ok(ileSzukaj() <= 6, "  ...po nie wiecej niz 6 probach (" .. ileSzukaj() .. ")")
+ok(zegar > 0, "  ...")
+-- spoznione "Rozgladasz" (5 s): dokladnie jedno szukaj
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+tyknij(4.5)   -- watchdog PRZYJECIE_S planuje ponowke za 3 s
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+tyknij(4)
+rowne(ileSzukaj(), 1, "spoznione Rozgladasz (5 s): tylko jedno szukaj")
+tyknij(3)
+linia("Szukasz wszedzie, ale nie znajdujesz zadnych ziol.")
+tyknij(0.5)
+rowne(ileSzukaj(), 2, "  ...i po wyniku normalnie szuka drugi raz")
+L.stop()
+-- wynik po 40 s od przyjecia: jedno ponowienie-ratunek, wynik przyjety
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+tyknij(34)
+rowne(ileSzukaj(), 2, "brak wyniku 30 s: jedno ponowienie-ratunek")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+tyknij(2)
+linia("Znajdujesz wlosiasty lisc.")
+ok(L.stan.aktywny and L.stan.szukanie.znaleziska == 1, "  wynik po 40 s przyjety, bot zyje")
+L.stop()
+-- przybycie BEZ Glance: krawedz powrotna domniemana, bot umie wrocic
+lokacja("X1", "Gdzies w lesie.", { e = "X2", s = "X3" })
+lokacja("X2", "Miedzy drzewami.", { w = "X1" }, { bezGlance = true })
+lokacja("X3", "Gdzies w lesie.", { n = "X1" })
+L.zapomnij(); wejdz("X1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "bez Glance: idzie e")
+ruch()
+ok(L.mapa["X2"].krawedzie.w == "X1", "  po samym Room.Info: krawedz powrotna X2.w = X1 (domniemana)")
+tyknij(2.1)   -- GLANCE_S: ruszamy bez wyjsc
+rowne(ostatnie(), "szukaj ziol", "  po 2 s bez Glance szuka (teren po nazwie 'Miedzy drzewami.')")
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "w", "  bez wyjsc z Glance: wraca po domniemanej krawedzi do X1 (ma niezbadane s)")
+ruch(); tyknij(0.6)
+rowne(ostatnie(), "s", "  ...i idzie s")
+L.stop()
+-- spozniony Glance (po naMiejscu) uzupelnia mape
+L.zapomnij(); wejdz("X1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch()   -- X2 bez Glance
+tyknij(2.1)
+rowne(#L.mapa["X2"].wyjscia, 0, "spozniony Glance: przed nim mapa X2 bez wyjsc")
+_G.gmcp.Room.Glance = { id = "X2", nazwa = "Miedzy drzewami.", wyjscia = { "zachod" }, drzwi = {}, usluga = 0 }
+handlery["gmcp.Room.Glance"]("gmcp.Room.Glance")
+ok(#L.mapa["X2"].wyjscia == 1 and L.mapa["X2"].wyjscia[1] == "zachod" and L.mapa["X2"].nazwa == "Miedzy drzewami.", "  ...po nim wyjscia i nazwa w mapie")
+L.stop()
+-- rodzaj 14 rozstrzyga nazwa
+lokacja("Z3", "Lesne zrodelko.", { e = "Z4" }, { rodzaj = 14, usluga = 6 })
+lokacja("Z4", "Gdzies w lesie.", { w = "Z3" })
+L.zapomnij(); wejdz("Z3"); wyczysc()
+ok(L.start(), "rodzaj 14 + 'Lesne zrodelko.' + usluga 6: start")
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  ...to teren - szuka")
+L.stop()
+ok(L.pozaTerenem{ nazwa = "Wioska Aer-morkir.", rodzaj = 14, usluga = 0, obszar = "" } ~= nil, "rodzaj 14 + 'Wioska Aer-morkir.' -> poza (po nazwie)")
+ok(L.pozaTerenem{ nazwa = "Na ulicy.", rodzaj = 13, usluga = 0, obszar = "" } ~= nil, "rodzaj 13 (miasto) -> poza")
+-- zgubiony najemnik w sklepie: nie czekamy, wracamy
+lokacja("K1", "Na trakcie przez las.", { e = "K2" }, { rodzaj = 12 })
+lokacja("K2", "Sklep z ekwipunkiem.", { w = "K1" }, { rodzaj = 0, usluga = 3 })
+L.zapomnij(); wejdz("K1"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch()
+linia("Gdzies po drodze zagubiles Gorzoma.")
+tyknij(0.6)
+rowne(ostatnie(), "w", "zgubiony najemnik w sklepie: nie czeka, od razu wraca")
+ok(L.stan.zgubiony == nil, "  ...pauza najemnika zdjeta")
+L.stop()
+-- "Za toba przybywa X" zdejmuje pauze
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ruch()
+linia("Gdzies po drodze zagubiles Gorzoma.")
+tyknij(2)
+linia("Za toba przybywa Gorzom.")
+ok(L.stan.zgubiony == nil, "'Za toba przybywa Gorzom.' zdejmuje pauze najemnika")
+tyknij(1.2)
+rowne(ostatnie(), "szukaj ziol", "  ...i szuka")
+L.stop()
 
 -- ===========================================================================
 print("\n-- karty: lazik, lazik mapa, wl lazik --")

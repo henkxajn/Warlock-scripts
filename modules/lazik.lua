@@ -72,7 +72,8 @@
 
 return function(wl)
 
-assert(wl.txt and wl.baza and wl.widok, "lazik wymaga wl.txt, wl.baza i wl.widok")
+assert(wl.txt and wl.baza and wl.widok and wl.zielnik,
+       "lazik wymaga wl.txt, wl.baza, wl.widok i wl.zielnik (znaleziska ida przez Z.znaleziono)")
 
 local L = {}
 wl.lazik = L
@@ -107,6 +108,14 @@ L.TEREN = {
 }
 -- Gdzie wolno wejsc i szukac (teren otwarty). Reszta = "poza" (zaraz wracamy).
 L.TEREN_DOZWOLONY = { [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [11] = true, [12] = true }
+-- Rodzaje, dla ktorych o "poza" decyduje NAZWA (jak przy braku rodzaju): 14 =
+-- "wioska" w mapie Mudleta (map/autosave.dat, env-17) obejmuje tez "Lesne
+-- zrodelko" i inne miejsca w terenie (przeglad 20.09.2026: 205 lokacji).
+L.TEREN_PO_NAZWIE = { [14] = true }
+-- Uslugi z gmcp.Room.Glance.usluga, ktore znacza "budynek/miasto" (mapper.lua
+-- paczki: 1 poczta, 2 kowal, 3 sklep, 4 bank, 5 tablica, 7 karczma, 8 fryzjer).
+-- 6 = WODA to studnia, zrodelko, strumien - w lesie tez, i tam sie szuka.
+L.USLUGA_MIEJSKA = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [7] = true, [8] = true }
 -- Zapas, gdy GMCP nie poda rodzaju: slowa w nazwie lokacji, ktore znacza
 -- "nie teren" (z nazw w logach: "W korytarzu.", "Na ulicy.", "Skup ziol.",
 -- "Wnetrze zajazdu 'Kamiennego'.", "W obozie goborow.", "Grota w jaskini.").
@@ -119,17 +128,19 @@ L.NIE_TEREN = { "korytarz", "sala", "komnat", "wiez", "baszt", "mur ", "plac", "
 -- wylacznie odstepy i watchdogi na wypadek, gdyby odpowiedz nie przyszla.
 L.PO_PRZYBYCIU_S = 0.5    -- po Glance: chwila na liste obecnych i "Za toba przybywa"
 L.GLANCE_S = 2.0          -- ile czekac na Glance po Info, zanim ruszymy z tym, co mamy
-L.RUCH_S = 4.0            -- brak Room.Info po kierunku = ruch sie nie udal
+L.RUCH_S = 6.0            -- brak Room.Info po kierunku = ruch sie nie udal (lag: blokada tylko na te sesje)
+L.SPOZNIENIE_S = 20       -- Room.Info tak dlugo po watchdogu to jeszcze NASZ spozniony ruch, nie reczny
 L.PRZYJECIE_S = 4.0       -- brak "Rozgladasz sie" po "szukaj" = ponow
 L.SZUKANIE_S = 30.0       -- brak wyniku po przyjeciu = ponow (w logach 0/987 bez wyniku)
 L.CISZA_S = 0.7           -- po znalezisku: tyle ciszy po ostatniej linii gry (ocen 0,1 s, sloiki 0,5 s)
 L.PO_ZNALEZISKU_MIN_S = 1.2
 L.PO_ZNALEZISKU_MAX_S = 8.0
-L.ZAJETY_S = 2.0          -- "W tej chwili wykonujesz inna czynnosc" -> ponow po
+L.ZAJETY_S = 3.0          -- "W tej chwili wykonujesz inna czynnosc" -> ponow po (gra jest w czynnosci czasowej)
+L.ZAJETY_MAX_S = 60       -- tyle lacznie czekamy na zajeta gre przy szukaniu (odstep rosnie: 3, 6, 12, 24 s), potem stop
 L.ODSTEP_S = 0.3          -- odstep miedzy kolejnymi krokami
 L.NAJEMNIK_S = 30         -- ile czekac na zgubionego najemnika
 L.ZMECZENIE_S = 20        -- co ile sprawdzac zmeczenie w pauzie
-L.MAX_POWTORZEN = 3
+L.MAX_POWTORZEN = 5
 
 -- ===========================================================================
 -- Ustawienia (trwale) i stan
@@ -142,8 +153,8 @@ local ustawieniaDb = wl.baza.otworz{
 }
 local mapaDb = wl.baza.otworz{
   nazwa = "wllazik", tabela = "mapa",
-  pola = { id = "", nazwa = "", obszar = "", rodzaj = -1, wyjscia = "", krawedzie = "", zablokowane = "",
-           poza = "", szukan = 0, znalezisk = 0, wizyt = 0, przeszukana = 0, ostatnia = 0 },
+  pola = { id = "", nazwa = "", obszar = "", rodzaj = -1, usluga = 0, wyjscia = "", krawedzie = "",
+           zablokowane = "", drzwi = "", szukan = 0, znalezisk = 0, wizyt = 0, przeszukana = 0, ostatnia = 0 },
   klucz = { "id" }, indeks = { "obszar" },
 }
 L.mapaDb = mapaDb
@@ -208,7 +219,8 @@ L.mapa = {}     -- id -> wpis (patrz L.lokacja)
 L.licznik = { lokacji = 0, szukan = 0, znalezisk = 0, kwiatow = 0, pudel = 0, ruchow = 0, powrotow = 0,
               zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0 }
 
-local function teraz() return os.time() end
+function L.teraz() return os.time() end     -- podmieniane w testach (sztuczny zegar)
+local function teraz() return L.teraz() end
 
 -- ===========================================================================
 -- Wypisy
@@ -323,8 +335,12 @@ local function tekstDoKrawedzi(s)
 end
 
 local function nowyWpis(id)
-  return { id = id, nazwa = "", obszar = "", rodzaj = nil, wyjscia = {}, krawedzie = {}, zablokowane = {},
-           poza = "", szukan = 0, znalezisk = 0, wizyt = 0, przeszukana = 0, ostatnia = 0 }
+  return { id = id, nazwa = "", obszar = "", rodzaj = nil, usluga = 0, wyjscia = {}, krawedzie = {},
+           zablokowane = {},        -- trwale: gra powiedziala, ze tedy sie nie da (brak wyjscia, zarosla, przepasc)
+           chwilowe = {},           -- tylko ta sesja: brama zamknieta, mob zagradza, watchdog (lag)
+           drzwi = {},              -- kierunki z zamknietymi drzwiami (Glance.drzwi) przy ostatniej wizycie
+           poza = "",               -- liczone na zywo z rodzaj/usluga/nazwa/obszar (L.pozaMapy), nie z bazy
+           szukan = 0, znalezisk = 0, wizyt = 0, przeszukana = 0, ostatnia = 0 }
 end
 
 function L.lokacja(id)
@@ -337,8 +353,9 @@ function L.zapiszLokacje(id)
   local m = L.mapa[id]
   if not m then return end
   mapaDb:zapisz{
-    id = m.id, nazwa = m.nazwa, obszar = m.obszar, rodzaj = m.rodzaj or -1, wyjscia = zlacz(m.wyjscia),
-    krawedzie = krawedzieDoTekstu(m.krawedzie), zablokowane = zbiorDoTekstu(m.zablokowane), poza = m.poza or "",
+    id = m.id, nazwa = m.nazwa, obszar = m.obszar, rodzaj = m.rodzaj or -1, usluga = m.usluga or 0,
+    wyjscia = zlacz(m.wyjscia), krawedzie = krawedzieDoTekstu(m.krawedzie),
+    zablokowane = zbiorDoTekstu(m.zablokowane), drzwi = zbiorDoTekstu(m.drzwi),
     szukan = m.szukan, znalezisk = m.znalezisk, wizyt = m.wizyt, przeszukana = m.przeszukana, ostatnia = m.ostatnia,
   }
 end
@@ -352,7 +369,8 @@ function L.wczytajMape()
     m.wyjscia = podziel(w.wyjscia)
     m.krawedzie = tekstDoKrawedzi(w.krawedzie)
     m.zablokowane = tekstDoZbioru(w.zablokowane)
-    m.poza = tostring(w.poza or "")
+    m.drzwi = tekstDoZbioru(w.drzwi)
+    m.usluga = tonumber(w.usluga) or 0
     m.szukan, m.znalezisk, m.wizyt = tonumber(w.szukan) or 0, tonumber(w.znalezisk) or 0, tonumber(w.wizyt) or 0
     m.przeszukana, m.ostatnia = tonumber(w.przeszukana) or 0, tonumber(w.ostatnia) or 0
     L.mapa[m.id] = m
@@ -374,7 +392,7 @@ function L.sciezka(od, do_)
     local m = L.mapa[id]
     if m then
       for kierunek, cel in pairs(m.krawedzie) do
-        if not m.zablokowane[kierunek] and not poprzednik[cel] then
+        if not m.zablokowane[kierunek] and not m.chwilowe[kierunek] and not poprzednik[cel] then
           poprzednik[cel] = { id = id, kierunek = kierunek }
           if cel == do_ then
             local droga = {}
@@ -401,13 +419,19 @@ local function tabela(x) return type(x) == "table" and x or {} end
 
 -- Czy lokacja o tych cechach to teren, po ktorym chodzimy. Zwraca powod
 -- ("miasto", "usluga", "inny obszar") albo nil, gdy wolno.
+-- Czy wpis MAPY to "nie teren" - liczone na zywo (ustawienia moga sie zmienic).
+function L.pozaMapy(m)
+  if not m then return nil end
+  return L.pozaTerenem{ obszar = m.obszar, usluga = m.usluga, rodzaj = m.rodzaj, nazwa = m.nazwa }
+end
+
 function L.pozaTerenem(t)
   if L.ust.obszar and L.stan.start and L.stan.start.obszar ~= "" and t.obszar ~= "" and t.obszar ~= L.stan.start.obszar then
     return "inny obszar: " .. t.obszar
   end
-  if (tonumber(t.usluga) or 0) > 0 then return "usluga (miasto)" end
+  if L.USLUGA_MIEJSKA[tonumber(t.usluga) or 0] then return "usluga (miasto)" end
   if L.ust.teren then
-    if t.rodzaj ~= nil then
+    if t.rodzaj ~= nil and not L.TEREN_PO_NAZWIE[t.rodzaj] then
       if not L.TEREN_DOZWOLONY[t.rodzaj] then return "teren: " .. (L.TEREN[t.rodzaj] or tostring(t.rodzaj)) end
     else
       local n = txt.norm(t.nazwa or "")
@@ -451,6 +475,11 @@ function L.lokacjaGlance(glance)
   if glance.drzwi ~= nil then T.drzwi = tabela(glance.drzwi) end
   if glance.usluga ~= nil then T.usluga = tonumber(glance.usluga) or 0 end
   T.glance = true
+  -- Glance spozniony (naMiejscu juz bylo): dopisz wyjscia/nazwe/drzwi do mapy
+  if L.stan.aktywny and L.stan.faza ~= "przybycie" and L.mapa[T.id] then
+    L.uzupelnijMape(L.mapa[T.id])
+    L.zapiszLokacje(T.id)
+  end
   L.poGlance()
 end
 
@@ -479,11 +508,41 @@ end
 -- Wyjscia-kierunki biezacej lokacji jako skroty, w kolejnosci z gry.
 function L.kierunkiTutaj()
   local out = {}
-  for _, w in ipairs(L.stan.tutaj.wyjscia) do
+  local T = L.stan.tutaj
+  local wyjscia = T.wyjscia
+  local m = L.mapa[T.id]
+  if #wyjscia == 0 and m and #m.wyjscia > 0 then
+    -- Glance nie przyszedl: wyjscia z ostatniej wizyty (mapa)
+    for _, w in ipairs(m.wyjscia) do
+      local s = L.KIERUNKI[w]
+      if s and not m.drzwi[s] then out[#out + 1] = s end
+    end
+    return out
+  end
+  for _, w in ipairs(wyjscia) do
     local s = L.KIERUNKI[w]
     if s and not L.drzwiZamkniete(w) then out[#out + 1] = s end
   end
   return out
+end
+
+-- Cechy biezacej lokacji (z GMCP) do wpisu mapy - bez liczenia wizyty.
+function L.uzupelnijMape(m)
+  local T = L.stan.tutaj
+  if T.nazwa ~= "" then m.nazwa = T.nazwa end
+  if T.obszar ~= "" then m.obszar = T.obszar end
+  if T.rodzaj ~= nil then m.rodzaj = T.rodzaj end
+  if #T.wyjscia > 0 then m.wyjscia = T.wyjscia end
+  m.usluga = tonumber(T.usluga) or 0
+  if T.glance then
+    m.drzwi = {}
+    for _, w in ipairs(T.wyjscia) do
+      local sk = L.KIERUNKI[w]
+      if sk and L.drzwiZamkniete(w) then m.drzwi[sk] = true end
+    end
+  end
+  m.poza = L.pozaMapy(m) or ""
+  return m
 end
 
 -- Zapis biezacej lokacji do mapy (po przybyciu / przy starcie).
@@ -495,6 +554,15 @@ function L.zapamietajTutaj()
   if T.obszar ~= "" then m.obszar = T.obszar end
   if T.rodzaj ~= nil then m.rodzaj = T.rodzaj end
   if #T.wyjscia > 0 then m.wyjscia = T.wyjscia end
+  m.usluga = tonumber(T.usluga) or 0
+  if T.glance then
+    m.drzwi = {}
+    for _, w in ipairs(T.wyjscia) do
+      local sk = L.KIERUNKI[w]
+      if sk and L.drzwiZamkniete(w) then m.drzwi[sk] = true end
+    end
+  end
+  m.poza = L.pozaMapy(m) or ""
   m.wizyt = m.wizyt + 1
   m.ostatnia = teraz()
   return m
@@ -508,23 +576,72 @@ local function ustawFaze(f)
   L.stan.faza = f
 end
 
+-- Czy przybycie do 'id' moglo byc ruchem z 'zId': gmcp.Room.Info.idprev (gdy
+-- serwer go podal) musi wskazywac zId, a cel nie moze byc ta sama lokacja.
+function L.zTamtad(zId, id)
+  if id == zId then return false end
+  local prev = L.stan.tutaj.idprev or ""
+  if prev ~= "" and prev ~= zId then return false end
+  return true
+end
+
 -- Nowe id lokacji (gmcp.Room.Info).
 function L.przybycie(id)
   local S = L.stan
-  if not S.aktywny then return end
-  if S.faza == "ruch" or S.faza == "powrot" then
-    local r = S.ruch
+  if not S.aktywny then
+    -- ruch wyslany tuz przed stopem (albo uznany za nieudany przez watchdog
+    -- tuz przed stopem) doszedl do skutku: zapisz krawedz i miejsce
+    -- zatrzymania, zeby 'lazik start' wznowil ten sam przebieg
+    local r = S.ruchWLocie or S.spoznionyRuch
+    if r and (teraz() - r.czas) <= L.SPOZNIENIE_S and L.zTamtad(r.zId, id) then
+      local m = L.lokacja(r.zId)
+      m.krawedzie[r.kierunek] = id
+      m.chwilowe[r.kierunek] = nil
+      L.zapiszLokacje(r.zId)
+      S.zatrzymanyW = id
+      L.zdarzenie("przybycie po stopie: " .. r.kierunek .. " -> " .. id:sub(1, 12))
+    end
+    S.ruchWLocie, S.spoznionyRuch = nil, nil
+    return
+  end
+  local r = S.ruch
+  local spozniony = nil
+  if S.faza ~= "ruch" and S.faza ~= "powrot" then
+    -- Room.Info tuz po watchdogu ruchu: to nasz spozniony ruch (lag), nie
+    -- reczny - odblokuj kierunek i przyjmij jak zwykle przybycie
+    local sp = S.spoznionyRuch
+    if sp and (teraz() - sp.czas) <= L.SPOZNIENIE_S and L.zTamtad(sp.zId, id) then
+      spozniony = sp
+      r = sp
+      L.lokacja(sp.zId).chwilowe[sp.kierunek] = nil
+      L.zdarzenie("spozniony Room.Info po watchdogu - to jednak nasz ruch " .. sp.kierunek)
+    end
+  end
+  S.spoznionyRuch = nil
+  if S.faza == "ruch" or S.faza == "powrot" or spozniony then
     S.ruch = nil
     L.skasuj("watchdog")
     if r then
       local m = L.lokacja(r.zId)
       m.krawedzie[r.kierunek] = id
       L.zapiszLokacje(r.zId)
-      -- krawedz powrotna zapiszemy po Glance, gdy poznamy wyjscia nowej lokacji
+      -- krawedz powrotna od razu, domniemana (wyjscie w przeciwna strone
+      -- prowadzi tam, skad przyszlismy - norma w MUD-ach): gdyby Glance nie
+      -- przyszedl, mapa i tak zna droge wstecz. Falszywa (wyjscie
+      -- jednokierunkowe) skasuje odmowa gry w ruchNieudany. naMiejscu
+      -- potwierdza ja z listy wyjsc.
+      local wstecz = L.ODWROTNE[r.kierunek]
+      local nm = L.lokacja(id)
+      if wstecz and nm.krawedzie[wstecz] == nil then nm.krawedzie[wstecz] = r.zId end
       S.ostatniRuch = r
       S.ostatniKierunek = r.kierunek
       if r.cel and r.cel ~= id then
-        L.zdarzenie("powrot trafil do innej lokacji niz oczekiwana")
+        L.zdarzenie("ruch trafil do innej lokacji niz mapa obiecywala")
+        if S.trasa then
+          -- trasa po mapie: przelicz od miejsca, w ktorym naprawde jestesmy
+          local droga = S.trasaCel and L.sciezka(id, S.trasaCel)
+          if droga then S.trasa = droga else S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil end
+        end
       end
     end
     ustawFaze("przybycie")
@@ -554,6 +671,8 @@ function L.naMiejscu()
   local T = S.tutaj
 
   -- zgubiony najemnik: poczekaj, az dobiegnie (linia "X wbiega lekko zdyszany")
+  -- - ale nie w budynku/miescie, skad i tak zaraz wracamy
+  if S.zgubiony and L.pozaTerenem(T) then S.zgubiony = nil end
   if S.zgubiony then
     if teraz() - S.zgubiony.od < L.NAJEMNIK_S then
       if not S.zgubiony.oglaszane then
@@ -573,11 +692,21 @@ function L.naMiejscu()
   -- krawedz powrotna: jesli nowa lokacja ma wyjscie w przeciwna strone
   local r = S.ostatniRuch
   if r then
+    -- zalozenie: wyjscie w przeciwna strone prowadzi tam, skad przyszlismy
+    -- (norma w MUD-ach) - ale tylko, gdy nic pewniejszego nie wiemy
     local wstecz = L.ODWROTNE[r.kierunek]
     for _, s in ipairs(L.kierunkiTutaj()) do
-      if s == wstecz then m.krawedzie[wstecz] = r.zId end
+      if s == wstecz and m.krawedzie[wstecz] == nil then m.krawedzie[wstecz] = r.zId end
     end
     S.ostatniRuch = nil
+  end
+
+  -- zadanie zlecone w drodze: lazik wroc / lazik pomin
+  if S.zadanie == "wroc" then
+    S.zadanie = nil
+    L.zapiszLokacje(T.id)
+    S.aktywny = false
+    return L.wroc()
   end
 
   local powod = L.pozaTerenem(T)
@@ -605,7 +734,14 @@ function L.naMiejscu()
   local juz = S.odwiedzone[T.id]
   if not juz and L.ust.odstep > 0 and m.przeszukana > 0 and (teraz() - m.przeszukana) < L.ust.odstep * 60 then
     juz = true
+    S.odwiedzone[T.id] = true
     cicho("przeszukana " .. math.floor((teraz() - m.przeszukana) / 60) .. " min temu - pomijam")
+  end
+  if not juz and S.zadanie == "pomin" then
+    S.zadanie = nil
+    juz = true
+    S.odwiedzone[T.id] = true
+    cicho("pomijam (na Twoje zadanie)")
   end
   L.zapiszLokacje(T.id)
   if juz then return L.wybierz() end
@@ -669,15 +805,36 @@ function L.szukaj()
   end)
 end
 
-function L.ponowSzukanie(powod)
+-- Ponowienie "szukaj". Dwa tryby:
+--   zwykly (brak "Rozgladasz", brak wyniku): liczy do L.MAX_POWTORZEN, potem stop;
+--   zajety ("W tej chwili wykonujesz inna czynnosc"): gra jest w czynnosci
+--     czasowej - moze to byc NASZE szukanie (po stop/start), reczne szukanie
+--     gracza albo cos innego (wycinanie z ciala). Wynik szukania i tak wejdzie
+--     przez L.wynik, wiec nie strzelamy w kolko: odstep rosnie (3, 6, 12,
+--     24 s), stop dopiero po L.ZAJETY_MAX_S lacznie.
+function L.ponowSzukanie(powod, zajety)
   local S = L.stan
   local sz = S.szukanie
-  sz.powtorzen = sz.powtorzen + 1
-  if sz.powtorzen > L.MAX_POWTORZEN then
-    return L.zatrzymaj(powod .. " (" .. sz.powtorzen .. " razy)")
+  local czekaj
+  if zajety then
+    sz.zajetych = (sz.zajetych or 0) + 1
+    czekaj = math.min(L.ZAJETY_S * 2 ^ (sz.zajetych - 1), 24)
+    sz.czekanoZajety = (sz.czekanoZajety or 0) + czekaj
+    if sz.czekanoZajety > L.ZAJETY_MAX_S then
+      return L.zatrzymaj("gra caly czas zajeta (" .. math.floor(sz.czekanoZajety) .. " s) - skoncz czynnosc i 'lazik start'")
+    end
+  else
+    sz.powtorzen = sz.powtorzen + 1
+    if sz.powtorzen > L.MAX_POWTORZEN then
+      return L.zatrzymaj(powod .. " (" .. sz.powtorzen .. " razy)")
+    end
+    czekaj = L.ZAJETY_S
   end
-  L.zdarzenie("ponawiam szukanie: " .. powod)
-  L.zaplanuj("krok", L.ZAJETY_S, function() if S.faza == "szukanie" then L.szukaj() end end)
+  L.zdarzenie("ponawiam szukanie za " .. czekaj .. " s: " .. powod)
+  L.zaplanuj("krok", czekaj, function()
+    -- spoznione "Rozgladasz" w miedzyczasie = gra szuka; drugiego "szukaj" nie wysylamy
+    if S.faza == "szukanie" and not S.szukanie.przyjete then L.szukaj() end
+  end)
 end
 
 -- "Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac X."
@@ -685,8 +842,12 @@ function L.szukaniePrzyjete(czego)
   local S = L.stan
   if not S.aktywny or S.faza ~= "szukanie" then return false end
   S.szukanie.przyjete = true
+  L.skasuj("krok")   -- zaplanowana ponowka juz niepotrzebna
   L.zaplanuj("watchdog", L.SZUKANIE_S, function()
     if S.faza ~= "szukanie" then return end
+    -- ponowienie-ratunek (gdyby linia wyniku umknela): "przyjete" jest juz
+    -- nieaktualne, inaczej bramka w ponowce nie puscilaby drugiego "szukaj"
+    S.szukanie.przyjete = false
     L.ponowSzukanie("brak wyniku szukania")
   end)
   return true
@@ -715,8 +876,15 @@ function L.wynik(znalazl, biernik, wpis, opcje)
     m.znalezisk = m.znalezisk + 1
     ustawFaze("po-znalezisku")
     L.zdarzenie("znalezisko " .. sz.znaleziska .. ": " .. tostring(biernik))
-    -- zielnik wysle "ocen" (0,1 s), sloiki schowaja (0,5 s) - czekamy na cisze
-    L.zaplanuj("cisza", L.PO_ZNALEZISKU_MIN_S, L.poCiszy)
+    -- zielnik wysle "ocen" (0,1 s), sloiki schowaja (0,5 s) - czekamy na cisze,
+    -- ale nie krocej niz PO_ZNALEZISKU_MIN_S (sama linia "Znajdujesz" tez
+    -- przechodzi przez podajnik "^" i odswiezylaby cisze do 0,7 s)
+    S.minMinela = false
+    L.zaplanuj("min", L.PO_ZNALEZISKU_MIN_S, function()
+      S.minMinela = true
+      if not timery["cisza"] then L.poCiszy() end
+    end)
+    L.zaplanuj("cisza", L.CISZA_S, L.poCiszy)
     L.zaplanuj("maks", L.PO_ZNALEZISKU_MAX_S, L.poCiszy)
   else
     sz.pudla = sz.pudla + 1
@@ -741,13 +909,14 @@ end
 function L.poCiszy()
   local S = L.stan
   if not S.aktywny or S.faza ~= "po-znalezisku" then return end
+  if not S.minMinela and timery["maks"] then return end   -- timer "min" zawola jeszcze raz
   -- sloiki dopiero maja wyslac komendy? poczekaj jeszcze chwile
   local Sl = rawget(wl, "sloiki")
   if Sl and Sl.czekaWysylka and timery["maks"] then
     L.zaplanuj("cisza", L.CISZA_S, L.poCiszy)
     return
   end
-  L.skasuj("cisza"); L.skasuj("maks")
+  L.skasuj("cisza"); L.skasuj("maks"); L.skasuj("min")
   ustawFaze("wybor")
   L.decyzjaPoSzukaniu()
 end
@@ -755,6 +924,12 @@ end
 function L.decyzjaPoSzukaniu()
   local S = L.stan
   if not S.aktywny then return end
+  if S.zadanie == "wroc" then
+    S.zadanie = nil
+    L.oznaczPrzeszukana()
+    S.aktywny = false
+    return L.wroc()
+  end
   local sz = S.szukanie
   if sz.znaleziska >= L.ust.znaleziska or sz.pudla >= L.ust.pudla then
     L.oznaczPrzeszukana()
@@ -786,22 +961,22 @@ end
 function L.kandydaciZ(id, biezaca)
   local S = L.stan
   local m = L.mapa[id]
-  if not m or m.poza ~= "" then return {} end
+  if not m or L.pozaMapy(m) then return {} end
   local kierunki = {}
   if biezaca then
     kierunki = L.kierunkiTutaj()
   else
     for _, w in ipairs(m.wyjscia) do
       local sk = L.KIERUNKI[w]
-      if sk then kierunki[#kierunki + 1] = sk end
+      if sk and not m.drzwi[sk] then kierunki[#kierunki + 1] = sk end
     end
   end
   local skad = (biezaca and S.ostatniKierunek) and L.ODWROTNE[S.ostatniKierunek] or nil
   local out = {}
   local function dodaj(s)
-    if m.zablokowane[s] then return end
+    if m.zablokowane[s] or m.chwilowe[s] then return end
     local cel = m.krawedzie[s]
-    if cel and (S.odwiedzone[cel] or (L.mapa[cel] and L.mapa[cel].poza ~= "")) then return end
+    if cel and (S.odwiedzone[cel] or L.pozaMapy(L.mapa[cel])) then return end
     if cel == nil and s == skad then return end
     for _, x in ipairs(out) do if x == s then return end end
     out[#out + 1] = s
@@ -851,7 +1026,8 @@ function L.najblizszaNiezbadana()
     local m = L.mapa[id]
     if m then
       for kierunek, cel in pairs(m.krawedzie) do
-        if not m.zablokowane[kierunek] and not poprzednik[cel] and L.mapa[cel] and L.mapa[cel].poza == "" then
+        if not m.zablokowane[kierunek] and not m.chwilowe[kierunek] and not poprzednik[cel]
+           and L.mapa[cel] and not L.pozaMapy(L.mapa[cel]) then
           poprzednik[cel] = { id = id, kierunek = kierunek }
           kolejka[#kolejka + 1] = cel
         end
@@ -867,6 +1043,7 @@ function L.wybierz()
   ustawFaze("wybor")
   if not L.wolnoDzialac(L.wybierz) then ustawFaze("pauza"); return end
   local m = L.lokacja(S.tutaj.id)
+  m.poza = L.pozaMapy(m) or ""
   if m.poza ~= "" and S.ostatniKierunek then
     -- nie teren (miasto, sklep): najpierw wyjdz tam, skad przyszedles,
     -- a dopiero na zewnatrz decyduj - zeby nie konczyc w sklepie
@@ -924,23 +1101,48 @@ function L.idzTrasa()
     return L.zatrzymaj("jestem na miejscu: " .. (S.tutaj.nazwa ~= "" and S.tutaj.nazwa or tostring(cel)), true)
   end
   local skrot = table.remove(S.trasa, 1)
-  return L.idz(skrot, true, nil)
+  local m = L.mapa[S.tutaj.id]
+  return L.idz(skrot, true, m and m.krawedzie[skrot] or nil)
 end
+
+-- Odmowy TRWALE (gra mowi, ze tedy nie ma przejscia) zapisujemy w mapie na
+-- zawsze; reszta (brama zamknieta, mob zagradza, lag) blokuje kierunek
+-- tylko w tej sesji.
+L.TRWALE = { "Nie widzisz zadnego wyjscia", "Schodzisz z traktu", "przedrzec sie przez geste zarosla",
+             "gleboka rozpadline", "Nie umiesz latac", "o krok nad przepascia" }
 
 function L.ruchNieudany(powod)
   local S = L.stan
-  if not S.aktywny then return end
+  if not S.aktywny then
+    -- odmowa juz po stopie: ruch w locie nie doszedl do skutku
+    S.ruchWLocie, S.spoznionyRuch = nil, nil
+    return
+  end
   if S.faza ~= "ruch" and S.faza ~= "powrot" then return end
   L.skasuj("watchdog")
   local r = S.ruch
   S.ruch = nil
   if not r then return end
+  powod = tostring(powod or "")
+  if powod:find("Nie mozesz wyjsc siedzac", 1, true) then
+    return L.zatrzymaj("siedzisz - wstan i 'lazik start'")
+  end
   local m = L.lokacja(r.zId)
-  m.zablokowane[r.kierunek] = true
-  m.krawedzie[r.kierunek] = nil
-  L.zapiszLokacje(r.zId)
+  local trwale = false
+  for _, t in ipairs(L.TRWALE) do if powod:find(t, 1, true) then trwale = true end end
+  if trwale then
+    m.zablokowane[r.kierunek] = true
+    m.krawedzie[r.kierunek] = nil
+    L.zapiszLokacje(r.zId)
+  else
+    m.chwilowe[r.kierunek] = true
+    if powod:find("brak odpowiedzi", 1, true) then
+      -- lag: gdyby Room.Info jednak przyszedl, to nasz ruch, nie reczny
+      S.spoznionyRuch = { kierunek = r.kierunek, zId = r.zId, czas = teraz() }
+    end
+  end
   L.licznik.zablokowanych = L.licznik.zablokowanych + 1
-  L.zdarzenie("zablokowane " .. r.kierunek .. ": " .. powod)
+  L.zdarzenie("zablokowane " .. r.kierunek .. (trwale and " (trwale): " or " (ta sesja): ") .. powod)
   if S.trasa then
     -- trasa po mapie nie przeszla: przelicz droge bez tej krawedzi
     local cel, poCzym = S.trasaCel, S.trasaPoCzym
@@ -960,7 +1162,7 @@ end
 -- poszla za wczesnie (gra jeszcze cos robi). Ponow po chwili.
 function L.zajety()
   local S = L.stan
-  if not S.aktywny then return false end
+  if not S.aktywny then S.ruchWLocie = nil; return false end
   L.licznik.zajetych = L.licznik.zajetych + 1
   if S.faza == "ruch" or S.faza == "powrot" then
     local r = S.ruch
@@ -978,7 +1180,7 @@ function L.zajety()
     return true
   elseif S.faza == "szukanie" and not S.szukanie.przyjete then
     L.skasuj("watchdog")
-    L.ponowSzukanie("zajety")
+    L.ponowSzukanie("zajety", true)
     return true
   end
   return false
@@ -991,6 +1193,29 @@ end
 -- Wola zielnik (Z.znaleziono) po kazdym znalezisku - takze gdy lazik spi.
 function L.poZnalezieniu(biernik, wpis, opcje)
   return L.wynik(true, biernik, wpis, opcje)
+end
+
+-- "X atakuje Gorzoma." - ktos bije NASZEGO najemnika; obcych walk nie liczymy.
+function L.atakNaKogos(kogo)
+  if not L.stan.aktywny then return false end
+  local M = rawget(wl, "najemnik")
+  local nasz = false
+  kogo = txt.clean(kogo or "")
+  -- "atakuje Gorzoma" - biernik; najemnik zna mianownik (Gorzom). Jak
+  -- M.imieZLinii: zdejmij koncowe "a" (Gorzoma -> Gorzom, Brumba -> Brumb).
+  local formy = { kogo }
+  local rdzen = kogo:match("^(.-)a$")
+  if rdzen and #rdzen >= 3 then formy[#formy + 1] = rdzen end
+  if M and M.czyZnany then
+    for _, f in ipairs(formy) do
+      local ok, wynik = pcall(M.czyZnany, f)
+      if ok and wynik then nasz = true end
+    end
+  elseif M and M.imie and M.imie ~= "" then
+    nasz = txt.norm(kogo):find(txt.norm(M.imie):sub(1, 4), 1, true) ~= nil
+  end
+  if not nasz then return false end
+  return L.walka("atak na najemnika: " .. tostring(kogo))
 end
 
 function L.walka(linia)
@@ -1047,7 +1272,8 @@ function L.zatrzymaj(powod, spokojnie)
   local S = L.stan
   local byl = S.aktywny
   S.aktywny = false
-  S.ruch = nil
+  if S.ruch then S.ruchWLocie = { kierunek = S.ruch.kierunek, zId = S.ruch.zId, czas = teraz() } end
+  S.ruch, S.ostatniRuch, S.zadanie = nil, nil, nil
   S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil
   S.zatrzymanyW = S.tutaj.id
   ustawFaze("spoczynek")
@@ -1103,11 +1329,17 @@ function L.start(kierunek)
                   zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0 }
   end
   S.zgubiony, S.walka, S.powod, S.ostatniKierunek = nil, nil, "", nil
+  S.ruchWLocie, S.spoznionyRuch, S.zadanie, S.ostatniRuch = nil, nil, nil, nil
   S.aktywny = true
   local Sl = rawget(wl, "sloiki")
   local ostrz = ""
   if Sl and Sl.ust and not Sl.ust.auto then ostrz = "  (sloiki auto wyl - ziola zostana w rekach; 'sloiki auto wl')" end
   local powod = L.pozaTerenem(S.tutaj)
+  if powod and not S.pierwszy then
+    S.aktywny = false
+    blad("tu nie ma czego szukac (" .. powod .. ") - przejdz w teren albo podaj kierunek: lazik start [kierunek]")
+    return false
+  end
   info((wznowienie and "wznawiam" or "start") .. " z: " .. (S.tutaj.nazwa ~= "" and S.tutaj.nazwa or S.tutaj.id)
        .. "  [" .. L.komendaSzukania() .. ", " .. L.ust.znaleziska .. " znalezisk / " .. L.ust.pudla .. " pudla]"
        .. (powod and ("  UWAGA: tu nie szukam - " .. powod) or "") .. ostrz)
@@ -1124,9 +1356,15 @@ end
 function L.pomin()
   local S = L.stan
   if not S.aktywny then info("nie chodze"); return false end
-  if S.faza == "szukanie" and S.szukanie.przyjete then
+  if S.faza == "ruch" or S.faza == "powrot" or S.faza == "przybycie" then
+    S.zadanie = "pomin"
+    info("jestem w drodze - pomine nastepna lokacje")
+    return true
+  end
+  if S.faza == "szukanie" or S.faza == "po-znalezisku" then
     info("gra jeszcze szuka - pomine po wyniku")
     S.szukanie.znaleziska = L.ust.znaleziska
+    S.szukanie.pudla = L.ust.pudla
     return true
   end
   L.skasujWszystko()
@@ -1146,6 +1384,13 @@ end
 function L.wroc()
   local S = L.stan
   if not S.start then blad("nie mam punktu startu - 'lazik start' go ustawia"); return false end
+  if S.aktywny and (S.faza == "ruch" or S.faza == "powrot" or S.faza == "przybycie"
+                    or S.faza == "szukanie" or S.faza == "po-znalezisku") then
+    S.zadanie = "wroc"
+    info("skoncze biezacy krok i wroce na start")
+    return true
+  end
+  if S.aktywny then L.zatrzymaj("wracam na start", true) end
   if not L.odczytajGmcp() then blad("brak GMCP"); return false end
   if S.tutaj.id == S.start.id then info("jestes na starcie"); return false end
   local droga = L.sciezka(S.tutaj.id, S.start.id)
@@ -1262,6 +1507,9 @@ function L.diagnostyka()
   W.wiersz("szukanie", string.format("znalezisk %d, pudel %d, prob %d, przyjete %s, powtorzen %d", sz.znaleziska, sz.pudla, sz.proby, tostring(sz.przyjete), sz.powtorzen))
   W.wiersz("ruch", S.ruch and (S.ruch.kierunek .. (S.ruch.powrot and " (powrot)" or "")) or "-")
   W.wiersz("trasa", S.trasa and zlacz(S.trasa, " ") or "-")
+  local mm = L.mapa[T.id]
+  W.wiersz("zablokowane", mm and (zbiorDoTekstu(mm.zablokowane) .. "  chwilowe: " .. zbiorDoTekstu(mm.chwilowe) .. "  drzwi: " .. zbiorDoTekstu(mm.drzwi)) or "-")
+  W.wiersz("zadanie", S.zadanie or "-")
   W.wiersz("witalne", "hp " .. tostring(S.witalne.hp) .. "  zmeczenie " .. tostring(S.witalne.zmeczenie) .. (S.zmeczony and "  ZMECZONY" or ""))
   W.wiersz("najemnik", S.zgubiony and ("zgubiony " .. S.zgubiony.imie) or "-")
   local akt = {}
@@ -1453,6 +1701,13 @@ trigger{
   sample = "Wielki niebiezpieczny wilk atakuje cie!",
   code = function() L.walka(rawget(_G, "line") or matches[1] or "") end,
 }
+-- "X atakuje Gorzoma." (329) - stop tylko, gdy to NASZ najemnik (wl.najemnik).
+trigger{
+  path = "/nowe/lazik/walka-najemnik", name = "lazik-walka-najemnik", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*[A-Z].+ atakuje ([A-Z][a-z]+)\\.$" } },
+  sample = "Wielki niebiezpieczny wilk atakuje Gorzoma.",
+  code = function() L.atakNaKogos(matches[2]) end,
+}
 -- Najemnik: zgubiony / dobiegl (68 / 72 w logach).
 trigger{
   path = "/nowe/lazik/najemnik-zgubiony", name = "lazik-najemnik-zgubiony", active = true, obserwator = true,
@@ -1462,9 +1717,13 @@ trigger{
 }
 trigger{
   path = "/nowe/lazik/najemnik-dobiegl", name = "lazik-najemnik-dobiegl", active = true, obserwator = true,
-  patterns = { { "regex", "^[> ]*([A-Z][a-z]+) wbiega lekko zdyszany\\.$" } },
+  patterns = {
+    { "regex", "^[> ]*([A-Z][a-z]+) wbiega lekko zdyszany\\.$" },            -- 78
+    { "regex", "^[> ]*Za toba przybywa ([A-Z][a-z]+)" },                       -- 10 739 (tez "... unoszacy sie na powierzchni wody.")
+    { "regex", "^[> ]*Za toba przybywaja ([A-Z][a-z]+)" },                     -- 11 ("Grunlu, Krynnn i Gorzom")
+  },
   sample = "Gorzom wbiega lekko zdyszany.",
-  code = function() L.najemnikDobiegl(matches[2]) end,
+  code = function() L.najemnikDobiegl(matches[2] or txt.clean(rawget(_G, "line") or "")) end,
 }
 -- Pelny sloik (sloiki.lua liczy pojemnosc; tu tylko ostrzezenie dla chodzacego).
 trigger{

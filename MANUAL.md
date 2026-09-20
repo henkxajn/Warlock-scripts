@@ -762,6 +762,100 @@ to przesunąć, to restart serwera; wtedy `kalendarz` pokaże w wierszu „zegar
 
 ---
 
+### Łazik — sam chodzi po terenie i szuka ziół
+
+Nowy łazik zastępuje skrypt „Lazik zielarz 2B" z profilu. Stary chodził
+tylko po trakcie (na skrzyżowaniu i w ślepej uliczce stawał i czekał na
+Twój kierunek), po każdym znalezisku wysyłał `otworz woreczek` — a woreczka
+nie masz (84 razy „Co chcesz otworzyc?" w dwóch sesjach), i przechwytywał
+**każdy** kierunek, jaki wpisałeś (stąd podwójne `e` w logach). Do tego
+w grze działała jego **wyłączona** kopia v2.9 — Mudlet wykonuje kod skryptu
+niezależnie od flagi, a obie kopie pisały do jednej tabeli. Nowy moduł usypia
+go przy ładowaniu; trwałe wyłączenie w profilu zrobię przy najbliższej
+okazji, gdy Mudlet będzie zamknięty.
+
+**Jak chodzi.** Stajesz w terenie (trakt, las, łąka, wzgórza, bagno, góry)
+i wpisujesz `lazik start`. Łazik:
+
+1. **szuka tu**: `szukaj ziol` — czeka na wynik (szukanie to czynność
+   czasowa; nic nie wysyła, dopóki gra nie odpowie). Znalazł → zielnik
+   ocenia, słoiki chowają (`sloiki auto wl`), łazik czeka, aż gra ucichnie,
+   i szuka dalej. **Trzy znaleziska → idzie dalej.** Nic → szuka jeszcze
+   raz; **dwa razy nic pod rząd → idzie dalej.** (Z logów: po trzech
+   znaleziskach nigdy nie było czwartego, po dwóch pudłach trzecie szukanie
+   nie dało nic w 23 próbach — reguła jest dobrze dobrana.)
+2. **wybiera wyjście**: tylko kierunki (`n s e w ne nw se sw u d`), nigdy
+   „brama", „schody", „wyjscie" ani zamknięte drzwi. Nie wraca tam, skąd
+   przyszedł, ani do lokacji już przeszukanej. Na rozstajach idzie
+   **prosto**, potem w kolejności, w jakiej gra wymienia wyjścia. Pamięta
+   każdą lokację po jej numerze z GMCP (nazwa „Gdzies w lesie." ma w logach
+   110 różnych zestawów wyjść — nazwa niczego nie identyfikuje).
+3. **ślepa uliczka** albo wszystko wokół przeszukane → idzie najkrótszą
+   znaną drogą do **najbliższej lokacji, która ma jeszcze niezbadane wyjście**,
+   i stamtąd próbuje dalej. Gdy nic takiego nie zostało — staje i mówi:
+   `przeszukalem wszystko w zasiegu`. `lazik wroc` zaprowadzi Cię wtedy na
+   miejsce startu.
+4. **nie wchodzi do miast, budynków, jaskiń** (rodzaj terenu z GMCP,
+   usługa w lokacji: poczta, kowal, sklep, bank, tablica, karczma, fryzjer;
+   **woda** — studnia, źródełko — to teren). Rodzaj „wioska" i brak rodzaju
+   rozstrzyga nazwa: „Wioska Aer-morkir." / „Na ulicy." / „W korytarzu."
+   odpadają, „Lesne zrodelko." (w mapie też „wioska") przechodzi. Gdy jednak
+   wejdzie (bo kierunek prowadził w nieznane), nie szuka tam i od razu
+   wychodzi tą samą drogą.
+
+**Kiedy staje sam.** Ktoś Cię zaatakował („X atakuje cie!", „przebija sie
+przez twoja obrone", „Koncentrujesz sie na walce"), wpadłeś w panikę,
+**ruszyłeś się sam** (nowa lokacja bez jego komendy — łazik nie przechwytuje
+Twoich kierunków, więc każdy Twój ruch go zatrzymuje), mało zdrowia (GMCP).
+Gdy zgubisz najemnika („Gdzies po drodze zagubiles Gorzoma."), czeka do
+30 s, aż dobiegnie („Gorzom wbiega lekko zdyszany."). Gdy jesteś zmęczony
+(GMCP, próg „nieco wyczerpany"), robi pauzę i sprawdza co 20 s. Pełny słoik
+— ostrzega raz (zioło zostaje w rękach; `sloiki regula … = 2`).
+
+**Pełnia.** W oknie kwiatu paproci (kalendarz) zamiast `szukaj ziol` wysyła
+`szukaj paprotki` — wyłączasz przez `lazik paprotka wyl`.
+
+| komenda | co robi |
+|---|---|
+| `lazik` | karta: gdzie jest, co zrobi, które wyjścia jeszcze do sprawdzenia, liczniki przebiegu, ustawienia |
+| `lazik start` | rusza stąd (najpierw szuka tu). Po `lazik stop` albo zatrzymaniu przez walkę — **wznawia** ten sam przebieg (pamięta, co przeszukał), jeśli stoisz tam, gdzie stanął, albo w lokacji już przeszukanej; z obcego miejsca zaczyna nowy |
+| `lazik start [kierunek]` | jak wyżej, ale pierwszy krok w podanym kierunku (np. `lazik start n`) |
+| `lazik stop` / **F9** | zatrzymuje. Jeśli gra jeszcze szuka, wynik i tak przyjdzie — łazik już na niego nie zareaguje |
+| `lazik wroc` | najkrótsza znana droga na miejsce startu (bez szukania po drodze) |
+| `lazik pomin` | tę lokację uznaj za przeszukaną, idź dalej |
+| `lazik mapa` | zapamiętane lokacje: gdzie ile znalazł, ile wyjść niezbadanych, które „poza" (miasto) — trwałe, zostaje między sesjami |
+| `lazik zapomnij` | czyści pamięć **przebiegu** (co przeszukane, punkt startu); mapa zostaje |
+| `lazik szukaj [co]` | co wysyłać w lokacji: `lazik szukaj paprotki` → `szukaj paprotki`; `lazik szukaj ziol` wraca do domyślnego. Gdy gra odpowie „Nie udalo ci sie znalezc niczego interesujacego" (nie zna nazwy) — łazik staje i mówi, żeby zmienić |
+| `lazik progi [znaleziska] [pudla]` | domyślnie `3 2`: trzy znaleziska → idź, dwa pudła pod rząd → idź |
+| `lazik zasieg [n]` | nie dalej niż n kroków (po mapie) od startu; `0` = bez limitu |
+| `lazik obszar wl\|wyl` | trzymaj się obszaru startu z GMCP (domyślnie **wyl** — trakt i las bywają osobnymi obszarami) |
+| `lazik teren wl\|wyl` | filtr terenu (domyślnie **wl**); `wyl` = wchodzi wszędzie, także do wioski |
+| `lazik paprotka wl\|wyl` | w oknie kwiatu paproci szukaj paprotki (domyślnie **wl**) |
+| `lazik odstep [min]` | pomijaj lokacje przeszukane w ostatnich [min] minutach — także z poprzednich przebiegów (domyślnie `0` = tylko ten przebieg). Zioła odrastają (jedno miejsce dało 55 znalezisk na 77 szukań w jednej sesji), więc po pętli warto wracać |
+| `wl lazik` | diagnostyka: faza, lokacja z GMCP (**rodzaj terenu** — sprawdź, czy gra go podaje), ostatnie zdarzenia. Gdy łazik zrobi coś dziwnego, wklej to razem z linią gry |
+
+**Co wysyła do gry:** `szukaj ziol` (albo `szukaj paprotki`) i kierunki.
+Nic więcej — oceny robi zielnik, chowanie słoiki. Gdy gra odpowie „W tej
+chwili wykonujesz inna czynnosc" na `szukaj`, łazik **czeka** (odstęp rośnie:
+3, 6, 12, 24 s — to może być Twoje ręczne szukanie albo wycinanie trofeów;
+wynik trwającego szukania i tak przyjmie), a po minucie ciągłej zajętości
+staje i mówi dlaczego. Na kierunek — ponawia po 3 s, najwyżej pięć razy.
+
+**Blokady kierunków.** Gdy gra powie, że tędy się nie da („Nie widzisz
+zadnego wyjscia…", „Schodzisz z traktu…, lecz zawracasz", zarośla, rozpadlina),
+kierunek trafia do mapy **na stałe**. Zamknięta brama, mob zagradzający
+przejście, brak odpowiedzi w 6 s (lag) — blokują tylko do końca sesji;
+spóźnione przybycie po takim „lagu" łazik rozpoznaje po `idprev` z GMCP
+i przyjmuje jak własny ruch. „Nie mozesz wyjsc siedzac!" → staje: wstań.
+
+**Czego nie sprawdziłem w grze:** wszystko powyżej pochodzi z 41 logów
+i z kodu paczki `warlock_scripts` — nie z gry na żywo. W szczególności:
+czy `gmcp.Room.Info.rodzaj` (rodzaj terenu) naprawdę przychodzi (`wl lazik`
+pokaże `rodzaj 8 (las)` albo `brak`), skala zdrowia i zmęczenia w GMCP
+(`Hp` 0–13, `Fatigue` 0–9 — z kodu paczki), oraz co gra odpowie na
+`szukaj ziol` w mieście (w logach nigdy tam nie szukałeś). Pierwszy
+przebieg zrób krótki, w znanym terenie, i zerknij na `wl lazik`.
+
 ## 6. Kiedy coś nie działa
 
 Komunikaty na czerwono w oknie gry to nie katastrofa — one dokładnie mówią,

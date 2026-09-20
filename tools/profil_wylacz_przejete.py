@@ -38,8 +38,11 @@ warlock_scripts NIE forkujemy - to jedna flaga na jednym jej triggerze;
 po aktualizacji paczki (/aktualizuj_skrypty) trzeba to sprawdzic ponownie
 (modul i tak wylacza trigger przy kazdym ladowaniu).
 
-Skryptu "Lazik zielarz 2B" NIE ruszamy - to bot zbierajacy (wlaczany
-/lazik), ktory ocen nie wysyla; z nowymi modulami nie koliduje.
+Oba skrypty "Lazik zielarz 2B" i "Lazik zielarz 2" wylaczamy (20.09.2026):
+zastapil je modules/lazik.lua. Mudlet wykonuje kod skryptu niezaleznie od
+isActive (obie kopie ladowaly sie w kazdej sesji i pisaly do jednej tabeli
+Lazik), wiec flaga sama w sobie nie wystarczy - ale ubija ich event handlery,
+a nasz modul dodatkowo usypia tabele Lazik przy kazdym ladowaniu.
 
 Uruchomienie
 ------------
@@ -71,10 +74,13 @@ DO_WYLACZENIA = [
     ("Trigger", "plecaki", "paczka: ramka P O J E M N I K - zastapiona przez modules/plecak.lua"),
     ("Script", "Kalendarz najnowszy", "zastapiony przez modules/kalendarz.lua - liczyl czas ze zla skala (5,5 s/min), "
                                       "trigger ^(.*)$ na kazdej linii, drugi pasek KAL_BAR"),
+    ("Script", "Lazik zielarz 2B", "zastapiony przez modules/lazik.lua - alias na kazdy kierunek gracza, woreczek, "
+                                   "stop na skrzyzowaniach (MIGRACJA-UWAGI B19)"),
+    ("Script", "Lazik zielarz 2", "wylaczony w profilu, ale kod i tak sie wykonywal i nadpisywal 2B (jedna tabela Lazik)"),
 ]
 
 # Te maja ZOSTAC wlaczone - kontrola w druga strone po zapisie.
-MAJA_ZOSTAC = [("Script", "wl-bootstrap"), ("Script", "Lazik zielarz 2B")]
+MAJA_ZOSTAC = [("Script", "wl-bootstrap")]
 
 
 def znajdz_wszystkie(elementy, tag, nazwa):

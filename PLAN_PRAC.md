@@ -30,7 +30,8 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2q** | **Pojemniki posiadłości: bramka rdzenia po `deleteLine`, wszystkie frazy „Ponadto/Dodatkowo/Oprocz tego … widzisz/zauwazasz/spostrzegasz/dostrzegasz", blat („Na wielkiej hubie leza…"), regał/słój/skrzyneczka** | ✔ **20.09.2026**, `core.lua` + `plecak.lua`, 208 asercji plecaka — patrz sekcja 2q; **NIE sprawdzone w grze** |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
-| 5 | Boty: zielarz, łazik, górnik | czeka na opis |
+| **5a** | **Łazik zielarski: nowy `modules/lazik.lua` (DFS po id z GMCP, reguła 3 znaleziska / 2 pudła, cofanie do najbliższej niezbadanej lokacji, teren z GMCP, stop na walkę, mapa trwała, `lazik wroc`)** | ✔ **20.09.2026**, 345 asercji — patrz sekcja 2r; **NIE sprawdzone w grze** |
+| 5 | Boty: górnik; łazik po expowiskach (walka) | czeka na opis |
 
 ### Dlaczego w tej kolejności
 
@@ -912,9 +913,75 @@ z ekranu jest już przerobiony przez Twoje skrypty **i** połamany na 100 znakac
 
 # KROK 5 — boty (zielarz, łazik, górnik)
 
-Czeka na Twój opis, co konkretnie działa źle. Z tego, co już widzę:
-łazik tworzy 15 triggerów/aliasów, a ubija 2 — po kilku przeładowaniach
-działa kilkanaście kopii tego samego. To jeden z podejrzanych.
+Łazik zielarski zrobiony 20.09.2026 (sekcja 2r). Górnik i „łazik po
+expowiskach, który sam bije potwory" czekają na opis — do expowisk fundament
+już jest: `gmcp.Objects.Nums/Data` (lista mobów w lokacji, `hostile`,
+`hp`, `attack_num` — z kodu paczki, `walka/walka.lua`), `wl.walka`,
+`wl.bossowie`, kronika ran zbrojmistrza i mapa łazika.
+
+## 2r. Łazik zielarski (20.09.2026)
+
+**Zgłoszone:** „popracuj nad moim łazikiem: wyeliminuj błędy i upgradeuj:
+lasy z więcej niż 1–2 wyjściami, pamięć wyjść, ignorowanie skąd przyszedł,
+powrót ze ślepej uliczki, na każdej lokacji: znalazł → szuka dalej do 3;
+nic → jeszcze raz; nic drugi raz → idzie".
+
+**Audyt starego** (`Lazik zielarz 2B`, dwie sesje 12 i 15.09; szczegóły
+MIGRACJA-UWAGI B19): w grze działała **wyłączona** kopia v2.9 (obie piszą do
+jednej globalnej tabeli), `otworz woreczek` bez woreczka (84 błędy), stop na
+skrzyżowaniach i w ślepych uliczkach, alias `^(n|s|e|w|…)$` na każdy ruch
+gracza, wyjścia z tekstu (w terenie gra ich nie pisze — 428/11 808 ruchów),
+zero pamięci, zero stopu na walkę.
+
+**Zrobione:** `modules/lazik.lua` (~1700 linii) + `tools/tests/lazik.lua`
+(345 asercji: pełny przebieg po 7 lokacjach z pętlą i ślepymi uliczkami,
+odmowy ruchu, watchdog, „zajęty", stop na walkę/ruch ręczny/HP, pauza na
+zmęczenie i zgubionego najemnika, teren/usługa/obszar/nazwane/drzwi, progi,
+zasięg, odstęp, pomin, wroc, trwałość mapy, paprotka z kalendarza, wzorce na
+liniach z logów) + zaczep w `Z.znaleziono` + wpis w `enabled.lua`.
+Fakty z logów, na których stoi projekt: szukanie to czynność czasowa
+(w trakcie ruch/ocen/słoik → „W tej chwili wykonujesz inna czynnosc",
+reszta paczki ginie); `ocen` i słoik nie blokują; 0/987 szukań bez wyniku;
+`Room.Info` przychodzi przed tekstem i tylko przy udanym ruchu; po 3
+znaleziskach nigdy 4.; po 2 pudłach 3. szukanie 0/23. Wzorce sprawdzone na
+41 logach (27 wzorców, każdy łapie prawdziwą linię; dwa najdłuższe — Python
+`re` na sklejonym zdaniu).
+
+**Decyzje projektowe:** cofanie **nie po stosie**, lecz BFS do najbliższej
+lokacji z niezbadanym wyjściem (w lesie z pętlami stos wracał przez B→E→G→C→B→A,
+BFS oszczędza kroki; spełnia to samo „wróci i wybierze inne wyjścia"); na
+rozstajach **prosto**; `obszar` domyślnie wył (trakt i las to osobne obszary
+GMCP: „Trakt_Krolewski, hobgobliny" vs „Lokacje, Las"); `teren` domyślnie wł
+(rodzaj z GMCP + czarna lista nazw jako zapas); F9 = stop.
+
+**Przegląd adwersaryjny (5 recenzentów, 46 znalezisk, 16 zweryfikowanych —
+reszta weryfikacji padła na limicie sesji):** naprawione: lokacja pominięta
+przez `odstep` nie trafiała do odwiedzonych (pętla A↔B), ping-pong między
+lokacjami z zamkniętymi drzwiami (drzwi w mapie), watchdog ruchu blokował
+kierunek **na stałe** przy lagu (teraz: chwilowe + spóźniony `Room.Info` po
+`idprev`), odmowy chwilowe (brama, mob) vs trwałe, `usluga 6` (woda) = miasto
+(136 lokacji w terenie!), `poza` utrwalane w bazie, `pomin`/`wroc` w drodze
+wysyłały drugą komendę (teraz: zadanie po przybyciu), stop z ruchem w locie
+gubił krawędź i przebieg, „zajęty" przy szukaniu liczył do stopu (teraz
+rosnący odstęp), drugie `szukaj` po spóźnionym „Rozgladasz", krawędź
+powrotna dopiero po Glance (teraz od razu; spóźniony Glance uzupełnia mapę),
+`rodzaj 14` = wioska odrzucał „Lesne zrodelko", najemnik: nie czekać w sklepie,
+„Za toba przybywa" zdejmuje pauzę, atak na najemnika → stop,
+„Nie mozesz wyjsc siedzac" → stop, minimum ciszy po znalezisku naprawdę
+obowiązuje. Odrzucone (sceptyk): „zagubiles" w trakcie szukania (72/72
+w bloku ruchu). Nie zrobione (świadomie): wyjścia jednokierunkowe bez drogi
+powrotnej (`wroc` mówi „nie znam drogi"), odmowa ruchu ze zmęczenia (wzorzec
+paczki zepsuty, 0 w logach), pełny słoik = tylko ostrzeżenie.
+
+**Do sprawdzenia w następnych logach:** (1) `wl lazik` w terenie — czy
+`rodzaj` przychodzi (8 las / 12 trakt) i `usluga`; (2) pierwszy przebieg:
+czy po „Znajdujesz" kolejne `szukaj ziol` idzie po `ocen` i po słoiku
+(brak „W tej chwili wykonujesz inna czynnosc"); (3) czy Room.Glance przychodzi
+przy każdym ruchu (inaczej `GLANCE_S` 2 s opóźni każdy krok — objaw: „wyjscia -"
+w `wl lazik`); (4) skala `Hp`/`Fatigue` w GMCP (`wl lazik`: witalne);
+(5) co gra mówi na `szukaj ziol` w mieście; (6) czy `lazik wroc` trafia.
+**Do zrobienia przy zamkniętym Mudlecie:** wyłączyć oba „Lazik zielarz"
+w profilu (`tools/profil_wylacz_przejete.py` — lista już zmieniona).
 
 ## 2j. Zielnik (15.09.2026)
 

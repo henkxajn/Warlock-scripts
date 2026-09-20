@@ -35,7 +35,9 @@ gramatyczne muszą łapać wzorce.
 - **Zawody:** zielarstwo (główne), alchemia, górnictwo, metalurgia — wszystkie
   w fazie nauki. Istniejące skrypty użytkownika, które ich dotyczą:
   `Zielnik nowy`, `Lazik zielarz 2B`, `Gornik`, `Jubiler`, `Pojemniki`,
-  `Kalendarz najnowszy` (w `modules/legacy/user/scripts/`).
+  `Kalendarz najnowszy` (w `modules/legacy/user/scripts/`). Zielnik,
+  Pojemniki, Kalendarz i Lazik mają już następców w `modules/` (usypiane
+  przy ładowaniu; trwałe wyłączenie: `tools/profil_wylacz_przejete.py`).
 - Postać ma **najemnika** (komendy `narozkaz ...`, `ocen najemnika`) i bywa
   w drużynie (szeregi, przechodzenie między nimi).
 
@@ -260,6 +262,8 @@ gramatyczne muszą łapać wzorce.
 | `kalendarz` / `kalendarz ksiezyc` / `kalendarz sync` / `kalendarz auto [min\|wyl]` / `kalendarz pasek wl\|wyl` | **kalendarz Orchii** (`modules/kalendarz.lua`): zegar gry liczony z czasu realnego (doba = 7200 s, kotwica DOY 81/273 = 16.09.2026 19:20:30 CEST), miesiące 9×40+6, wschód/zachód latem 04:00/20:00; księżyc: 8 faz po okres/8 z **całych dni roku** (faza zależy od DOY: nów DOY 14+k·28 co roku — dwie pełnie ze stycznia 2026 + nów 15.09.2026), model 28 dni jedyny zgodny (`K.modele` trzyma wszystkie zgodne i wskazuje dzień rozstrzygający, gdyby znów było ich kilka); po restarcie serwera zegar gry staje — dwa zgodne wschody/zachody przestawiają kotwicę, `data` poprawia dzień **o najmniej, ile trzeba** (do krawędzi podanego dnia — nie o całe doby: 19.09.2026 kaskada −1/+2 doby przez 5 min różnicy), `kalendarz ustaw HH:MM` ręcznie; alarm pełni (ramka pół godziny przed i na starcie okna) z **oknami kwiatu paproci** w czasie realnym (**21:00–02:45 gry** każdej nocy pełni, z 3 nocy 19.09; kwiat poza oknem poszerza granice, „paprotka bez kwiatu" tylko zapisywana — `K.graniceKwiatu`); po `ob ksiezyc` w pełnię podpowiedź „SZUKAJ PAPROTKI" / „kwiat dopiero ok. 21:00" raz na okno; **`kalendarz okna`** (lista: minęło / TERAZ / za ile), alarm okna z tyku (`K.alarmOkna`: ramka 5 min przed i na start, linia przy zamknięciu; noc 0 pomijana — ma ramkę pełni), segment `kwiat: …` w pasku (`K.tekstOkna`); pasek na dole; obserwacje w `Database_wlkalendarz.db`; usypia stary skrypt „Kalendarz najnowszy" (WARLOCK_KAL) |
 | `wl kalendarz` / `wl kalendarz reset` | diagnostyka kalendarza: kotwica, pomiary fazy doby z wschodów/zachodów, liczniki, zachód księżyca (z obserwacji); reset kotwicy |
 | `ctrl+w` | `/nw` (najemnik wspiera w walce) — `modules/klawisze.lua`, spis: `wl klawisze` |
+| `lazik` / `lazik start [kierunek]` / `lazik stop` (**F9**) / `lazik wroc` / `lazik pomin` / `lazik mapa` / `lazik zapomnij` / `lazik szukaj [co]` / `lazik progi [z] [p]` / `lazik zasieg [n]` / `lazik obszar\|teren\|paprotka wl\|wyl` / `lazik odstep [min]` | **łazik zielarski** (`modules/lazik.lua`, następca „Lazik zielarz 2B" — usypiany przy ładowaniu, MIGRACJA-UWAGI B19): maszyna stanów sterowana odpowiedziami gry — `szukaj ziol` → `Rozgladasz sie…` → wynik (szukanie to **czynność czasowa**: ruch/`ocen`/słoik w jej trakcie → „W tej chwili wykonujesz inna czynnosc", reszta paczki ginie); po znalezisku czeka na ciszę (zielnik `ocen` 0,1 s, słoiki 0,5 s); reguła **3 znaleziska → idź / 2 pudła pod rząd → idź**; lokacja = `gmcp.Room.Info.id`, wyjścia z `Room.Glance` (w terenie gra nie pisze linii wyjść), teren z `Room.Info.rodzaj` (8 las, 12 trakt, 9 równina, 7 wzgórza, 11 bagno, 5/6 góry; 13/14/0/10 = miasto/wioska/budynek/jaskinia → „poza", wraca); tylko kierunki, nigdy nazwane; na rozstajach prosto; ślepa uliczka → BFS do **najbliższej lokacji z niezbadanym wyjściem** (nie stos); mapa trwała `Database_wllazik.db`; stop: `atakuje cie!`, ręczny ruch (nowe id bez komendy), HP z `Char.Vitals`; pauza: zgubiony najemnik, zmęczenie; w oknie kwiatu paproci `szukaj paprotki`. Znaleziska z zaczepu `Z.znaleziono` → `wl.lazik.poZnalezieniu` |
+| `wl lazik` | diagnostyka łazika: faza, lokacja z GMCP (**rodzaj** — do potwierdzenia w grze), szukanie, timery, ostatnie zdarzenia |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -301,6 +305,7 @@ lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bra
 lua5.1 tools/tests/kalendarz.lua         # 252 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm
 lua5.1 tools/tests/sloiki.lua            # 152 asercje: adresowanie sloikow ('b' to nie sloik), reguly, sortowanie w locie, przesyp + odpowiedzi gry (Bierzesz 50 / Wkladasz 13 -> zwrot 37), licznik z linii 19.09.2026
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
+lua5.1 tools/tests/lazik.lua             # 345 asercji: lazik na symulowanym swiecie (7 lokacji z petla i slepymi uliczkami, GMCP przez handlery z idprev, timery z zegarem, sloiki naprawde zaladowane): regula 3/2, DFS+BFS, odmowy trwale/chwilowe, watchdog + spozniony Room.Info, zajety z rosnacym odstepem, stop/pauza, teren (rodzaj 14 po nazwie, woda), wroc/pomin w drodze, mapa trwala
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -580,6 +585,29 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   i `zachodKsiezyca()` zostały informacyjnie. `K.hhmm(h)` do godzin
   ułamkowych (3,1667 → „03:10"; `godzinaTekst` z `minuta = (h%1)*60`
   dawało „03:09"). `poDacie` przesuwa zegar do **krawędzi** podanego dnia.
+- `wl.lazik` — łazik zielarski (`modules/lazik.lua`). Czyste wejścia do
+  testów: `L.lokacjaInfo(info)` / `L.lokacjaGlance(glance)` (GMCP),
+  `L.szukaniePrzyjete`, `L.wynik(znalazl, biernik, wpis, opcje)`,
+  `L.poZnalezieniu` (woła zielnik), `L.ruchNieudany`, `L.zajety`, `L.walka`,
+  `L.witalne(v)`, `L.najemnikZgubiony/Dobiegl`; decyzje: `L.kandydaciZ(id,
+  biezaca)`, `L.najblizszaNiezbadana()` (BFS), `L.sciezka(od, do)`,
+  `L.glebokosc()`; timery **tylko** przez `L.zaplanuj(nazwa, s, fn)` /
+  `L.skasuj(nazwa)` — jeden na nazwę (`krok`, `watchdog`, `cisza`, `maks`),
+  stary timer tej nazwy nigdy nie odpala (sprawdza `timery[nazwa] == id`),
+  ID zdejmowane z `wl.ids.timers`. Mapa: `L.mapa[id] = { wyjscia,
+  krawedzie[kierunek]=id, zablokowane, poza, szukan, znalezisk, przeszukana }`
+  serializowana do `Database_wllazik.db` (`krawedzie` jako `n=ID;e=ID`);
+  `zablokowane` (trwałe: gra powiedziała „nie ma przejścia") vs `chwilowe`
+  (sesja: brama, mob, lag) vs `drzwi` (zamknięte z Glance); `poza` liczone
+  na żywo (`L.pozaMapy`), nie z bazy. Przybycie po stopie / po watchdogu
+  przypisywane do wysłanego ruchu tylko, gdy `Room.Info.idprev` się zgadza
+  (`L.zTamtad`). Krawędź powrotna zakładana od razu po ruchu (domniemana;
+  jednokierunkowe wyjście skasuje odmowa gry). „Zajęty" przy szukaniu =
+  cierpliwość (3, 6, 12, 24 s; stop po `L.ZAJETY_MAX_S`), nie licznik.
+  `L.stan.odwiedzone` = ten przebieg (ginie z `lazik zapomnij` / nowym
+  startem z obcego miejsca). Catch-all `tempRegexTrigger("^")` rejestrowany
+  wprost (jak podajnik bloków) — `wzorce.lua` go nie testuje. Wzorce
+  odmów ruchu (15 form) i walki z logów: liczby trafień w komentarzach.
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.

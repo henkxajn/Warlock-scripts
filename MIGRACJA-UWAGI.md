@@ -407,6 +407,53 @@ zmiana i tak zostałaby nadpisana.
 
 ---
 
+### B19. „Lazik zielarz 2B": w grze działa jego WYŁĄCZONA kopia, woreczek, alias na każdy kierunek
+
+**Gdzie.** `modules/legacy/user/scripts/lazik_zielarz_2b.lua` (v2.9a,
+`isActive="yes"`) i `lazik_zielarz_2.lua` (v2.9, `isActive="no"`) — oba
+w folderze `2026-02-21#20-32-00`.
+
+**Objaw.** W **każdej** z 19 sesji od 12.09 log zaczyna się dwoma liniami:
+`[LAZIK] v2.9a zaladowany.` i zaraz `[LAZIK] v2.9 zaladowany.` — Mudlet
+wykonuje kod skryptu przy ładowaniu profilu niezależnie od `isActive`
+(flaga wyłącza tylko event handlery; patrz PLAN_PRAC 205–211). Oba skrypty
+piszą do **jednej** globalnej tabeli `Lazik = Lazik or {}`; v2.9 ładuje się
+drugi, nadpisuje funkcje i ubija aliasy 2B swoim `killInstalled()`. Skutek:
+w grze działał v2.9, w którym „FIX" z 2B (osobne komendy słoika) nie istnieje,
+a `Lazik.cmdBagOpen = Lazik.cmdBagOpen or "otworz sloik"` nigdy nie nadpisze
+wcześniejszej wartości `"otworz woreczek"`. Dowód: 28 × `zamknij woreczek`
+w logach, wszystkie z odpowiedzią `Zamknij co?`; `otworz sloik` od łazika
+— 0 razy.
+
+Do tego, niezależnie od wersji:
+
+- alias `^(n|s|e|w|ne|nw|se|sw|u|d)$` przechwytuje **każdy** kierunek
+  wpisany przez gracza, także gdy łazik nie działa, i robi `send(dir)`
+  (podwójne echo `e` / `e` w 22 logach, ~110 razy);
+- trigger `wyj` (substring bez kotwicy) odpala na 13 736 liniach
+  (`Wyjmujesz…`, `Nie widzisz zadnego wyjscia…`), a wyjścia bierze tylko
+  z linii z dwukropkiem — form „Wedrujac po gorach…", „Zdaje ci sie…"
+  nie zna; w dzikim terenie gra w ogóle nie pisze linii wyjść (428 z 11 808
+  ruchów) i łazik szukał z pustą listą;
+- na >2 wyjściach i na 1 wyjściu staje („Czekam na Twój kierunek"), bez
+  pamięci mapy, bez cofania;
+- brak reakcji na walkę, pełny słoik, zmęczenie; `killTimer` z liczbą.
+
+**Co już zrobione.** `modules/lazik.lua` (20.09.2026) to następca: przy
+ładowaniu usypia starą tabelę `Lazik` (`_stopInternal`, ubija `_trigs`
+i `_aliases` po nazwie = ID jako string) — tak jak zielnik usypia `Herb`.
+
+**Propozycja.** Wyłączyć **oba** skrypty w profilu przez
+`tools/profil_wylacz_przejete.py`: usunąć `("Script", "Lazik zielarz 2B")`
+z `MAJA_ZOSTAC` i dopisać oba do listy wyłączanych (Mudlet zamknięty,
+kopia zapasowa, procedura z CLAUDE.md), potem `python tools/odswiez_kolizje.py
+zapisz`. Do czasu tego kroku usypianie przy ładowaniu wystarcza: `wl-bootstrap`
+jest ostatnim skryptem profilu (snapshot 2026-09-20#11-02-36: linia 22901,
+oba łaziki 17125 i 17742), więc nasz zestaw ładuje się po nich także przy
+starcie Mudleta.
+
+---
+
 ## C. Usterki w paczce zewnętrznej (`warlock_scripts`) — do zgłoszenia upstreamowi
 
 Tego bym u siebie nie ruszał, bo aktualizacja paczki i tak nadpisze zmiany.
