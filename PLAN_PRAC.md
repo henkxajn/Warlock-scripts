@@ -1007,10 +1007,20 @@ tu niczego takiego.` / 5 s ciszy → komunikat + `wl.lazik.brakSloika` (stop);
 „zajęty" → ponowienie po 6 s ×3; `sloiki nowy wl|wyl`; `S.LIMIT_G_MAX` 1000 g
 (nauka i odrzucenie z bazy przy ładowaniu). Łazik: po „zbyt ciezki" czeka na
 `S.wymiana` (do 20 s), `L.brakSloika` → stop. Testy: sloiki 193, lazik 358.
-**NIE sprawdzone w grze**; założenie „wzięty słoik jest 1." — z dwóch
-zdarzeń w logu. Do sprawdzenia: komunikat gry przy braku słoika w plecaku
-(brak w logach), przesunięcie reguły `jemiola 2 → 3` (czy jemioła nadal
-trafia do właściwego słoika po wymianie).
+**Sprawdzone w grze 21.09 (log 10:05):** 4 wymiany („nowy sloik jest 1."),
+brak zapasu = „Wez co?". Reguły dryfowały przy chowaniu (naprawione, 2t).
+
+**Pojemnik do wyboru (21.09.2026, użytkownik: „3 wybory: sloik, woreczek,
+plecak — bug gry: zioła chowane do plecaka nie wysuszają się i nie znikają"):**
+`sloiki pojemnik sloik|woreczek|plecak` = `lazik pojemnik …`. Plecak: samo
+`wloz X do plecaka` (plecak gracza zawsze otwarty — 47× „juz jest otwarty",
+575× „Wkladasz … do otwartego skorzanego mocnego plecaka"); woreczek:
+otworz/wloz/zamknij przez analogię (gracz woreczka nie ma — **nie
+sprawdzone**); reguły, liczniki i wymiana tylko dla słoików; pełny
+plecak/woreczek („zbyt ciezki i nie wejdzie do … plecaka" — brzmienie przez
+analogię, brak w logach) → łazik staje. Testy: sloiki 212. **NIE sprawdzone
+w grze** (plecak: komenda i odpowiedź z logów, więc pewne; brak wiedzy, jak
+gra mówi o pełnym plecaku).
 **Do zrobienia przy zamkniętym Mudlecie:** wyłączyć oba „Lazik zielarz"
 w profilu (`tools/profil_wylacz_przejete.py` — lista już zmieniona).
 

@@ -42,6 +42,18 @@
 --      ("W tej chwili wykonujesz inna czynnosc") i NIE przesuwala licznika
 --      - stad "1. sloik PELNY (143 ziol, ~1396 g)" i zapamietana
 --      "pojemnosc" 2101 g (naprawione: LIMIT_G_MAX). Wylaczane: sloiki nowy wyl.
+--   5. POJEMNIK DO WYBORU (uzytkownik 21.09.2026: "3 wybory: sloik, woreczek,
+--      plecak - w grze jest bug: ziola chowane do plecaka nie wysuszaja sie
+--      i nie znikaja"): sloiki pojemnik sloik|woreczek|plecak (to samo:
+--      lazik pojemnik ...). Plecak jest u gracza ZAWSZE otwarty ("Skorzany
+--      mocny plecak juz jest otwarty." 47x w logach, nigdy zamkniety), wiec
+--      idzie samo "wloz X do plecaka" -> "Wkladasz X do otwartego skorzanego
+--      mocnego plecaka." (575x). Woreczek: "otworz woreczek; wloz X do
+--      woreczka; zamknij woreczek" przez analogie do sloika - gracz woreczka
+--      nie mial (stary lazik: 28x "Wloz co do czego?"), NIE SPRAWDZONE.
+--      Reguly gatunek -> sloik, liczniki i wymiana po pelnym dzialaja tylko
+--      dla sloikow; pelny plecak/woreczek ("zbyt ciezki i nie wejdzie do
+--      ... plecaka" - brzmienie przez analogie) zatrzymuje lazika.
 --
 -- ADRESOWANIE SLOIKOW. Gra rozroznia sloiki po kolorze ("czerwonawy sloik";
 -- w sklepie z ekwipunkiem Aer-morkir: niebieskawy, czerwonawy, zielonkawy,
@@ -128,7 +140,13 @@ local function ustaw(klucz, wartosc)
   ustawienia:zapisz{ klucz = klucz, wartosc = tostring(wartosc) }
 end
 
-S.ust = { auto = ust("auto", "0") == "1", nowy = ust("nowy", "1") == "1" }
+S.POJEMNIKI = {
+  sloik    = { do_ = "do sloika",    otworz = true,  opis = "sloik (reguly, liczniki, nowy po pelnym)" },
+  woreczek = { do_ = "do woreczka",  otworz = true,  opis = "woreczek (otworz / wloz / zamknij)" },
+  plecak   = { do_ = "do plecaka",   otworz = false, opis = "plecak (zawsze otwarty; ziola w plecaku nie schna)" },
+}
+S.ust = { auto = ust("auto", "0") == "1", nowy = ust("nowy", "1") == "1", pojemnik = ust("pojemnik", "sloik") }
+if not S.POJEMNIKI[S.ust.pojemnik] then S.ust.pojemnik = "sloik" end
 S.licznik = { schowane = 0, wysylek = 0, przesypan = 0, wlozone = 0, pelne = 0, zwroty = 0, wymian = 0, brakSloika = 0 }
 S.biezacy = ust("biezacy", "1")
 S.wymiana = nil
@@ -323,7 +341,7 @@ function S.poZnalezieniu(biernik, wpis)
   if not S.ust.auto then return false end
   biernik = txt.clean(biernik or "")
   if biernik == "" then return false end
-  local sloikId = S.dokad(wpis)
+  local sloikId = S.ust.pojemnik == "sloik" and S.dokad(wpis) or S.ust.pojemnik
   S.kolejka[#S.kolejka + 1] = { biernik = biernik, sloikId = sloikId, gatunek = wpis and wpis.gatunek or "" }
   if not S.czekaWysylka then
     S.czekaWysylka = true
@@ -342,8 +360,15 @@ function S.komendyDlaKolejki(kolejka)
   end
   local komendy, opis = {}, {}
   for _, id in ipairs(kolejnosc) do
-    local s = S.sloik(id)
-    if s then
+    local poj = S.POJEMNIKI[id]
+    local s = (id ~= "sloik" and poj) and nil or S.sloik(id)
+    if poj and id ~= "sloik" then
+      -- woreczek / plecak: jeden pojemnik, bez numeracji
+      if poj.otworz then komendy[#komendy + 1] = "otworz " .. id end
+      for _, b in ipairs(grupy[id]) do komendy[#komendy + 1] = "wloz " .. b .. " " .. poj.do_ end
+      if poj.otworz then komendy[#komendy + 1] = "zamknij " .. id end
+      opis[#opis + 1] = table.concat(grupy[id], ", ") .. " -> " .. id
+    elseif s then
       komendy[#komendy + 1] = "otworz " .. s.mianownik
       for _, b in ipairs(grupy[id]) do komendy[#komendy + 1] = "wloz " .. b .. " " .. s.do_ end
       komendy[#komendy + 1] = "zamknij " .. s.mianownik
@@ -720,7 +745,20 @@ end
 -- szklanego niebieskawego sloika." - sloik pelny; to, co nie weszlo, jest
 -- w rekach. Pojemnosc uczymy z licznika, jesli wyglada wiarygodnie
 -- (>= 60 % domyslnej - inaczej licznik byl zerowany w polowie).
+-- "X jest zbyt ciezki i nie wejdzie do otwartego ... plecaka/woreczka" -
+-- brzmienie przez analogie do sloika (brak w logach). Bez wymiany: to jedyny
+-- taki pojemnik; ziolo zostaje w rekach, lazik staje.
+function S.pelnyInny(coNieWeszlo, opisPojemnika)
+  local co = txt.norm(opisPojemnika):match("(%a+)$") or "pojemnik"
+  S.licznik.pelne = S.licznik.pelne + 1
+  blad(co .. " PELNY - " .. txt.clean(coNieWeszlo) .. " zostaje w rekach; oproznij go (sprzedaj ziola) albo: sloiki pojemnik sloik")
+  local Lz = rawget(wl, "lazik")
+  if Lz and Lz.pojemnikPelny then pcall(Lz.pojemnikPelny, co) end
+  return co
+end
+
 function S.pelny(coNieWeszlo, opisSloika)
+  if not txt.norm(opisSloika or ""):find("sloik", 1, true) then return S.pelnyInny(coNieWeszlo, opisSloika) end
   local k = S.wTrakcie
   local wPrzesypie = k ~= nil and k.faza ~= "zwrot"
   local id = celWlozenia(opisSloika)
@@ -962,7 +1000,7 @@ end
 function S.pokaz()
   local lista = reguly:wszystko()
   table.sort(lista, function(a, b) return (a.gatunek == "*" and "zzz" or a.gatunek) < (b.gatunek == "*" and "zzz" or b.gatunek) end)
-  K.naglowek("SLOIKI", (S.ust.auto and "auto: wl" or "auto: wyl") .. ", nowy po pelnym: " .. (S.ust.nowy and "wl" or "wyl") .. ", regul " .. #lista)
+  K.naglowek("SLOIKI", "pojemnik: " .. S.ust.pojemnik .. ", auto: " .. (S.ust.auto and "wl" or "wyl") .. ", nowy po pelnym: " .. (S.ust.nowy and "wl" or "wyl") .. ", regul " .. #lista)
   K.pusta()
   if #lista == 0 then
     K.srodkiem("bez regul wszystko idzie do 1. sloika - jak /slo", nil, W.KZ.drugoplan)
@@ -1042,6 +1080,22 @@ function S.komenda(arg)
     elseif tryb ~= "" then blad("sloiki auto wl  albo  sloiki auto wyl") return end
     info("auto: " .. (S.ust.auto and (W.kz("dobrze") .. "wlaczone<reset> - po znalezisku sam wysylam otworz/wloz/zamknij wg regul; "
          .. "z makra /slo zostaw samo 'szukaj'") or (W.kz("drugoplan") .. "wylaczone<reset>")))
+    return
+  end
+
+  -- sloiki pojemnik sloik|woreczek|plecak
+  local poj = low:match("^pojemnik%s*(%a*)$")
+  if poj then
+    if poj == "" then
+      info("pojemnik: " .. W.kz("wartosc") .. S.ust.pojemnik .. "<reset> - " .. S.POJEMNIKI[S.ust.pojemnik].opis
+           .. "; do wyboru: sloik, woreczek, plecak")
+      return
+    end
+    if not S.POJEMNIKI[poj] then blad("sloiki pojemnik sloik  |  woreczek  |  plecak"); return end
+    S.ust.pojemnik = poj; ustaw("pojemnik", poj)
+    info("pojemnik na znaleziska: " .. W.kz("dobrze") .. poj .. "<reset> - " .. S.POJEMNIKI[poj].opis
+         .. (poj == "woreczek" and "  (komendy przez analogie do sloika - nie sprawdzone w grze)" or "")
+         .. (poj == "plecak" and "  (plecak musi byc otwarty - u Ciebie zawsze jest; reguly i liczniki sloikow nie dzialaja)" or ""))
     return
   end
 
@@ -1145,7 +1199,7 @@ trigger{
 }
 trigger{
   path = "/nowe/sloiki/pelny", name = "sloiki-pelny", active = true, obserwator = true,
-  patterns = { { "regex", "^[> ]*\\t?(.+) jest zbyt ciezk\\w+ i nie wejdzie do otwartego (.+ sloika)\\.$" } },
+  patterns = { { "regex", "^[> ]*\\t?(.+) jest zbyt ciezk\\w+ i nie wejdzie do otwartego (.+ (?:sloika|woreczka|plecaka))\\.$" } },
   sample = "Dluga lisciasta roslina jest zbyt ciezka i nie wejdzie do otwartego szklanego niebieskawego sloika.",
   code = function() S.pelny(matches[2], matches[3]) end,
 }
@@ -1164,6 +1218,7 @@ wl.komenda{
     { "sloiki regula usun [gatunek]",      "zdejmij regule" },
     { "sloiki auto wl|wyl",                "po znalezisku sam wysyla otworz/wloz/zamknij do sloika z reguly" },
     { "sloiki nowy wl|wyl",                "po pelnym sloiku sam bierze nastepny z plecaka (wez sloik z plecaka) i wklada ziola z rak" },
+    { "sloiki pojemnik sloik|woreczek|plecak", "gdzie chowac znaleziska (to samo: lazik pojemnik ...); plecak - ziola nie schna (bug gry)" },
     { "sloiki przesyp [co] z [nr] do [nr]", "przeloz [co] (gatunek / wszystko / reszta) z jednego sloika do drugiego; nr 1-8 jak w 'ob drugi sloik' albo kolor" },
     { "sloiki wyzeruj [nr]",               "wyzeruj licznik sloika (np. po sprzedazy)" },
     { "sloiki biezacy [nr]",               "ktory sloik liczyc, gdy gra pisze tylko 'sloik'" },
@@ -1174,8 +1229,8 @@ wl.komenda{
   komenda = "wl sloiki", regex = "^wl sloiki$", sample = "wl sloiki",
   grupa = "diagnostyka", opis = "stan modulu sloikow: liczniki sesji, kolejka, limit",
   code = function()
-    wl.info(string.format("sloiki: auto %s, nowy po pelnym %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s, wymian %d (bez sloika %d)%s",
-      S.ust.auto and "wl" or "wyl", S.ust.nowy and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy),
+    wl.info(string.format("sloiki: pojemnik %s, auto %s, nowy po pelnym %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s, wymian %d (bez sloika %d)%s",
+      S.ust.pojemnik, S.ust.auto and "wl" or "wyl", S.ust.nowy and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy),
       S.licznik.wymian or 0, S.licznik.brakSloika or 0, S.wymiana and ("  WYMIANA W TOKU: " .. S.wymiana.faza) or ""))
     if S.limitOdrzucony then
       cecho("\n    pojemnosc z bazy " .. S.limitOdrzucony .. " g odrzucona przy ladowaniu (ponad " .. S.LIMIT_G_MAX .. " g = licznik dwoch sloikow) - domyslna " .. S.LIMIT_G_DOMYSLNY .. " g\n")

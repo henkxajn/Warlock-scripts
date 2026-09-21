@@ -532,7 +532,7 @@ ok(ekran:find("Kwiat paproci", 1, true) ~= nil and ekran:find("2. sloik", 1, tru
 ok(ekran:find("PELNY", 1, true) == nil or ekran:find("2. sloik", 1, true) ~= nil, "  ...stany sloikow")
 wyczysc()
 aliasy["^wl sloiki$"]()
-ok(infos[#infos]:find("sloiki: auto", 1, true) ~= nil, "wl sloiki: linia stanu")
+ok(infos[#infos]:find("sloiki: pojemnik sloik, auto", 1, true) ~= nil, "wl sloiki: linia stanu")
 wyczysc()
 _G.matches = { "", "cos dziwnego" }
 aliasy["^sloiki (.+)$"]()
@@ -640,6 +640,62 @@ S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
 rowne(S.stanSloika("1").limit, 0, "pelny przy 1396 g (ponad LIMIT_G_MAX 1000): NIE uczy pojemnosci")
 S.wymiana = nil
 S.usunRegule("jemiola")
+
+-- ============================================================================
+print("\n=== 8. pojemnik: sloik / woreczek / plecak (uzytkownik 21.09.2026) ===")
+-- ============================================================================
+rowne(S.ust.pojemnik, "sloik", "domyslnie pojemnik = sloik")
+S.komenda("auto wl")
+S.ustawRegule("jemiola", "2")
+-- plecak: samo "wloz X do plecaka" (plecak u gracza zawsze otwarty - 47x "juz jest otwarty")
+wyczysc()
+S.komenda("pojemnik plecak")
+rowne(S.ust.pojemnik, "plecak", "sloiki pojemnik plecak")
+ok(tekstEkranu():find("ziola w plecaku nie schna", 1, true) ~= nil, "  ...komunikat o bugu gry")
+wyczysc(); S.kolejka = {}; S.czekaWysylka = false
+S.poZnalezieniu("wlosiasty lisc", { gatunek = "Mieta" })
+S.poZnalezieniu("dluga lisciasta rosline", { gatunek = "Jemiola" })   -- regula na 2. sloik NIE dziala
+odpalTimery()
+rowne(#wyslane, 2, "  plecak: dwie komendy, bez otworz/zamknij")
+rowne(wyslane[1], "wloz wlosiasty lisc do plecaka", "  'wloz X do plecaka'")
+rowne(wyslane[2], "wloz dluga lisciasta rosline do plecaka", "  ...tez dla gatunku z regula na sloik (reguly tylko dla sloikow)")
+ok(tekstEkranu():find("-> plecak", 1, true) ~= nil, "  komunikat: -> plecak")
+-- 'Wkladasz ... do plecaka' nie liczy do sloikow
+local ile1 = S.stanSloika("1").ile
+odpalTrigger("sloiki-wkladasz", "> Wkladasz wlosiasty lisc do otwartego skorzanego mocnego plecaka.", { "", "wlosiasty lisc", "skorzanego mocnego plecaka" })
+rowne(S.stanSloika("1").ile, ile1, "  'Wkladasz ... do plecaka' nie liczy do sloika (wzorzec wymaga 'sloika')")
+-- pelny plecak (brzmienie przez analogie): ostrzezenie + lazik.pojemnikPelny
+local pelnyLazik = nil
+wl.lazik = { pojemnikPelny = function(co) pelnyLazik = co end }
+wyczysc(); S.wymiana = nil; timery = {}
+odpalTrigger("sloiki-pelny", "> \tWlosiasty lisc jest zbyt ciezki i nie wejdzie do otwartego skorzanego mocnego plecaka.",
+             { "", "Wlosiasty lisc", "skorzanego mocnego plecaka" })
+ok(tekstEkranu():find("plecaka PELNY", 1, true) ~= nil or tekstEkranu():find("plecak PELNY", 1, true) ~= nil, "  pelny plecak: ostrzezenie  (" .. tekstEkranu():gsub("\n", " "):sub(1, 90) .. ")")
+rowne(pelnyLazik, "plecaka", "  ...lazik powiadomiony (stop)")
+rowne(#timery, 0, "  ...bez 'wez sloik z plecaka' (to nie sloik)")
+wl.lazik = nil
+-- woreczek: otworz / wloz / zamknij, nie sprawdzone w grze
+wyczysc()
+S.komenda("pojemnik woreczek")
+ok(tekstEkranu():find("nie sprawdzone w grze", 1, true) ~= nil, "sloiki pojemnik woreczek: mowi, ze nie sprawdzone")
+wyczysc(); S.kolejka = {}; S.czekaWysylka = false
+S.poZnalezieniu("wlosiasty lisc", { gatunek = "Mieta" })
+odpalTimery()
+ok(wyslane[1] == "otworz woreczek" and wyslane[2] == "wloz wlosiasty lisc do woreczka" and wyslane[3] == "zamknij woreczek",
+   "  woreczek: otworz / wloz / zamknij  (" .. table.concat(wyslane, " | ") .. ")")
+-- zla nazwa
+wyczysc()
+S.komenda("pojemnik kufer")
+ok(tekstEkranu():find("sloik  |  woreczek  |  plecak", 1, true) ~= nil and S.ust.pojemnik == "woreczek", "sloiki pojemnik kufer: odrzucone, zostaje woreczek")
+-- powrot do sloika: reguly znow dzialaja
+wyczysc(); S.komenda("pojemnik sloik")
+rowne(S.ust.pojemnik, "sloik", "sloiki pojemnik sloik")
+wyczysc(); S.kolejka = {}; S.czekaWysylka = false
+S.poZnalezieniu("dluga lisciasta rosline", { gatunek = "Jemiola" })
+odpalTimery()
+rowne(wyslane[1], "otworz drugi sloik", "  z powrotem: jemiola -> 2. sloik")
+S.usunRegule("jemiola")
+S.komenda("auto wyl")
 
 print("")
 if #failures > 0 then

@@ -467,6 +467,7 @@ kolejność zmienia się, gdy schowasz słoik do plecaka.
 | `sloiki regula usun [gatunek]` | zdejmij regułę |
 | `sloiki auto wl` / `wyl` | chowanie po znalezisku (domyślnie wyłączone) |
 | `sloiki nowy wl` / `wyl` | po pełnym słoiku sam bierze następny z plecaka i wkłada zioła z rąk (domyślnie **włączone**) |
+| `sloiki pojemnik sloik` / `woreczek` / `plecak` | **gdzie chować znaleziska** (to samo co `lazik pojemnik …`). `plecak`: samo `wloz X do plecaka` — plecak masz zawsze otwarty (47× „juz jest otwarty" w logach), a zioła w plecaku **nie schną i nie znikają** (bug gry, który chcesz wykorzystać); reguły gatunek→słoik, liczniki i wymiana po pełnym wtedy nie działają. `woreczek`: `otworz woreczek; wloz X do woreczka; zamknij woreczek` — przez analogię do słoika, w logach woreczka nie masz (stary łazik dostawał „Wloz co do czego?"), więc **nie sprawdzone**. Pełny plecak/woreczek (gdyby gra tak powiedziała) zatrzymuje łazika |
 | `sloiki przesyp [co] z [nr] do [nr]` | `[co]`: gatunek (`kwiat paproci`), nazwa z gry, `wszystko` albo `reszta` (= wszystko poza gatunkami, które mają regułę na słoik źródłowy); `[nr]` to **numer 1–8** (jak w `ob drugi sloik`) albo kolor — **nie litery** `A`/`B` (wpisane dosłownie szły do gry jako `otworz b sloik`; teraz zestaw je odrzuca) |
 | `sloiki wyzeruj [nr]` | wyzeruj licznik (np. po sprzedaży) |
 | `sloiki biezacy [nr]` | do którego słoika liczyć, gdy gra pisze tylko „sloik" (moduł sam ustawia go po każdym chowaniu) |
@@ -854,6 +855,7 @@ Gdy zgubisz najemnika („Gdzies po drodze zagubiles Gorzoma."), czeka do
 | `lazik mapa` | zapamiętane lokacje: gdzie ile znalazł, ile wyjść niezbadanych, które „poza" (miasto) — trwałe, zostaje między sesjami |
 | `lazik zapomnij` | czyści pamięć **przebiegu** (co przeszukane, punkt startu); mapa zostaje |
 | `lazik szukaj [co]` | co wysyłać w lokacji: `lazik szukaj paprotki` → `szukaj paprotki`; `lazik szukaj ziol` wraca do domyślnego. Gdy gra odpowie „Nie udalo ci sie znalezc niczego interesujacego" (nie zna nazwy) — łazik staje i mówi, żeby zmienić |
+| `lazik pojemnik sloik` / `woreczek` / `plecak` | gdzie chować znaleziska — to ustawienie słoików (`sloiki pojemnik …`), karta `lazik` je pokazuje. `plecak` = zioła nie schną (bug gry) |
 | `lazik progi [znaleziska] [pudla]` | domyślnie `3 2`: trzy znaleziska → idź, dwa pudła pod rząd → idź |
 | `lazik zasieg [n]` | nie dalej niż n kroków (po mapie) od startu; `0` = bez limitu |
 | `lazik obszar wl\|wyl` | trzymaj się obszaru startu z GMCP (domyślnie **wyl** — trakt i las bywają osobnymi obszarami) |

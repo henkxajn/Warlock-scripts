@@ -1221,6 +1221,12 @@ function L.atakNaKogos(kogo)
   return L.walka("atak na najemnika: " .. tostring(kogo))
 end
 
+-- Sloiki (S.pelnyInny): pelny plecak / woreczek - nie ma czym zastapic.
+function L.pojemnikPelny(co)
+  if not L.stan.aktywny then return false end
+  return L.zatrzymaj(tostring(co) .. " pelny - ziolo w rekach; oproznij go i 'lazik start'")
+end
+
 -- Sloiki (S.wymianaNieudana): po pelnym sloiku nie bylo zapasowego w plecaku.
 function L.brakSloika(powod)
   if not L.stan.aktywny then return false end
@@ -1453,6 +1459,10 @@ function L.pokaz()
   K.wiersz("mapa", L.ileNaMapie() .. " lokacji zapamietanych")
   K.przegroda()
   K.wiersz("szukam", L.komendaSzukania() .. (L.ust.paprotka and "  (paprotka w oknie kwiatu: wl)" or ""))
+  local Sl = rawget(wl, "sloiki")
+  if Sl and Sl.ust then
+    K.wiersz("pojemnik", tostring(Sl.ust.pojemnik) .. (Sl.ust.auto and "  (chowanie auto wl)" or "  (sloiki auto WYL - ziola zostana w rekach)"))
+  end
   K.wiersz("progi", L.ust.znaleziska .. " znaleziska -> idz; " .. L.ust.pudla .. " pudla pod rzad -> idz")
   K.wiersz("zasieg", L.ust.zasieg > 0 and (L.ust.zasieg .. " lokacji od startu") or "bez limitu")
   K.wiersz("teren", (L.ust.teren and "tylko teren otwarty" or "wszedzie") .. (L.ust.obszar and ", tylko obszar startu" or ""))
@@ -1460,7 +1470,7 @@ function L.pokaz()
   K.pusta()
   K.akapit("lazik start [kierunek];  lazik stop (F9);  lazik wroc;  lazik pomin;  lazik mapa;  lazik zapomnij;  "
            .. "lazik szukaj [co];  lazik progi [znaleziska] [pudla];  lazik zasieg [n];  lazik obszar wl|wyl;  "
-           .. "lazik teren wl|wyl;  lazik paprotka wl|wyl;  lazik odstep [min]", 2)
+           .. "lazik teren wl|wyl;  lazik paprotka wl|wyl;  lazik odstep [min];  lazik pojemnik sloik|woreczek|plecak", 2)
   K.stopka()
 end
 
@@ -1558,6 +1568,11 @@ function L.komenda(arg)
   if slowo == "pomin" then return L.pomin() end
   if slowo == "mapa" then return L.pokazMape() end
   if slowo == "zapomnij" then return L.zapomnij() end
+  if slowo == "pojemnik" then
+    local Sl = rawget(wl, "sloiki")
+    if not (Sl and Sl.komenda) then blad("brak modulu sloikow"); return end
+    return Sl.komenda("pojemnik " .. reszta)
+  end
   if slowo == "szukaj" then
     if reszta == "" then info("szukam: " .. L.ust.komenda); return end
     L.ustaw("komenda", txt.norm(reszta):find("^szukaj ") and txt.norm(reszta) or ("szukaj " .. txt.norm(reszta)))
@@ -1599,6 +1614,7 @@ wl.komenda{
     { "lazik mapa", "zapamietane lokacje: gdzie ile znalazl, ktore wyjscia niezbadane" },
     { "lazik zapomnij", "czysci pamiec przebiegu (co przeszukane), mapa zostaje" },
     { "lazik szukaj [co]", "co wysylac w lokacji (domyslnie szukaj ziol; np. lazik szukaj paprotki)" },
+    { "lazik pojemnik sloik|woreczek|plecak", "gdzie chowac znaleziska (ustawienie sloikow; plecak - ziola nie schna)" },
     { "lazik progi [znaleziska] [pudla]", "ile znalezisk konczy lokacje, ile pudel pod rzad (domyslnie 3 i 2)" },
     { "lazik zasieg [n]", "nie dalej niz n lokacji od startu (0 = bez limitu)" },
     { "lazik obszar wl|wyl", "trzymaj sie obszaru startu (GMCP)" },
