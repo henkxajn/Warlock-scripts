@@ -29,6 +29,19 @@
 --      z zielnika; ostrzega przy 80/90 %, a "X jest zbyt ciezka i nie
 --      wejdzie do ... sloika" oznacza sloik jako pelny i UCZY pojemnosci.
 --      Zmierzone 19.09.2026: dwa sloiki po ~66 ziol i ~680 g.
+--   4. NOWY SLOIK PO PELNYM (uzytkownik 21.09.2026: "jedyne czego mi brakuje
+--      to aby sam wyciagal nowy sloik jak obecny bedzie w 100% zapelniony"):
+--      po "zbyt ciezki" modul wysyla "wez sloik z plecaka"; gra odpowiada
+--      "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego
+--      mocnego plecaka." i NOWY SLOIK STAJE SIE 1. (log 21.09: zaraz potem
+--      "otworz sloik" otwieralo nowy, a "Wkladasz X i Y" wchodzilo bez
+--      "zbyt ciezki"). Liczniki przesuwaja sie w gore (dawny 1. jest 2.),
+--      reguly numerowane tez (ta na pelny sloik -> 1., inne +1), a ziola
+--      z rak ida do nowego: "otworz sloik; wloz ziola do sloika; zamknij
+--      sloik". Reczna zmiana w logu 21.09 trafiala w srodek szukania
+--      ("W tej chwili wykonujesz inna czynnosc") i NIE przesuwala licznika
+--      - stad "1. sloik PELNY (143 ziol, ~1396 g)" i zapamietana
+--      "pojemnosc" 2101 g (naprawione: LIMIT_G_MAX). Wylaczane: sloiki nowy wyl.
 --
 -- ADRESOWANIE SLOIKOW. Gra rozroznia sloiki po kolorze ("czerwonawy sloik";
 -- w sklepie z ekwipunkiem Aer-morkir: niebieskawy, czerwonawy, zielonkawy,
@@ -71,6 +84,12 @@ local K = W.karta
 S.OPOZNIENIE_S = 0.5      -- ile czekac po znalezisku, zanim wysle komendy (zielnik wysyla "ocen" po 0,1 s)
 S.LIMIT_G_DOMYSLNY = 680  -- pojemnosc sloika w gramach (dwa sloiki z 19.09.2026: ~66 ziol / ~680 g)
 S.LIMIT_G_MIN = 600       -- nauczona pojemnosc ponizej tego to niedoliczony sloik (19.09: "441 g" z licznika zaczetego w polowie)
+S.LIMIT_G_MAX = 1000      -- powyzej tego to licznik z DWOCH sloikow (21.09: 1396 i 2101 g po recznej zmianie bez przesuniecia)
+S.WYMIANA_S = 5           -- ile czekac na "Bierzesz ... sloik z ... plecaka" po "wez sloik z plecaka"
+S.WYMIANA_ZAJETY_S = 6    -- "W tej chwili wykonujesz inna czynnosc" na "wez sloik" (np. /slo;szukaj - gra juz szuka): ponow po
+S.WYMIANA_PROB = 3        -- tyle razy najwyzej
+S.KOMENDA_NOWY = "wez sloik z plecaka"                                      -- tak robil to gracz (log 21.09, 3x)
+S.KOMENDY_WLOZ = { "otworz sloik", "wloz ziola do sloika", "zamknij sloik" }  -- alias /slo gracza: cale ziola z rak
 S.PROGI = { 0.8, 0.9 }    -- ostrzezenia o zapelnieniu
 S.WAGA_DOMYSLNA_G = 8     -- waga ziola, ktorego zielnik jeszcze nie wazyl
 
@@ -109,9 +128,22 @@ local function ustaw(klucz, wartosc)
   ustawienia:zapisz{ klucz = klucz, wartosc = tostring(wartosc) }
 end
 
-S.ust = { auto = ust("auto", "0") == "1" }
-S.licznik = { schowane = 0, wysylek = 0, przesypan = 0, wlozone = 0, pelne = 0, zwroty = 0 }
+S.ust = { auto = ust("auto", "0") == "1", nowy = ust("nowy", "1") == "1" }
+S.licznik = { schowane = 0, wysylek = 0, przesypan = 0, wlozone = 0, pelne = 0, zwroty = 0, wymian = 0, brakSloika = 0 }
 S.biezacy = ust("biezacy", "1")
+S.wymiana = nil
+-- Pojemnosc nauczona z licznika, ktory nie zostal przesuniety przy zmianie
+-- sloika (21.09.2026: 2101 g) - wyzej niz S.LIMIT_G_MAX = smiec: wracamy do domyslnej.
+do
+  local ogolny = tonumber(ust("limit", "")) or 0
+  if ogolny > S.LIMIT_G_MAX then
+    ustaw("limit", "")
+    S.limitOdrzucony = ogolny
+  end
+  for _, st in ipairs(stan:wszystko()) do
+    if (tonumber(st.limit) or 0) > S.LIMIT_G_MAX then st.limit = 0; stan:zapisz(st) end
+  end
+end     -- { pelnyId, ziolo, od, faza = "biore" | "wkladam" } - trwa branie nowego sloika
 
 local function teraz() return os.date("%Y-%m-%d %H:%M") end
 
@@ -534,7 +566,7 @@ local function oznaczPelny(id)
   local nauczony = nil
   -- uczymy tylko z licznika liczonego od znanego stanu (19.09: sloik zaczety
   -- w polowie dal "441 g", a po kilku wlozeniach "1879 g")
-  if (tonumber(s.pewny) or 0) == 1 and g >= S.LIMIT_G_MIN then
+  if (tonumber(s.pewny) or 0) == 1 and g >= S.LIMIT_G_MIN and g <= S.LIMIT_G_MAX then
     s.limit = math.floor(g)
     ustaw("limit", math.floor(g))
     nauczony = math.floor(g)
@@ -618,6 +650,10 @@ end
 -- "Wez co?", "Wloz co do czego?", "Co chcesz otworzyc?" - poza przesypem
 -- nic nie znacza; w przesypie to znak, ze gra nie zrozumiala ktorejs komendy.
 function S.niezrozumiane(odpowiedz)
+  local w = S.wymiana
+  if w and w.faza == "biore" and txt.norm(odpowiedz or ""):find("^wez co") then
+    return S.wymianaNieudana("gra: Wez co?")
+  end
   local k = S.wTrakcie
   if not k then return false end
   k.bledy = k.bledy + 1
@@ -700,8 +736,128 @@ function S.pelny(coNieWeszlo, opisSloika)
   if wPrzesypie then
     k.pelnyLinia = true
     odpowiedzWPrzesypie()
+  else
+    S.wezNowy(id, coNieWeszlo)
   end
   return s, nauczony
+end
+
+-- ===========================================================================
+-- Nowy sloik po pelnym
+-- ===========================================================================
+
+-- "Bierzesz DWA zamkniete ... sloiki z ..." - ile sloikow wyjeto.
+local LICZEBNIKI = { jeden = 1, dwa = 2, trzy = 3, cztery = 4, piec = 5 }
+
+-- Nowe sloiki wziete z plecaka staja na POCZATKU listy (gra: ostatnio wziety
+-- przedmiot jest pierwszy; log 21.09.2026 - patrz naglowek). Dawny n-ty jest
+-- teraz (n+ile)-ty; nowe dostaja pusty licznik NIEPEWNY (nie wiemy, czy
+-- sloik z plecaka byl pusty - "ob sloik" przelicza). Reguly numerowane:
+-- ta na pelny sloik -> 1. (nowy), pozostale +ile. Zwraca opis zmian regul.
+function S.przesunWGore(ile, pelnyId)
+  ile = ile or 1
+  local numerowane = {}
+  for _, st in ipairs(stan:wszystko()) do
+    local n = tonumber(st.sloik)
+    if n then numerowane[n] = st end
+  end
+  local maks = 0
+  for n in pairs(numerowane) do if n > maks then maks = n end end
+  for n = maks, 1, -1 do
+    local st = numerowane[n]
+    stan:zapisz{ sloik = tostring(n + ile), ile = st.ile, gramy = st.gramy, pelny = st.pelny,
+                 limit = st.limit, pewny = st.pewny, ostatni = teraz() }
+  end
+  for n = 1, ile do
+    stan:zapisz{ sloik = tostring(n), ile = 0, gramy = 0, pelny = 0, limit = 0, pewny = 0, ostatni = teraz() }
+  end
+  local zmiany = {}
+  for _, r in ipairs(reguly:wszystko()) do
+    local n = tonumber(r.sloik)
+    if n then
+      local nowy = (pelnyId and tostring(n) == tostring(pelnyId)) and "1" or tostring(n + ile)
+      if nowy ~= r.sloik then
+        reguly:zapisz{ gatunek = r.gatunek, sloik = nowy }
+        zmiany[#zmiany + 1] = (r.gatunek == "*" and "reszta" or S.nazwaGatunku(r.gatunek)) .. " -> " .. nowy .. "."
+      end
+    end
+  end
+  local b = tonumber(S.biezacy)
+  if b then
+    S.biezacy = (pelnyId and tostring(b) == tostring(pelnyId)) and "1" or tostring(b + ile)
+    ustaw("biezacy", S.biezacy)
+  end
+  S.licznik.przesuniec = (S.licznik.przesuniec or 0) + 1
+  return maks, zmiany
+end
+
+-- Po "zbyt ciezki": wez nastepny sloik z plecaka. Gra jest wtedy wolna
+-- (odpowiedziala na nasze "wloz"), wiec komenda nie trafi w szukanie.
+local function wyslijWezNowy(w, poSekundach)
+  poCzasie(poSekundach, function()
+    if S.wymiana ~= w or w.faza ~= "biore" then return end
+    w.prob = (w.prob or 0) + 1
+    w.wyslano = true
+    wyslij(S.KOMENDA_NOWY)
+    poCzasie(S.WYMIANA_S, function()
+      if S.wymiana == w and w.faza == "biore" and not w.czekaPonowka then
+        S.wymianaNieudana("plecak nie oddal sloika w " .. S.WYMIANA_S .. " s")
+      end
+    end)
+  end)
+end
+
+function S.wezNowy(pelnyId, ziolo)
+  if not S.ust.nowy then return false end
+  if S.wymiana then return false end
+  local w = { pelnyId = pelnyId, ziolo = txt.clean(ziolo or ""), od = os.time(), faza = "biore", prob = 0 }
+  S.wymiana = w
+  S.licznik.wymian = (S.licznik.wymian or 0) + 1
+  info(W.kz("dobrze") .. "biore nowy sloik z plecaka<reset> (" .. S.KOMENDA_NOWY .. ")")
+  wyslijWezNowy(w, 0.3)
+  return true
+end
+
+-- "W tej chwili wykonujesz inna czynnosc" na nasze "wez sloik z plecaka":
+-- gra juz szuka (reczne /slo;szukaj) - ponow po chwili, kilka razy.
+function S.zajety()
+  local w = S.wymiana
+  if not w or w.faza ~= "biore" or not w.wyslano then return false end
+  if (w.prob or 0) >= S.WYMIANA_PROB then
+    return S.wymianaNieudana("gra zajeta " .. w.prob .. " razy")
+  end
+  w.czekaPonowka = true
+  info(W.kz("drugoplan") .. "gra zajeta - 'wez sloik z plecaka' ponowie za " .. S.WYMIANA_ZAJETY_S .. " s<reset>")
+  poCzasie(S.WYMIANA_ZAJETY_S, function()
+    if S.wymiana ~= w or w.faza ~= "biore" then return end
+    w.czekaPonowka = false
+    w.prob = w.prob + 1
+    wyslij(S.KOMENDA_NOWY)
+    poCzasie(S.WYMIANA_S, function()
+      if S.wymiana == w and w.faza == "biore" and not w.czekaPonowka then
+        S.wymianaNieudana("plecak nie oddal sloika w " .. S.WYMIANA_S .. " s")
+      end
+    end)
+  end)
+  return true
+end
+
+function S.wymianaNieudana(powod)
+  local w = S.wymiana
+  S.wymiana = nil
+  S.licznik.brakSloika = (S.licznik.brakSloika or 0) + 1
+  blad("nie mam nowego sloika (" .. tostring(powod) .. ") - " .. ((w and w.ziolo ~= "") and w.ziolo or "ziolo")
+       .. " zostaje w rekach; wloz zapasowe sloiki do plecaka (albo: sloiki nowy wyl)")
+  local Lz = rawget(wl, "lazik")
+  if Lz and Lz.brakSloika then pcall(Lz.brakSloika, powod) end
+  return true
+end
+
+-- "Nie ma tu niczego takiego." - po "wez sloik z plecaka" znaczy: brak zapasu.
+function S.nieMaTakiego()
+  local w = S.wymiana
+  if w and w.faza == "biore" then return S.wymianaNieudana("gra: Nie ma tu niczego takiego") end
+  return false
 end
 
 -- Rysunek pojemnika (plecak.lua) - autorytatywny stan sloika: przelicza
@@ -758,10 +914,29 @@ function S.sloikSchowany()
   return maks
 end
 
--- "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego
--- mocnego plecaka." - nowe sloiki w rekach, kolejnosc nieznana.
-function S.sloikiWyjete(ile)
-  info(W.kz("drugoplan") .. "sloiki wyjete z plecaka - jesli zmienila sie kolejnosc, sprawdz: ob sloik (przelicza licznik) albo sloiki wyzeruj [nr]<reset>")
+-- "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego
+-- mocnego plecaka." (albo "dwa zamkniete ... sloiki") - nowe sloiki sa
+-- teraz PIERWSZE: liczniki i reguly w gore; gdy to nasza wymiana po pelnym,
+-- ziola z rak ida do nowego.
+function S.sloikiWyjete(opis)
+  local n = txt.norm(opis or "")
+  local ile = 1
+  for slowo, liczba in pairs(LICZEBNIKI) do
+    if n:find("^" .. slowo .. " ") then ile = liczba end
+  end
+  local w = S.wymiana
+  local maks, zmiany = S.przesunWGore(ile, w and w.pelnyId or nil)
+  local tekstZmian = #zmiany > 0 and ("; reguly: " .. table.concat(zmiany, ", ")) or ""
+  if w and w.faza == "biore" then
+    w.faza = "wkladam"
+    for _, k in ipairs(S.KOMENDY_WLOZ) do wyslij(k) end
+    info(W.kz("dobrze") .. "nowy sloik jest 1.<reset> (dawny 1. jest teraz " .. (1 + ile) .. ".)"
+         .. tekstZmian .. " - wkladam ziola z rak")
+    poCzasie(3, function() if S.wymiana == w then S.wymiana = nil end end)
+  else
+    info(W.kz("drugoplan") .. (ile == 1 and "sloik wyjety" or (ile .. " sloiki wyjete")) .. " z plecaka: nowy jest 1., dawny 1. jest teraz "
+         .. (1 + ile) .. "." .. tekstZmian .. " - licznik nowego niepewny (ob sloik przelicza)<reset>")
+  end
   return ile
 end
 
@@ -772,7 +947,7 @@ end
 function S.pokaz()
   local lista = reguly:wszystko()
   table.sort(lista, function(a, b) return (a.gatunek == "*" and "zzz" or a.gatunek) < (b.gatunek == "*" and "zzz" or b.gatunek) end)
-  K.naglowek("SLOIKI", (S.ust.auto and "auto: wl" or "auto: wyl") .. ", regul " .. #lista)
+  K.naglowek("SLOIKI", (S.ust.auto and "auto: wl" or "auto: wyl") .. ", nowy po pelnym: " .. (S.ust.nowy and "wl" or "wyl") .. ", regul " .. #lista)
   K.pusta()
   if #lista == 0 then
     K.srodkiem("bez regul wszystko idzie do 1. sloika - jak /slo", nil, W.KZ.drugoplan)
@@ -800,7 +975,7 @@ function S.pokaz()
     end
   end
   K.pusta()
-  K.akapit("sloiki auto wl|wyl - sam chowa znaleziska wg regul;  sloiki przesyp [co] z [nr] do [nr] - [co]: gatunek, wszystko, reszta;  "
+  K.akapit("sloiki auto wl|wyl - sam chowa znaleziska wg regul;  sloiki nowy wl|wyl - po pelnym bierze nastepny z plecaka;  sloiki przesyp [co] z [nr] do [nr] - [co]: gatunek, wszystko, reszta;  "
            .. "sloiki wyzeruj [nr];  sloiki biezacy [nr];  nr sloika: 1-8 jak w 'ob drugi sloik' albo kolor", 2)
   K.stopka()
 end
@@ -852,6 +1027,17 @@ function S.komenda(arg)
     elseif tryb ~= "" then blad("sloiki auto wl  albo  sloiki auto wyl") return end
     info("auto: " .. (S.ust.auto and (W.kz("dobrze") .. "wlaczone<reset> - po znalezisku sam wysylam otworz/wloz/zamknij wg regul; "
          .. "z makra /slo zostaw samo 'szukaj'") or (W.kz("drugoplan") .. "wylaczone<reset>")))
+    return
+  end
+
+  -- sloiki nowy wl|wyl
+  local nowy = low:match("^nowy%s*(%a*)$")
+  if nowy then
+    if nowy == "wl" then S.ust.nowy = true; ustaw("nowy", "1")
+    elseif nowy == "wyl" then S.ust.nowy = false; ustaw("nowy", "0")
+    elseif nowy ~= "" then blad("sloiki nowy wl  albo  sloiki nowy wyl") return end
+    info("nowy sloik po pelnym: " .. (S.ust.nowy and (W.kz("dobrze") .. "wlaczone<reset> - po 'zbyt ciezki' wysylam '" .. S.KOMENDA_NOWY
+         .. "' i wkladam ziola z rak do nowego") or (W.kz("drugoplan") .. "wylaczone<reset>")))
     return
   end
 
@@ -915,9 +1101,24 @@ trigger{
 }
 trigger{
   path = "/nowe/sloiki/wyjete", name = "sloiki-wyjete", active = true, obserwator = true,
-  patterns = { { "regex", "^[> ]*Bierzesz .*sloiki? z otwartego .+\\.$" } },
-  sample = "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.",
-  code = function() S.sloikiWyjete() end,
+  patterns = { { "regex", "^[> ]*Bierzesz (.*sloik[a-z]*) z otwartego (.+)\\.$" } },
+  sample = "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego mocnego plecaka.",
+  code = function() S.sloikiWyjete(matches[2]) end,
+}
+-- Po "wez sloik z plecaka" bez zapasu (brzmienie odpowiedzi gry na brak
+-- sloika w plecaku nie wystepuje w logach - lapiemy dwie ogolne odmowy
+-- i timeout S.WYMIANA_S).
+trigger{
+  path = "/nowe/sloiki/zajety", name = "sloiki-zajety", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*W tej chwili wykonujesz inna czynnosc\\. Przerwij ja by moc zrobic to, co chcesz\\.$" } },
+  sample = "W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.",
+  code = function() S.zajety() end,
+}
+trigger{
+  path = "/nowe/sloiki/nie-ma", name = "sloiki-nie-ma", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Nie ma tu niczego takiego\\.$" } },
+  sample = "Nie ma tu niczego takiego.",
+  code = function() S.nieMaTakiego() end,
 }
 -- Odpowiedzi gry "nie rozumiem" - znacza cos tylko w trakcie przesypu.
 -- "[?]" to ten sam znak, co "?" z odwrotnym ukosnikiem, ale bez ucieczki.
@@ -947,6 +1148,7 @@ wl.komenda{
     { "sloiki regula reszta = [sloik]",    "wszystko bez wlasnej reguly - do tego sloika" },
     { "sloiki regula usun [gatunek]",      "zdejmij regule" },
     { "sloiki auto wl|wyl",                "po znalezisku sam wysyla otworz/wloz/zamknij do sloika z reguly" },
+    { "sloiki nowy wl|wyl",                "po pelnym sloiku sam bierze nastepny z plecaka (wez sloik z plecaka) i wklada ziola z rak" },
     { "sloiki przesyp [co] z [nr] do [nr]", "przeloz [co] (gatunek / wszystko / reszta) z jednego sloika do drugiego; nr 1-8 jak w 'ob drugi sloik' albo kolor" },
     { "sloiki wyzeruj [nr]",               "wyzeruj licznik sloika (np. po sprzedazy)" },
     { "sloiki biezacy [nr]",               "ktory sloik liczyc, gdy gra pisze tylko 'sloik'" },
@@ -957,8 +1159,12 @@ wl.komenda{
   komenda = "wl sloiki", regex = "^wl sloiki$", sample = "wl sloiki",
   grupa = "diagnostyka", opis = "stan modulu sloikow: liczniki sesji, kolejka, limit",
   code = function()
-    wl.info(string.format("sloiki: auto %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s",
-      S.ust.auto and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy)))
+    wl.info(string.format("sloiki: auto %s, nowy po pelnym %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s, wymian %d (bez sloika %d)%s",
+      S.ust.auto and "wl" or "wyl", S.ust.nowy and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy),
+      S.licznik.wymian or 0, S.licznik.brakSloika or 0, S.wymiana and ("  WYMIANA W TOKU: " .. S.wymiana.faza) or ""))
+    if S.limitOdrzucony then
+      cecho("\n    pojemnosc z bazy " .. S.limitOdrzucony .. " g odrzucona przy ladowaniu (ponad " .. S.LIMIT_G_MAX .. " g = licznik dwoch sloikow) - domyslna " .. S.LIMIT_G_DOMYSLNY .. " g\n")
+    end
     cecho(string.format("\n    ta sesja: schowane %d (wysylek %d), przesypan %d (zwrotow do sloika zrodlowego %d), policzone wlozenia %d, pelne sloiki %d, przesuniec numeracji %d, w kolejce %d\n",
       S.licznik.schowane, S.licznik.wysylek, S.licznik.przesypan, S.licznik.zwroty or 0, S.licznik.wlozone, S.licznik.pelne, S.licznik.przesuniec or 0, #S.kolejka))
     if S.wTrakcie then

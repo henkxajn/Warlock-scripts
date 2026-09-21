@@ -30,7 +30,8 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | **2q** | **Pojemniki posiadłości: bramka rdzenia po `deleteLine`, wszystkie frazy „Ponadto/Dodatkowo/Oprocz tego … widzisz/zauwazasz/spostrzegasz/dostrzegasz", blat („Na wielkiej hubie leza…"), regał/słój/skrzyneczka** | ✔ **20.09.2026**, `core.lua` + `plecak.lua`, 208 asercji plecaka — patrz sekcja 2q; **NIE sprawdzone w grze** |
 | 3 | Bestiariusz | czeka — `wl.ocen.mob` już parsuje, brakuje widoku i `ob <mob>` |
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
-| **5a** | **Łazik zielarski: nowy `modules/lazik.lua` (DFS po id z GMCP, reguła 3 znaleziska / 2 pudła, cofanie do najbliższej niezbadanej lokacji, teren z GMCP, stop na walkę, mapa trwała, `lazik wroc`)** | ✔ **20.09.2026**, 345 asercji — patrz sekcja 2r; **NIE sprawdzone w grze** |
+| **5a** | **Łazik zielarski: nowy `modules/lazik.lua` (DFS po id z GMCP, reguła 3 znaleziska / 2 pudła, cofanie do najbliższej niezbadanej lokacji, teren z GMCP, stop na walkę, mapa trwała, `lazik wroc`)** | ✔ **20.09.2026**, 358 asercji — patrz sekcja 2r; **POTWIERDZONE w grze 21.09** (log 08:52) |
+| **5b** | **Nowy słoik po pełnym: `sloiki nowy` — `wez sloik z plecaka`, przesunięcie liczników/reguł (wzięty słoik jest 1.), zioła z rąk do nowego; pojemność > 1000 g odrzucana** | ✔ **21.09.2026**, `sloiki.lua` 193 asercji — patrz sekcja 2s; **NIE sprawdzone w grze** |
 | 5 | Boty: górnik; łazik po expowiskach (walka) | czeka na opis |
 
 ### Dlaczego w tej kolejności
@@ -973,13 +974,43 @@ w bloku ruchu). Nie zrobione (świadomie): wyjścia jednokierunkowe bez drogi
 powrotnej (`wroc` mówi „nie znam drogi"), odmowa ruchu ze zmęczenia (wzorzec
 paczki zepsuty, 0 w logach), pełny słoik = tylko ostrzeżenie.
 
-**Do sprawdzenia w następnych logach:** (1) `wl lazik` w terenie — czy
-`rodzaj` przychodzi (8 las / 12 trakt) i `usluga`; (2) pierwszy przebieg:
-czy po „Znajdujesz" kolejne `szukaj ziol` idzie po `ocen` i po słoiku
-(brak „W tej chwili wykonujesz inna czynnosc"); (3) czy Room.Glance przychodzi
-przy każdym ruchu (inaczej `GLANCE_S` 2 s opóźni każdy krok — objaw: „wyjscia -"
-w `wl lazik`); (4) skala `Hp`/`Fatigue` w GMCP (`wl lazik`: witalne);
-(5) co gra mówi na `szukaj ziol` w mieście; (6) czy `lazik wroc` trafia.
+**POTWIERDZONE W GRZE 21.09.2026** (log `2026-09-21#08-52-36`, ~10 900
+linii, użytkownik: „lazik dziala dobrze"): pełne cykle na trakcie, w lesie,
+na bagnach i w górach (`szukaj jemioly` z regułą jemioła → 2), reguła 3/2,
+cofanie „nic tu wiecej - wracam 1 krok do: …", stop na „Wielka oslizgla
+osmiornica atakuje cie!", stop na ruch ręczny, wznowienie `lazik start s`,
+sekwencja po znalezisku bez ani jednej odmowy „zajęty" od łazika. Jedyny
+brak zgłoszony: **nowy słoik po pełnym** — zrobione tego samego dnia
+w `sloiki.lua` (`sloiki nowy`, patrz 2s). Nadal do sprawdzenia: (1) `wl lazik`
+— czy `rodzaj` przychodzi (w logu nie widać, ale łazik nie wszedł do
+wioski); (3) Glance przy każdym ruchu; (4) skala HP/zmęczenia; (5) `szukaj
+ziol` w mieście; (6) `lazik wroc`.
+
+## 2s. Nowy słoik po pełnym (21.09.2026)
+
+**Zgłoszone:** „jedyne czego mi brakuje to aby sam wyciagal nowy sloik jak
+obecny bedzie w 100% zapelniony". W logu 21.09 ręczna zmiana: `wez sloik
+z plecaka` → „Bierzesz zamkniety szklany niebieskawy sloik z otwartego
+skorzanego mocnego plecaka." → `/slo` → „Wkladasz maly fioletowy owoc
+i malego zoltego grzyba do otwartego … sloika." (nowy słoik jest **1.**);
+dwa razy z trzech pierwsza próba trafiła w szukanie („W tej chwili wykonujesz
+inna czynnosc"). Licznik słoików po zmianie **nie przesunął się** → „1. sloik
+PELNY (143 ziol, ~1396 g) - pojemnosc zapamietana: 1396 g", potem 2101 g
+(w bazie `limit = 2101`).
+
+**Zrobione (`modules/sloiki.lua`):** `S.wezNowy` po „zbyt ciezki" (poza
+przesypem): 0,3 s → `wez sloik z plecaka`; „Bierzesz … sloik z …" →
+`S.przesunWGore(ile, pelnyId)` (liczniki: dawny n → n+ile, nowe puste
+niepewne; reguły numerowane: na pełny → 1., inne +ile; `biezacy`) → `otworz
+sloik; wloz ziola do sloika; zamknij sloik`; brak zapasu: `Wez co?` / `Nie ma
+tu niczego takiego.` / 5 s ciszy → komunikat + `wl.lazik.brakSloika` (stop);
+„zajęty" → ponowienie po 6 s ×3; `sloiki nowy wl|wyl`; `S.LIMIT_G_MAX` 1000 g
+(nauka i odrzucenie z bazy przy ładowaniu). Łazik: po „zbyt ciezki" czeka na
+`S.wymiana` (do 20 s), `L.brakSloika` → stop. Testy: sloiki 193, lazik 358.
+**NIE sprawdzone w grze**; założenie „wzięty słoik jest 1." — z dwóch
+zdarzeń w logu. Do sprawdzenia: komunikat gry przy braku słoika w plecaku
+(brak w logach), przesunięcie reguły `jemiola 2 → 3` (czy jemioła nadal
+trafia do właściwego słoika po wymianie).
 **Do zrobienia przy zamkniętym Mudlecie:** wyłączyć oba „Lazik zielarz"
 w profilu (`tools/profil_wylacz_przejete.py` — lista już zmieniona).
 

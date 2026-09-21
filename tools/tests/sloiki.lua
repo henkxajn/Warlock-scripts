@@ -446,15 +446,25 @@ rowne(S.stanSloika("2").ile, 1, "  ...licznik 2 = dawny 3 (1 szt)")
 rowne(S.stan:jeden{ sloik = "3" }, nil, "  ...dawny 3 zniknal")
 ok(tekstEkranu():find("liczniki przesuniete", 1, true) ~= nil, "  ...komunikat")
 wyczysc()
-odpalTrigger("sloiki-wyjete", "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.", { "" })
-ok(tekstEkranu():find("wyjete z plecaka", 1, true) ~= nil, "wyjecie sloikow z plecaka: podpowiedz o kolejnosci")
-S.biezacy = "1"
+S.wymiana = nil   -- reczne wyjecie, nie nasza wymiana po pelnym
+S.ustawRegule("jemiola", "2")
+odpalTrigger("sloiki-wyjete", "Bierzesz dwa zamkniete szklane niebieskawe sloiki z otwartego skorzanego mocnego plecaka.", { "", "dwa zamkniete szklane niebieskawe sloiki", "skorzanego mocnego plecaka" })
+ok(tekstEkranu():find("2 sloiki wyjete z plecaka: nowy jest 1., dawny 1. jest teraz 3.", 1, true) ~= nil, "wyjecie 2 sloikow z plecaka: nowe sa 1. i 2., dawny 1. jest 3.")
+rowne(S.stanSloika("3").ile, 2, "  licznik 3 = dawny 1 (2 szt)")
+rowne(S.stanSloika("4").ile, 1, "  licznik 4 = dawny 2 (1 szt)")
+rowne(S.stanSloika("1").ile, 0, "  nowy 1. pusty")
+rowne(S.stanSloika("1").pewny, 0, "  ...licznik nowego niepewny (nie wiemy, czy sloik z plecaka byl pusty)")
+rowne(S.regulaDla("jemiola"), "4", "  regula jemiola: 2 -> 4 (recznie wyjete, zaden nie byl pelny)")
+ok(tekstEkranu():find("jemiola -> 4.", 1, true) ~= nil, "  ...komunikat o przesunietej regule")
+S.usunRegule("jemiola")
+S.biezacy = "3"
 -- kolor w opisie sloika -> osobny licznik
 S.ustawRegule("reszta", "czerwonawy")
 S.wlozono("rozowy miesisty kwiat", "szklanego czerwonawego sloika")
 rowne(S.stanSloika("czerwonawy").ile, 1, "'do otwartego szklanego czerwonawego sloika' liczy do sloika 'czerwonawy'")
-rowne(S.stanSloika("1").ile, 2, "  ...a nie do biezacego (1. sloik zostaje przy 2 szt po przesunieciu)")
+rowne(S.stanSloika("3").ile, 2, "  ...a nie do biezacego (3. sloik zostaje przy 2 szt)")
 S.usunRegule("reszta")
+S.biezacy = "1"
 
 -- ============================================================================
 print("\n=== 6. komendy i triggery ===")
@@ -466,7 +476,7 @@ for _, spec in ipairs(zarejestrowane) do
     if not spec.obserwator then wysylajace = wysylajace + 1 end
   end
 end
-rowne(obs, 6, "6 triggerow sloikow")
+rowne(obs, 8, "8 triggerow sloikow")
 rowne(wysylajace, 0, "  ...wszystkie obserwatorami (tylko licza)")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("sloiki", 1, true) then wSpisie = wSpisie + 1 end end
@@ -525,6 +535,107 @@ _G.matches = nil
 ok(tekstEkranu():find("nie rozumiem", 1, true) ~= nil, "nieznana podkomenda: podpowiedz")
 
 -- --- wynik ------------------------------------------------------------------
+-- ============================================================================
+print("\n=== 7. nowy sloik po pelnym (uzytkownik 21.09.2026) ===")
+-- ============================================================================
+ok(S.ust.nowy, "domyslnie 'sloiki nowy' wlaczone")
+-- stan jak w logu 21.09 o 10:xx: 1. sloik pewny, ~689 g, 64 ziol; regula jemiola -> 2
+for _, st in ipairs(S.stan:wszystko()) do S.stan:usun{ sloik = st.sloik } end
+S.stan:zapisz{ sloik = "1", ile = 64, gramy = 689, pelny = 0, limit = 0, pewny = 1, ostatni = "" }
+S.stan:zapisz{ sloik = "2", ile = 5, gramy = 40, pelny = 0, limit = 0, pewny = 1, ostatni = "" }
+S.ustawRegule("jemiola", "2")
+S.biezacy = "1"
+S.wymiana = nil   -- wczesniejsze sekcje odpalaly 'sloiki-pelny' bez timerow
+timery = {}
+wyczysc()
+odpalTrigger("sloiki-pelny", "> \tMaly zolty grzyb jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika.",
+             { "", "Maly zolty grzyb", "szklanego niebieskawego sloika" })
+ok(tekstEkranu():find("1. sloik PELNY", 1, true) ~= nil, "'zbyt ciezki' -> 1. sloik PELNY")
+ok(tekstEkranu():find("biore nowy sloik z plecaka", 1, true) ~= nil, "  ...i komunikat: biore nowy sloik z plecaka")
+ok(S.wymiana ~= nil and S.wymiana.faza == "biore" and S.wymiana.pelnyId == "1", "  wymiana w toku: biore, pelny = 1")
+rowne(#wyslane, 0, "  nic nie wyslane od razu (0,3 s odstepu)")
+rowne(#timery, 1, "  jeden timer: wysylka (timeout dopiero po wyslaniu)")
+timery[1].fn()
+rowne(wyslane[#wyslane], "wez sloik z plecaka", "  po 0,3 s: 'wez sloik z plecaka' (komenda gracza z logu)")
+wyczysc()
+odpalTrigger("sloiki-wyjete", "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego mocnego plecaka.",
+             { "", "zamkniety szklany niebieskawy sloik", "skorzanego mocnego plecaka" })
+rowne(S.stanSloika("2").ile, 64, "po 'Bierzesz ... sloik z ... plecaka': dawny 1. (64 ziol) jest teraz 2.")
+rowne(S.stanSloika("2").pelny, 1, "  ...i jest PELNY")
+rowne(S.stanSloika("3").ile, 5, "  dawny 2. jest 3.")
+rowne(S.stanSloika("1").ile, 0, "  nowy 1. pusty")
+rowne(S.regulaDla("jemiola"), "3", "  regula jemiola: 2 -> 3")
+rowne(S.biezacy, "1", "  biezacy = 1 (nowy)")
+ok(wyslane[1] == "otworz sloik" and wyslane[2] == "wloz ziola do sloika" and wyslane[3] == "zamknij sloik",
+   "  wyslano otworz sloik / wloz ziola do sloika / zamknij sloik  (" .. table.concat(wyslane, " | ") .. ")")
+ok(tekstEkranu():find("nowy sloik jest 1.", 1, true) ~= nil and tekstEkranu():find("jemiola -> 3.", 1, true) ~= nil, "  komunikat: nowy jest 1., regula przesunieta")
+ok(S.wymiana ~= nil and S.wymiana.faza == "wkladam", "  wymiana: wkladam")
+timery[2].fn()   -- timeout brania - juz nieaktualny
+ok(S.wymiana ~= nil, "  timeout brania po sukcesie nic nie robi")
+odpalTrigger("sloiki-wkladasz", "> Wkladasz maly zolty grzyb do otwartego szklanego niebieskawego sloika.",
+             { "", "maly zolty grzyb", "szklanego niebieskawego sloika" })
+rowne(S.stanSloika("1").ile, 1, "  'Wkladasz' po wymianie liczy do NOWEGO 1. sloika")
+rowne(S.stanSloika("2").ile, 64, "  ...pelny 2. bez zmian")
+odpalTimery()
+ok(S.wymiana == nil, "  po 3 s wymiana zamknieta")
+-- brak zapasowego sloika: "Wez co?" / "Nie ma tu niczego takiego." / timeout
+local brakLazik = 0
+wl.lazik = { brakSloika = function() brakLazik = brakLazik + 1 end }
+wyczysc(); timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+timery[1].fn()
+rowne(wyslane[#wyslane], "wez sloik z plecaka", "brak zapasu: wyslano wez sloik z plecaka")
+wyczysc()
+odpalTrigger("sloiki-niezrozumiane", "> Wez co?", { "", "Wez co" })
+ok(S.wymiana == nil and tekstEkranu():find("nie mam nowego sloika", 1, true) ~= nil, "  'Wez co?' -> nie mam nowego sloika, ziolo zostaje w rekach")
+rowne(brakLazik, 1, "  ...lazik powiadomiony (stop)")
+S.stanSloika("1").pelny = 0
+wyczysc(); timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+timery[1].fn(); wyczysc()
+odpalTrigger("sloiki-nie-ma", "Nie ma tu niczego takiego.", { "" })
+ok(S.wymiana == nil and tekstEkranu():find("Nie ma tu niczego takiego", 1, true) ~= nil, "  'Nie ma tu niczego takiego.' -> brak sloika")
+wyczysc(); timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+timery[1].fn(); wyczysc()
+timery[2].fn()
+ok(S.wymiana == nil and tekstEkranu():find("nie oddal sloika w 5 s", 1, true) ~= nil, "  cisza 5 s -> brak sloika (timeout)")
+rowne(brakLazik, 3, "  lazik powiadomiony 3x")
+-- gra zajeta na "wez sloik" (reczne /slo;szukaj): ponowienie po 6 s, po 3 probach brak
+S.stanSloika("1").pelny = 0
+wyczysc(); timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+timery[1].fn(); wyczysc()
+odpalTrigger("sloiki-zajety", "W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.", { "" })
+ok(S.wymiana ~= nil and S.wymiana.czekaPonowka and tekstEkranu():find("ponowie za 6 s", 1, true) ~= nil, "'zajety' na wez sloik: ponowienie za 6 s")
+timery[2].fn()   -- timeout pierwszej proby - zawieszony, bo czeka ponowka
+ok(S.wymiana ~= nil, "  timeout pierwszej proby nie konczy wymiany (czeka ponowka)")
+wyczysc()
+timery[3].fn()   -- ponowka
+rowne(wyslane[#wyslane], "wez sloik z plecaka", "  po 6 s znowu 'wez sloik z plecaka'")
+odpalTrigger("sloiki-wyjete", "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego mocnego plecaka.",
+             { "", "zamkniety szklany niebieskawy sloik", "skorzanego mocnego plecaka" })
+ok(S.wymiana ~= nil and S.wymiana.faza == "wkladam", "  ...i wymiana idzie dalej")
+S.wymiana = nil
+-- sloiki nowy wyl: po pelnym nic nie wysyla
+S.komenda("nowy wyl")
+ok(not S.ust.nowy, "sloiki nowy wyl")
+wyczysc(); timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+rowne(#timery, 0, "  po pelnym bez wymiany: zadnego timera")
+ok(S.wymiana == nil, "  ...i bez wymiany")
+S.komenda("nowy wl")
+ok(S.ust.nowy, "sloiki nowy wl")
+wl.lazik = nil
+-- zatruta pojemnosc (21.09: 2101 g z licznika dwoch sloikow) nie jest uczona
+local st1 = S.stanSloika("1")
+st1.gramy = 1396; st1.pewny = 1; S.stan:zapisz(st1)
+S.wymiana = nil; timery = {}
+S.pelny("Wlosiasty lisc", "szklanego niebieskawego sloika")
+rowne(S.stanSloika("1").limit, 0, "pelny przy 1396 g (ponad LIMIT_G_MAX 1000): NIE uczy pojemnosci")
+S.wymiana = nil
+S.usunRegule("jemiola")
+
 print("")
 if #failures > 0 then
   print("BLEDY (" .. #failures .. "):")

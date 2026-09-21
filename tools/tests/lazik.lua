@@ -126,15 +126,18 @@ local function linia(tekst)
   for _, t in ipairs(zarejestrowane) do
     for _, p in ipairs(t.patterns or {}) do
       local wz = p[2]
-      local wynik = wl.pasuje("regex", wz, tekst)
+      local tk = tekst
+      local wynik = wl.pasuje("regex", wz, tk)
       if wynik == nil then
-        wz = wz:gsub("%(%?![^)]*%)", "")
-        wynik = wl.pasuje("regex", wz, tekst)
-        if wynik and tekst:find("^[> ]*Znajdujesz sie") then wynik = false end
+        -- poza podzbiorem zaslepki: lookahead (?!...), \t?, \w+ - uproszczone
+        wz = wz:gsub("%(%?![^)]*%)", ""):gsub("\\t%?", ""):gsub("\\w%+", "[a-z]+")
+        tk = tk:gsub("^([> ]*)\t", "%1")
+        wynik = wl.pasuje("regex", wz, tk)
+        if wynik and tk:find("^[> ]*Znajdujesz sie") then wynik = false end
       end
       if wynik == true then
-        local m = rex_pcre.new(wz):match(tekst) or {}
-        _G.matches = { tekst, unpack(m) }
+        local m = rex_pcre.new(wz):match(tk) or {}
+        _G.matches = { tk, unpack(m) }
         t.code()
         break
       end
@@ -939,6 +942,61 @@ rowne(ostatnie(), "szukaj ziol", "  ...i szuka")
 L.stop()
 
 -- ===========================================================================
+print("\n-- pelny sloik w przebiegu: sloiki biora nowy z plecaka, lazik czeka (log 21.09.2026) --")
+-- ===========================================================================
+Sl.komenda("auto wl"); Sl.komenda("nowy wl")
+Sl.wymiana = nil
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+tyknij(3)
+linia("Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc malego zoltego grzyba.")
+tyknij(0.15)
+linia("Starannie oceniasz malego zoltego grzyba.")
+linia("Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo.")
+tyknij(0.4)
+rowne(ostatnie(), "zamknij sloik", "  sloiki: otworz / wloz / zamknij")
+linia("Otwierasz szklany niebieskawy sloik.")
+linia("> \tMaly zolty grzyb jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika.")
+ok(Sl.wymiana ~= nil and Sl.wymiana.faza == "biore", "  'zbyt ciezki' -> sloiki: wymiana w toku")
+ok(tekstEkranu():find("sloiki biora nowy z plecaka, czekam", 1, true) ~= nil, "  lazik: czekam")
+linia("> Zamykasz szklany niebieskawy sloik.")
+tyknij(0.35)
+rowne(ostatnie(), "wez sloik z plecaka", "  po 0,3 s sloiki wyslaly 'wez sloik z plecaka'")
+tyknij(1.0)
+rowne(ostatnie(), "wez sloik z plecaka", "  1,3 s po pelnym: lazik NIE wyslal 'szukaj' (czeka na wymiane)")
+linia("Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego mocnego plecaka.")
+ok(wyslane[#wyslane - 2] == "otworz sloik" and wyslane[#wyslane - 1] == "wloz ziola do sloika" and ostatnie() == "zamknij sloik",
+   "  po 'Bierzesz ... sloik z ... plecaka': otworz / wloz ziola / zamknij  (" .. table.concat(wyslane, " | ") .. ")")
+linia("Otwierasz szklany niebieskawy sloik.")
+linia("> Wkladasz malego zoltego grzyba do otwartego szklanego niebieskawego sloika.")
+linia("> Zamykasz szklany niebieskawy sloik.")
+rowne(Sl.stanSloika("1").ile, 1, "  licznik nowego 1. sloika: 1 ziolo")
+tyknij(0.8)
+rowne(ostatnie(), "zamknij sloik", "  0,8 s po wlozeniu: wymiana jeszcze otwarta (3 s) - lazik czeka")
+tyknij(3.0)
+rowne(ostatnie(), "szukaj ziol", "  po zamknieciu wymiany: szukaj dalej")
+ok(L.stan.aktywny and L.stan.szukanie.znaleziska == 1, "  lazik zyje, znalezisko policzone")
+L.stop()
+-- brak zapasowego sloika: lazik staje
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+tyknij(3)
+linia("Znajdujesz wlosiasty lisc.")
+tyknij(0.15)
+linia("Starannie oceniasz wlosiasty lisc.")
+linia("Wiesz jak rozpoznac, i umiesz znalezc, wiesz gdzie i kiedy rosnie to ziolo.")
+tyknij(0.4)
+linia("Otwierasz szklany niebieskawy sloik.")
+linia("> \tWlosiasty lisc jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika.")
+linia("> Zamykasz szklany niebieskawy sloik.")
+tyknij(0.35)
+rowne(ostatnie(), "wez sloik z plecaka", "  brak zapasu: wyslano 'wez sloik z plecaka'")
+linia("Nie ma tu niczego takiego.")
+ok(not L.stan.aktywny and L.stan.powod:find("brak zapasowego sloika", 1, true) ~= nil, "  'Nie ma tu niczego takiego.' -> lazik STOP: brak zapasowego sloika")
+ok(Sl.wymiana == nil, "  ...wymiana zamknieta")
+Sl.komenda("auto wyl")
+
+-- ===========================================================================
 print("\n-- karty: lazik, lazik mapa, wl lazik --")
 -- ===========================================================================
 for _, k in ipairs({ "^lazik$", "^wl lazik$" }) do
@@ -994,11 +1052,14 @@ do  -- wzorzec z \t i \w+ jest poza zaslepka PCRE (sprawdza go sprawdz_wzorce.py
   local kod
   for _, t in ipairs(zarejestrowane) do if t.name == "lazik-sloik-pelny" then kod = t.code end end
   L.stan.aktywny = true; wyczysc()
+  L.licznik.pelnychSloikow = 0
+  wl.sloiki.ust.nowy = false
   _G.line = "\tWlosiasty lisc jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika."
   _G.matches = { _G.line, "Wlosiasty lisc", "szklanego niebieskawego sloika" }
   kod(); kod()
   L.stan.aktywny = false
-  ok(tekstEkranu():find("sloik pelny", 1, true) ~= nil, "pelny sloik: ostrzezenie dla chodzacego")
+  wl.sloiki.ust.nowy = true
+  ok(tekstEkranu():find("sloik pelny", 1, true) ~= nil, "pelny sloik (sloiki nowy wyl): ostrzezenie dla chodzacego")
   ok(select(2, tekstEkranu():gsub("sloik pelny", "")) == 1, "  ...tylko raz")
 end
 

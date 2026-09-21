@@ -432,6 +432,22 @@ rzeczy:
    słoika dawał 19.09 „441 g" (zmierzone naprawdę: ok. 66 ziół, ok. 680 g).
    Słoik schowany do plecaka (`wloz sloik do plecaka`) przesuwa numerację:
    liczniki przesuwają się razem z nim (dawny drugi jest teraz pierwszy).
+   Słoik **wyjęty** z plecaka staje się **pierwszy** (tak działa gra —
+   21.09 po `wez sloik z plecaka` komenda `otworz sloik` otwierała nowy),
+   więc liczniki i numerowane reguły przesuwają się w górę (dawny 1. jest
+   2.; reguła na pełny słoik przechodzi na nowy 1., inne +1 — moduł wypisuje,
+   co zmienił). Licznik nowego jest „niepewny" (nie wiem, czy słoik z plecaka
+   był pusty) — `ob sloik` przelicza.
+4. **Nowy słoik po pełnym** (od 21.09). Gdy gra odpowie „X jest zbyt
+   ciezki i nie wejdzie do sloika", moduł sam wysyła `wez sloik z plecaka`
+   (tak jak Ty), a po „Bierzesz zamkniety … sloik z … plecaka" —
+   `otworz sloik; wloz ziola do sloika; zamknij sloik` (wszystko, co masz
+   w rękach, do nowego). Gdy w plecaku nie ma zapasowego słoika („Wez co?",
+   „Nie ma tu niczego takiego." albo cisza 5 s), mówi o tym, a łazik staje.
+   Gdy gra jest zajęta (Twoje `/slo;szukaj` — szukanie już trwa), ponawia
+   po 6 s, do trzech razy. Wyłączanie: `sloiki nowy wyl`. **Pojemność**
+   z bazy większa niż 1000 g jest odrzucana przy ładowaniu — 21.09 ręczne
+   zmiany słoika bez przesunięcia licznika „nauczyły" 2101 g.
 
 **Jak nazywać słoiki.** Gra rozróżnia je po kolorze albo kolejności. W sklepie
 z ekwipunkiem w Aer-morkir są słoiki **niebieskawe, czerwonawe i zielonkawe**
@@ -447,6 +463,7 @@ kolejność zmienia się, gdy schowasz słoik do plecaka.
 | `sloiki regula reszta = [słoik]` | wszystko bez własnej reguły — do tego słoika (bez tej reguły: do pierwszego) |
 | `sloiki regula usun [gatunek]` | zdejmij regułę |
 | `sloiki auto wl` / `wyl` | chowanie po znalezisku (domyślnie wyłączone) |
+| `sloiki nowy wl` / `wyl` | po pełnym słoiku sam bierze następny z plecaka i wkłada zioła z rąk (domyślnie **włączone**) |
 | `sloiki przesyp [co] z [nr] do [nr]` | `[co]`: gatunek (`kwiat paproci`), nazwa z gry, `wszystko` albo `reszta` (= wszystko poza gatunkami, które mają regułę na słoik źródłowy); `[nr]` to **numer 1–8** (jak w `ob drugi sloik`) albo kolor — **nie litery** `A`/`B` (wpisane dosłownie szły do gry jako `otworz b sloik`; teraz zestaw je odrzuca) |
 | `sloiki wyzeruj [nr]` | wyzeruj licznik (np. po sprzedaży) |
 | `sloiki biezacy [nr]` | do którego słoika liczyć, gdy gra pisze tylko „sloik" (moduł sam ustawia go po każdym chowaniu) |

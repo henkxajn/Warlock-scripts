@@ -135,6 +135,7 @@ L.SZUKANIE_S = 30.0       -- brak wyniku po przyjeciu = ponow (w logach 0/987 be
 L.CISZA_S = 0.7           -- po znalezisku: tyle ciszy po ostatniej linii gry (ocen 0,1 s, sloiki 0,5 s)
 L.PO_ZNALEZISKU_MIN_S = 1.2
 L.PO_ZNALEZISKU_MAX_S = 8.0
+L.WYMIANA_SLOIKA_S = 20.0  -- po "zbyt ciezki": sloiki biora nowy sloik z plecaka - tyle najwyzej na to czekamy
 L.ZAJETY_S = 3.0          -- "W tej chwili wykonujesz inna czynnosc" -> ponow po (gra jest w czynnosci czasowej)
 L.ZAJETY_MAX_S = 60       -- tyle lacznie czekamy na zajeta gre przy szukaniu (odstep rosnie: 3, 6, 12, 24 s), potem stop
 L.ODSTEP_S = 0.3          -- odstep miedzy kolejnymi krokami
@@ -910,9 +911,11 @@ function L.poCiszy()
   local S = L.stan
   if not S.aktywny or S.faza ~= "po-znalezisku" then return end
   if not S.minMinela and timery["maks"] then return end   -- timer "min" zawola jeszcze raz
-  -- sloiki dopiero maja wyslac komendy? poczekaj jeszcze chwile
+  -- sloiki dopiero maja wyslac komendy albo biora nowy sloik z plecaka
+  -- (S.wymiana)? poczekaj jeszcze chwile - "szukaj" w trakcie tego
+  -- zgubiloby ich komendy
   local Sl = rawget(wl, "sloiki")
-  if Sl and Sl.czekaWysylka and timery["maks"] then
+  if Sl and (Sl.czekaWysylka or Sl.wymiana) and timery["maks"] then
     L.zaplanuj("cisza", L.CISZA_S, L.poCiszy)
     return
   end
@@ -1216,6 +1219,12 @@ function L.atakNaKogos(kogo)
   end
   if not nasz then return false end
   return L.walka("atak na najemnika: " .. tostring(kogo))
+end
+
+-- Sloiki (S.wymianaNieudana): po pelnym sloiku nie bylo zapasowego w plecaku.
+function L.brakSloika(powod)
+  if not L.stan.aktywny then return false end
+  return L.zatrzymaj("brak zapasowego sloika w plecaku - ziolo w rekach (" .. tostring(powod) .. "); wloz sloiki do plecaka i 'lazik start'")
 end
 
 function L.walka(linia)
@@ -1731,11 +1740,17 @@ trigger{
   patterns = { { "regex", "^[> ]*\\t?(.+) jest zbyt ciezk\\w+ i nie wejdzie do otwartego (.+ sloika)\\.$" } },
   sample = "Wlosiasty lisc jest zbyt ciezki i nie wejdzie do otwartego szklanego niebieskawego sloika.",
   code = function()
-    if L.stan.aktywny then
-      L.licznik.pelnychSloikow = (L.licznik.pelnychSloikow or 0) + 1
-      if L.licznik.pelnychSloikow <= 1 then
-        info(W.kz("uwaga") .. "sloik pelny - ziolo zostalo w rekach (sloiki regula ... = 2 przenosi do drugiego)<reset>")
-      end
+    local S = L.stan
+    if not S.aktywny then return end
+    L.licznik.pelnychSloikow = (L.licznik.pelnychSloikow or 0) + 1
+    local Sl = rawget(wl, "sloiki")
+    if Sl and Sl.ust and Sl.ust.nowy then
+      -- sloiki wysla "wez sloik z plecaka" i wloza ziola z rak do nowego;
+      -- dajemy im na to czas, zanim wyslemy kolejne "szukaj"
+      if S.faza == "po-znalezisku" then L.zaplanuj("maks", L.WYMIANA_SLOIKA_S, L.poCiszy) end
+      cicho("sloik pelny - sloiki biora nowy z plecaka, czekam")
+    elseif L.licznik.pelnychSloikow <= 1 then
+      info(W.kz("uwaga") .. "sloik pelny - ziolo zostalo w rekach (sloiki nowy wl = sam wezmie nastepny z plecaka)<reset>")
     end
   end,
 }
