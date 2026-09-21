@@ -909,8 +909,23 @@ function S.sloikSchowany()
       stan:usun{ sloik = tostring(n) }
     end
   end
+  -- reguly numerowane ida w dol razem ze sloikami (21.09.2026: po czterech
+  -- wymianach "jemiola -> 6.", a po sprzedazy i schowaniu pustych sloik
+  -- jemioly byl juz 2. - regula zostala na 6.). Regula na 1. zostaje na 1.
+  -- (schowany sloik znika, jego numer dostaje nastepny).
+  local zmiany = {}
+  for _, r in ipairs(reguly:wszystko()) do
+    local n = tonumber(r.sloik)
+    if n and n > 1 then
+      reguly:zapisz{ gatunek = r.gatunek, sloik = tostring(n - 1) }
+      zmiany[#zmiany + 1] = (r.gatunek == "*" and "reszta" or S.nazwaGatunku(r.gatunek)) .. " -> " .. (n - 1) .. "."
+    end
+  end
+  local b = tonumber(S.biezacy)
+  if b and b > 1 then S.biezacy = tostring(b - 1); ustaw("biezacy", S.biezacy) end
   S.licznik.przesuniec = (S.licznik.przesuniec or 0) + 1
-  info(W.kz("drugoplan") .. "sloik schowany do plecaka - liczniki przesuniete (dawny 2. jest teraz 1.)<reset>")
+  info(W.kz("drugoplan") .. "sloik schowany do plecaka - liczniki przesuniete (dawny 2. jest teraz 1.)"
+       .. (#zmiany > 0 and ("; reguly: " .. table.concat(zmiany, ", ")) or "") .. "<reset>")
   return maks
 end
 

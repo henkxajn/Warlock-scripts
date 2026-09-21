@@ -120,6 +120,9 @@ K.progi = {
   fazaMaxOdchS = 90,       -- pomiar slonca dalej niz 90 s od pelnej godziny gry - nie stroi zegara
   fazaKorektaS = 15,       -- mediana odchylek powyzej tylu sekund przesuwa kotwice
   fazaPomiarow = 24,       -- ile ostatnich pomiarow trzymac
+  granicaKsiezycaH = 2,    -- obserwacja ksiezyca blizej niz tyle godzin gry od polnocy pasuje tez do dnia obok (zegar moze byc o tyle rozjechany)
+  przeskokMaxS = 15 * 60,  -- dwa "ob ksiezyc" o roznych fazach nie dalej niz tyle realnie = pomiar polnocy gry
+  przeskokMaxKorektaS = 30 * 60, -- najwiekszy przesuw zegara z takiego pomiaru (dalej to nie ten sam dzien)
   pasekS = 30,             -- odswiezanie paska
   autoMinDomyslne = 10,    -- "kalendarz auto" bez liczby
 }
@@ -155,6 +158,7 @@ end
 local function ustaw(klucz, wartosc)
   ustawienia:zapisz{ klucz = klucz, wartosc = tostring(wartosc) }
 end
+K.ustawieniaDb, K.obserwacjeDb = ustawienia, obserwacje   -- do testow i diagnostyki
 
 -- ===========================================================================
 -- Zegar
@@ -196,6 +200,7 @@ local function wczytajKotwice()
 end
 local function zapiszKotwice()
   ustaw("kotwica_unix", K.kotwica.unix); ustaw("kotwica_rok", K.kotwica.rok); ustaw("kotwica_doy", K.kotwica.doy)
+  ustaw("kotwica_zapis", teraz())   -- kiedy zegar byl ostatnio ruszany (do samonaprawy z bazy przy ladowaniu)
 end
 
 -- Poczatek (czas realny) doby o danym numerze absolutnym.
@@ -335,9 +340,20 @@ function K.faza(abs, model)
 end
 
 -- Czy model (okres, nowDoy) zgadza sie ze WSZYSTKIMI obserwacjami.
+-- Obserwacja tuz przy polnocy gry (o.godzina blizej niz progi.granicaKsiezycaH
+-- od 0:00) moze nalezec do dnia obok - zegar bywa o kilka minut rozjechany
+-- (21.09.2026: "kalendarz ustaw 07:00" z rozmytego "czas" przesunal zegar
+-- o godzine gry do przodu; "przed pelnia" o 00:15 wg modulu bylo naprawde
+-- o 23:15 dnia poprzedniego i wyrzucilo WSZYSTKIE modele).
 function K.zgodny(model, obs)
   for _, o in ipairs(obs or K.obserwacje) do
-    if K.FAZA_INDEKS[o.faza] and K.faza(o.abs, model) ~= o.faza then return false end
+    if K.FAZA_INDEKS[o.faza] and K.faza(o.abs, model) ~= o.faza then
+      local h = tonumber(o.godzina)
+      local obok = nil
+      if h and h < K.progi.granicaKsiezycaH then obok = o.abs - 1
+      elseif h and h > 24 - K.progi.granicaKsiezycaH then obok = o.abs + 1 end
+      if not (obok and K.faza(obok, model) == o.faza) then return false end
+    end
   end
   return true
 end
@@ -512,9 +528,13 @@ end
 --   Slonce chowa sie za horyzontem. Swiat pograza sie powoli w mroku nocy.
 --   Slonce powoli i majestatycznie wylania sie zza horyzontu, zalewajac swiat powodzia swiatla.
 --   Slonce powoli wychyla sie nad horyzont, zalewajac okolice swym bezlitosnym blaskiem. (pustynia)
+--   Slonce, polyskujac czerwienia, zachodzi. Las okrywa sie cieplym, grajacym glosami owadow i ptakow mrokiem. (las - BEZ slowa "horyzont")
+--   Slonce wznosi sie nad horyzontem, jasne promienie przebijaja sie przez korony, rozswietlajac las. (las)
 function K.rozbiorSlonca(linia)
   local n = txt.norm(linia or "")
-  if not n:find("slonce") or not n:find("horyzont") then return nil end
+  if not n:find("slonce") then return nil end
+  if n:find("polyskujac czerwienia, zachodzi") then return "zachod" end
+  if not n:find("horyzont") then return nil end
   if n:find("chowa sie za horyzontem") or n:find("znika za horyzontem") or n:find("zachodzi") then return "zachod" end
   if n:find("wylania sie zza horyzontu") or n:find("wychyla sie nad horyzont") or n:find("wznosi sie nad horyzontem") or n:find("wschodzi") then return "wschod" end
   return nil
@@ -777,20 +797,58 @@ function K.ustawGodzine(godzina, minuta, t)
   return przes
 end
 
+-- Dwa "ob ksiezyc" o ROZNYCH fazach blisko siebie (do progi.przeskokMaxS)
+-- to pomiar polnocy gry: faza zmienia sie o 00:00, wiec polnoc lezy miedzy
+-- nimi. Gdy model przewiduje wlasnie te zmiane fazy na najblizszej polnocy,
+-- a jego polnoc wypada poza przedzialem - przestawia kotwice na srodek
+-- przedzialu. 21.09.2026: 17:29:33 "przed pelnia", 17:31:13 "pelnia";
+-- modul mial polnoc o 17:25:30 (po recznym "ustaw") - poprawka +4 min 53 s.
+-- Zwraca przesuniecie w sekundach albo nil.
+function K.poPrzeskokuFazy(poprzednia, faza, t)
+  if not poprzednia or poprzednia.faza == faza then return nil end
+  if (t - poprzednia.czas) > K.progi.przeskokMaxS then return nil end
+  local srodek = (poprzednia.czas + t) / 2
+  local g = K.czasGry(srodek)
+  local polnoc = g.sekundyDoby < K.DOBA_S / 2 and g.startDoby or (g.startDoby + K.DOBA_S)
+  local absPo = g.sekundyDoby < K.DOBA_S / 2 and g.abs or (g.abs + 1)
+  if K.faza(absPo - 1) ~= poprzednia.faza or K.faza(absPo) ~= faza then return nil end
+  local przes = srodek - polnoc
+  if math.abs(przes) <= K.progi.fazaKorektaS or math.abs(przes) > K.progi.przeskokMaxKorektaS then return nil end
+  K.kotwica.unix = K.kotwica.unix + przes
+  zapiszKotwice()
+  K.zerujPomiary()
+  K.licznik.korektFazy = K.licznik.korektFazy + 1
+  -- obserwacje z ostatniej godziny (ten sam zegar): dzien i godzina wg poprawionego
+  for _, o in ipairs(K.obserwacje) do
+    if o.czas and o.czas >= t - 3600 then
+      local og = K.czasGry(o.czas)
+      o.abs, o.godzina = og.abs, og.godzina + og.minuta / 60
+    end
+  end
+  potwierdz("polnoc z przeskoku fazy ksiezyca", t)
+  info(string.format("polnoc gry zmierzona z przeskoku fazy ksiezyca (%s -> %s miedzy %s a %s): zegar przesuniety o %+d min %02d s",
+       poprzednia.faza, faza, os.date("%H:%M:%S", poprzednia.czas), os.date("%H:%M:%S", t),
+       math.floor(math.abs(przes) / 60) * (przes < 0 and -1 or 1), math.floor(math.abs(przes) % 60)))
+  return przes
+end
+
 -- Ksiezyc: obserwacja fazy -> baza, przeliczenie modeli, alarm przy pelni.
 function K.poKsiezycu(faza, linia, t)
   t = t or teraz()
   if faza == "niewidoczny" then return "niewidoczny" end
   K.licznik.ksiezyc = K.licznik.ksiezyc + 1
+  local poprzednia = K.ostatniKsiezyc
+  K.ostatniKsiezyc = { faza = faza, czas = t }
+  local przes = K.poPrzeskokuFazy(poprzednia, faza, t)
   local g = K.zapiszObserwacje("ksiezyc", faza, linia, t)
   local juz = false
   for _, o in ipairs(K.obserwacje) do
     if o.abs == g.abs and o.faza == faza then juz = true end
   end
-  if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = g.abs, faza = faza, zrodlo = "gra", czas = t } end
+  if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = g.abs, faza = faza, zrodlo = "gra", czas = t, godzina = g.godzina + g.minuta / 60 } end
   local przewidywana = K.faza(g.abs)
   local model, zgodne = K.wybierzModel()
-  local wynik = { faza = faza, przewidywana = przewidywana, modeli = #zgodne }
+  local wynik = { faza = faza, przewidywana = przewidywana, modeli = #zgodne, przesuniecie = przes }
   if #zgodne == 0 then
     wynik.sprzeczne = true
     info("ksiezyc: " .. faza .. " - ZADEN model nie pasuje do wszystkich obserwacji; zostawiam poprzedni ("
@@ -1038,6 +1096,11 @@ function K.podpowiedzKwiatu(polozenie, t)
   t = t or teraz()
   local p = K.pelnia(t)
   if not (t >= p.od and t < p["do"]) then return nil end
+  -- gra przed chwila powiedziala, ze to jeszcze NIE pelnia ("zblizajacy sie
+  -- do pelni") - jej slowo jest wazniejsze niz model (21.09: zegar o 5 min
+  -- z przodu, podpowiedz "w pelni nad horyzontem" 5 min za wczesnie)
+  local o = K.ostatniKsiezyc
+  if o and o.faza ~= "pelnia" and (t - o.czas) <= 60 then return nil end
   local okno, nastepne = K.oknoTeraz(t)
   local tekst, klucz
   if polozenie == "za horyzontem" then
@@ -1255,14 +1318,38 @@ local function wczytajObserwacje()
       if w.rodzaj == "ksiezyc" and K.FAZA_INDEKS[w.wartosc] then
         local juz = false
         for _, o in ipairs(K.obserwacje) do if o.abs == abs and o.faza == w.wartosc then juz = true end end
-        if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = abs, faza = w.wartosc, zrodlo = "gra", czas = tonumber(w.czas) } end
+        if not juz then K.obserwacje[#K.obserwacje + 1] = { abs = abs, faza = w.wartosc, zrodlo = "gra", czas = tonumber(w.czas), godzina = tonumber(w.godzina) } end
       elseif w.rodzaj == "sezon" then
         K.sezony[#K.sezony + 1] = { abs = abs, sezon = w.wartosc }
       end
     end
   end
+  -- Samonaprawa zegara z bazy: ostatni przeskok fazy ksiezyca (dwa "ob
+  -- ksiezyc" o roznych fazach blisko siebie) zapisany PO ostatnim ruszeniu
+  -- kotwicy to pomiar polnocy, ktorego kotwica z bazy moze jeszcze nie znac
+  -- (21.09.2026: reczne "ustaw" o 16:00, przeskok o 17:30 - po reload zegar
+  -- bylby znow 5 min z przodu).
+  if ok and type(wiersze) == "table" then
+    local zapis = tonumber(ust("kotwica_zapis")) or 0
+    local ksiezycowe = {}
+    for _, w in ipairs(wiersze) do
+      if w.rodzaj == "ksiezyc" and K.FAZA_INDEKS[w.wartosc] and tonumber(w.czas) then
+        ksiezycowe[#ksiezycowe + 1] = { faza = w.wartosc, czas = tonumber(w.czas) }
+      end
+    end
+    table.sort(ksiezycowe, function(a, b) return a.czas < b.czas end)
+    for i = #ksiezycowe, 2, -1 do
+      local a, b = ksiezycowe[i - 1], ksiezycowe[i]
+      if b.czas <= zapis then break end
+      if a.faza ~= b.faza and (b.czas - a.czas) <= K.progi.przeskokMaxS then
+        local przes = K.poPrzeskokuFazy(a, b.faza, b.czas)
+        if przes then K.stan.samonaprawa = { przes = przes, czas = b.czas }; break end
+      end
+    end
+  end
   K.wybierzModel()
 end
+K.wczytajObserwacje = wczytajObserwacje
 
 local function zapomnijTimer(id)
   local lista = wl.ids and wl.ids.timers
@@ -1692,6 +1779,11 @@ wl.komenda{
     local przes = K.ustawGodzine(hh, mm)
     info(string.format("godzina gry ustawiona na %02d:%02d (zegar przesuniety o %+d min); pelnia: %s",
       hh, mm, math.floor(przes / 60 + 0.5), K.dataRealna(K.pelnia().od)))
+    if math.abs(przes) >= 2 * K.MINUTA_S then
+      info(W.k("drugoplan") .. "uwaga: odpowiedz na 'czas' jest rozmyta (tuz po wschodzie gra mowi \"miedzy piata a siodma\", "
+           .. "a jest ok. 06:00) - zegar sam sie stroi ze wschodow/zachodow i z przeskoku fazy ksiezyca; "
+           .. "'kalendarz ustaw' tylko po restarcie serwera<reset>")
+    end
     K.rysujPasek()
   end,
 }

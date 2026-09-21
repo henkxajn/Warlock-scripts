@@ -1014,6 +1014,37 @@ trafia do właściwego słoika po wymianie).
 **Do zrobienia przy zamkniętym Mudlecie:** wyłączyć oba „Lazik zielarz"
 w profilu (`tools/profil_wylacz_przejete.py` — lista już zmieniona).
 
+## 2t. Pełnia 21.09: „coś poszło nie tak w obliczeniach" (21.09.2026)
+
+**Zgłoszone:** log `2026-09-21#10-05-53` — „nowe logi zielnikowe i księżyc,
+coś poszło nie tak w obliczeniach kolejnej pełni".
+
+**Co się stało (z `Database_wlkalendarz.db`, czasy realne):** model 28 dni
+przewidział pełnię DOY 140 na 17:30 CEST; o 16:00 użytkownik wpisał
+`kalendarz ustaw 07:00` po odpowiedzi „między piątą a siódmą" tuż po
+wschodzie (było ~06:00, moduł miał 06:06 — miał rację) → zegar +1 h gry
+(+4,5 min realnie), północ modułu 17:25:30; o 17:25 ramka „PEŁNIA TERAZ";
+`ob ksiezyc` o 17:27 i 17:29 „przed pełnią" zapisane jako DOY 140 → „ZADEN
+model nie pasuje"; o 17:31:13 „w pełni", kwiaty paproci od 17:31:39. Czyli
+**przewidywanie było dobre co do 5 min**, zepsuł je ręczny `ustaw`.
+Dodatkowo leśny zachód (linia 21588) nie został zapisany — `K.rozbiorSlonca`
+wymagał słowa „horyzont", którego leśne zdanie nie ma (4 zachody w logach).
+
+**Zrobione (`modules/kalendarz.lua`):** (1) `K.zgodny`: obserwacja księżyca
+< `granicaKsiezycaH` = 2 h gry od północy pasuje też do dnia obok;
+(2) `K.poPrzeskokuFazy`: dwa `ob ksiezyc` o różnych fazach ≤ 15 min realnie
+= pomiar północy (środek przedziału), gdy model przewiduje tę zmianę na
+najbliższej północy — kotwica przesuwana (≤ 30 min), obserwacje z ostatniej
+godziny przepisane; (3) przy ładowaniu ostatni przeskok z bazy nowszy niż
+`kotwica_zapis` naprawia kotwicę (samonaprawa po `reload`); (4) `rozbiorSlonca`
+zna leśny zachód bez „horyzontu"; (5) podpowiedź „w pełni nad horyzontem —
+SZUKAJ PAPROTKI" milczy, gdy gra przed chwilą powiedziała „przed pełnią";
+(6) `kalendarz ustaw` ostrzega o rozmytym `czas`. Testy: kalendarz 277.
+Słoiki: reguły numerowane idą w dół przy chowaniu (`jemiola 6 → …`), 197.
+**Do sprawdzenia:** po `reload` `kalendarz` powinien pokazać północ gry
+o 17:30 (samonaprawa z bazy), pełnię do 22.09 01:30; następna pełnia DOY 168–171 = **24.09 01:30 – 09:30**
+(28 dób gry × 2 h = 56 h po tej; o ile serwer nie stanie — `kalendarz` pokaże).
+
 ## 2j. Zielnik (15.09.2026)
 
 **Problem zgłoszony:** „rzadko wyłapuje nazwy ziół i muszę ręcznie

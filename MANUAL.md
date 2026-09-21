@@ -432,6 +432,9 @@ rzeczy:
    słoika dawał 19.09 „441 g" (zmierzone naprawdę: ok. 66 ziół, ok. 680 g).
    Słoik schowany do plecaka (`wloz sloik do plecaka`) przesuwa numerację:
    liczniki przesuwają się razem z nim (dawny drugi jest teraz pierwszy).
+   Przy chowaniu przesuwają się też reguły numerowane (`jemiola = 3` →
+   `2`; reguła na 1. zostaje) — bez tego po czterech wymianach słoika reguła
+   wskazywała 6., a słoik był już 2. (log 21.09).
    Słoik **wyjęty** z plecaka staje się **pierwszy** (tak działa gra —
    21.09 po `wez sloik z plecaka` komenda `otworz sloik` otwierała nowy),
    więc liczniki i numerowane reguły przesuwają się w górę (dawny 1. jest
@@ -721,7 +724,7 @@ nie wysyła**.
 | `kalendarz okna` | **okna kwiatu paproci** w tej (albo najbliższej) pełni: które minęło, które trwa, za ile następne |
 | `kalendarz ksiezyc` | wszystkie obserwacje księżyca (z logów i z gry) i modele, które do nich pasują |
 | `kalendarz sync` | wysyła `data`, `czas`, `ob ksiezyc` — zegar i księżyc sprawdzają się z grą |
-| `kalendarz ustaw 12:00` | po restarcie serwera: ustawia godzinę gry ręcznie (dzień zostaje); wystarczy zgrubnie, wschód/zachód dostroi resztę |
+| `kalendarz ustaw 12:00` | **tylko po restarcie serwera**: ustawia godzinę gry ręcznie (dzień zostaje). **Nie ustawiaj z odpowiedzi na `czas`** — jest rozmyta: tuż po wschodzie gra mówi „między piątą a siódmą", a jest ok. 06:00. 21.09 `kalendarz ustaw 07:00` przesunął dobry zegar o godzinę gry do przodu — moduł ogłosił pełnię 5 min za wcześnie i uznał, że żaden model nie pasuje. Zegar stroi się sam: z wschodów/zachodów i z **przeskoku fazy księżyca** (dwa `ob ksiezyc` po obu stronach północy gry — faza zmienia się dokładnie o 00:00, więc to pomiar co do minuty) |
 | `kalendarz auto 10` | co 10 min wysyła `ob ksiezyc` (odpowiedź znika z ekranu); `kalendarz auto wyl` wyłącza. Gdy księżyc jest pod horyzontem albo jesteś w budynku, gra nic nie mówi — to normalne |
 | `kalendarz pasek wl` / `wyl` | jednolinijkowy pasek na dole okna: data, godzina, słońce, księżyc, termin pełni |
 | `wl kalendarz` | diagnostyka: kotwica zegara, pomiary z wschodów/zachodów, liczniki; `wl kalendarz reset` przywraca domyślną kotwicę |
@@ -762,6 +765,14 @@ model twierdził inaczej). Okno pełni to 4 doby gry = 8 godzin realnych.
 - Gdy gra mówi „tarczy slonecznej znikajacej za horyzontem", to jest 20:00 —
   przy rozjeździe zegara kalendarz podpowie od razu `kalendarz ustaw 20:00`
   (19.09 ustawienie 21:00 w tej chwili dało zegar godzinę z przodu).
+- **Pełnia 21.09 (DOY 140–143)**: model przewidział ją co do 5 minut
+  (zapowiedź 17:30, księżyc „w pełni" o 17:31, kwiaty od 17:31). Zamieszanie
+  zrobił ręczny `kalendarz ustaw 07:00` (patrz tabela). Teraz obserwacja
+  księżyca w 2 godziny gry od północy pasuje też do dnia obok, dwa `ob ksiezyc`
+  po obu stronach zmiany fazy same przestawiają zegar (a przy ładowaniu
+  zestawu ostatni taki przeskok z bazy naprawia kotwicę), a leśny zachód
+  („Slonce, polyskujac czerwienia, zachodzi. Las okrywa sie…" — bez słowa
+  „horyzont") wreszcie się liczy.
 
 Zegar po `data` poprawia się teraz **o tyle, ile trzeba** (do początku albo
 końca dnia, który podała gra), a nie o całe doby — 19.09 stara wersja

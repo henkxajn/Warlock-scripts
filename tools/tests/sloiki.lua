@@ -440,11 +440,16 @@ S.biezacy = "2"; S.wlozono("czerwonozloty pozwijany kwiat", "szklanego niebieska
 S.wlozono("czerwonozloty pozwijany kwiat", "szklanego niebieskawego sloika")  -- 2: 2 szt
 S.biezacy = "3"; S.wlozono("rozowy miesisty kwiat", "szklanego niebieskawego sloika")  -- 3: 1 szt
 wyczysc()
+S.ustawRegule("jemiola", "3"); S.ustawRegule("reszta", "1")
 odpalTrigger("sloiki-schowany", "Wkladasz zamkniety szklany niebieskawy sloik do otwartego skorzanego mocnego plecaka.", { "" })
 rowne(S.stanSloika("1").ile, 2, "po schowaniu sloika: licznik 1 = dawny 2 (2 szt)")
 rowne(S.stanSloika("2").ile, 1, "  ...licznik 2 = dawny 3 (1 szt)")
 rowne(S.stan:jeden{ sloik = "3" }, nil, "  ...dawny 3 zniknal")
 ok(tekstEkranu():find("liczniki przesuniete", 1, true) ~= nil, "  ...komunikat")
+rowne(S.regulaDla("jemiola"), "2", "  regula jemiola 3 -> 2 (schowany byl 1., reszta ida w dol)")
+rowne(S.reszta(), "1", "  regula reszta = 1 zostaje na 1.")
+ok(tekstEkranu():find("jemiola -> 2.", 1, true) ~= nil, "  ...komunikat o regule")
+S.usunRegule("jemiola"); S.usunRegule("reszta")
 wyczysc()
 S.wymiana = nil   -- reczne wyjecie, nie nasza wymiana po pelnym
 S.ustawRegule("jemiola", "2")

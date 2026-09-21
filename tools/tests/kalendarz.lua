@@ -312,6 +312,7 @@ for _, o in ipairs(K.obserwacje) do sprzeczne[#sprzeczne + 1] = o end
 sprzeczne[#sprzeczne + 1] = { abs = K.dzienAbs(273, 85), faza = "now" }
 rowne(#K.modele(sprzeczne), 0, "sprzeczna obserwacja -> zero modeli, bez bledu")
 -- obserwacja z gry: pelnia DOY 114 (zgodna z 28 i 29, niezgodna z 27)
+K.licznik.alarmow = 0; K.stan.alarmy = {}   -- alarm "TERAZ" mogl juz pasc przy ladowaniu, gdy test biegnie w realna pelnie
 local wynik = K.poKsiezycu("pelnia", "Na niebosklonie wisi ksiezyc w pelni.", unixCEST(2026, 9, 19, 14, 0, 0))
 ok(wynik and wynik.modeli == 1 and not wynik.sprzeczne and wynik.przewidywana == "pelnia", "pelnia DOY 114 zgodna z modelem")
 rowne(K.ksiezyc.okres, 28, "model roboczy nadal 28")
@@ -660,6 +661,83 @@ for _, s2 in ipairs(wypisane) do
   end
 end
 rowne(zaSzerokie, 0, "  ...zadna linia szersza niz 92 znaki")
+
+-- --- 21.09.2026: pelnia DOY 140 po recznym "ustaw" (baza Database_wlkalendarz.db) ------------
+print("\n-- 21.09.2026: obserwacje przy polnocy, przeskok fazy = pomiar polnocy, lesny zachod --")
+-- zachod w lesie nie ma slowa "horyzont" (4 zachody w logach niezapisane)
+rowne(K.rozbiorSlonca("Slonce, polyskujac czerwienia, zachodzi. Las okrywa sie cieplym, grajacym glosami owadow i ptakow mrokiem."), "zachod",
+      "lesny zachod bez 'horyzontu' -> zachod")
+rowne(K.rozbiorSlonca("Slonce wznosi sie nad horyzontem, jasne promienie przebijaja sie przez korony, rozswietlajac las."), "wschod",
+      "lesny wschod -> wschod")
+rowne(K.rozbiorSlonca("Slonce na krotko chowa sie za chmurami."), nil, "'chowa sie za chmurami' to nie zachod")
+-- zegar jak po "kalendarz ustaw 07:00" z 16:00 CEST: polnoc DOY 140 o 17:25:30 CEST (naprawde ~17:30:23)
+K.kotwica = { unix = unixCEST(2026, 9, 21, 17, 25, 30), rok = 273, doy = 140 }
+K.ksiezyc = { okres = 28, nowDoy = 70 }
+K.ostatniKsiezyc = nil
+K.stan.alarmy = {}
+local obsPrzed = #K.obserwacje
+local w1 = K.poKsiezycu("przed pelnia", "Na niebosklonie, nad poludniowo-zachodnim horyzontem, wisi ksiezyc, zblizajacy sie wlasnie do pelni.", unixCEST(2026, 9, 21, 17, 16, 28))
+ok(w1.modeli >= 1 and not w1.sprzeczne, "17:16 'przed pelnia' (DOY 139 22:06): modele zgodne")
+local w2 = K.poKsiezycu("przed pelnia", "Na niebosklonie, tuz nad zachodnim horyzontem, wisi ksiezyc, zblizajacy sie wlasnie do pelni.", unixCEST(2026, 9, 21, 17, 27, 16))
+rowne(K.czasGry(unixCEST(2026, 9, 21, 17, 27, 16)).doy, 140, "  17:27 wg (rozjechanego) zegara to juz DOY 140")
+ok(w2.modeli >= 1 and not w2.sprzeczne, "17:27 'przed pelnia' kwadrans po 'polnocy' modelu: modele NADAL zgodne (tolerancja przy polnocy)")
+rowne(K.ksiezyc.okres, 28, "  ...model roboczy 28 dni")
+local w3 = K.poKsiezycu("przed pelnia", "Na niebosklonie, tuz nad zachodnim horyzontem, wisi ksiezyc, zblizajacy sie wlasnie do pelni.", unixCEST(2026, 9, 21, 17, 29, 33))
+ok(w3.modeli >= 1 and w3.przesuniecie == nil, "17:29:33 'przed pelnia': bez przesuniecia (ta sama faza)")
+-- podpowiedz kwiatu tuz po "przed pelnia" - nie mowi "w pelni"
+K.stan.alarmy = {}
+ok(K.podpowiedzKwiatu("tuz nad zachodnim", unixCEST(2026, 9, 21, 17, 29, 40)) == nil, "podpowiedz 'w pelni nad horyzontem' milczy, gdy gra przed chwila mowila 'przed pelnia'")
+wypisane = {}
+local w4 = K.poKsiezycu("pelnia", "Na niebosklonie, tuz nad zachodnim horyzontem, wisi okragla tarcza ksiezyca w pelni.", unixCEST(2026, 9, 21, 17, 31, 13))
+ok(w4.przesuniecie and w4.przesuniecie > 280 and w4.przesuniecie < 305, "17:31:13 'pelnia' 100 s po 'przed pelnia': przeskok fazy = pomiar polnocy, zegar +4 min 53 s  (" .. tostring(w4.przesuniecie) .. ")")
+ok(table.concat(wypisane):find("polnoc gry zmierzona z przeskoku fazy", 1, true) ~= nil, "  ...komunikat")
+rowne(hhmmCEST(K.czasGry(unixCEST(2026, 9, 21, 17, 31, 13)).startDoby), "17:30", "  polnoc DOY 140 teraz o 17:30 (srodek miedzy obserwacjami)")
+local sekPo = K.czasGry(unixCEST(2026, 9, 21, 17, 30, 23)).sekundyDoby
+ok(sekPo < 5 or sekPo > K.DOBA_S - 5, "  ...co do sekund: 17:30:23 = 00:00 gry")
+ok(w4.modeli >= 1 and not w4.sprzeczne and w4.przewidywana == "pelnia", "  modele zgodne, pelnia przewidziana")
+-- obserwacje z 17:27 i 17:29 przeliczone: DOY 139 wieczorem
+local przeliczone = 0
+for _, o in ipairs(K.obserwacje) do
+  if o.czas and o.czas >= unixCEST(2026, 9, 21, 17, 27, 0) and o.czas <= unixCEST(2026, 9, 21, 17, 30, 0) then
+    local _, doy = K.zDniaAbs(o.abs)
+    if doy == 139 and o.faza == "przed pelnia" and o.godzina and o.godzina > 23 then przeliczone = przeliczone + 1 end
+  end
+end
+rowne(przeliczone, 1, "  obserwacja sprzed przeskoku (17:27; 17:29 to duplikat tej samej fazy i dnia) przepisana na DOY 139 wieczor")
+rowne(dataCEST(K.pelnia(unixCEST(2026, 9, 21, 17, 31, 13)).od), "21.09 17:30", "  pelnia od 21.09 17:30")
+ok(hhmmCEST(K.pelnia(unixCEST(2026, 9, 21, 17, 31, 13))["do"]) == "01:30", "  ...do 22.09 01:30 (4 doby gry)")
+-- przeskok, ktorego model NIE przewiduje (np. 'pelnia' -> 'now' w 2 min): bez ruszania zegara
+local w5 = K.poKsiezycu("now", "Na niebie czarna plama.", unixCEST(2026, 9, 21, 17, 33, 0))
+ok(w5.przesuniecie == nil, "przeskok niezgodny z modelem (pelnia -> now) nie rusza zegara")
+K.obserwacje[#K.obserwacje] = nil   -- sprzatamy sztuczna obserwacje
+K.obserwacjeDb:usun{ rodzaj = "ksiezyc", wartosc = "now", doy = 140 }
+K.wybierzModel()
+-- samonaprawa z bazy przy ladowaniu: kotwica z blednego "ustaw" (16:00), przeskok fazy w bazie (17:31) nowszy
+K.kotwica = { unix = unixCEST(2026, 9, 21, 17, 25, 30), rok = 273, doy = 140 }
+K.ustawieniaDb:zapisz{ klucz = "kotwica_unix", wartosc = tostring(K.kotwica.unix) }
+K.ustawieniaDb:zapisz{ klucz = "kotwica_rok", wartosc = "273" }
+K.ustawieniaDb:zapisz{ klucz = "kotwica_doy", wartosc = "140" }
+K.ustawieniaDb:zapisz{ klucz = "kotwica_zapis", wartosc = tostring(unixCEST(2026, 9, 21, 16, 0, 47)) }
+wypisane = {}
+K.wczytajObserwacje()
+ok(K.stan.samonaprawa and K.stan.samonaprawa.przes > 280, "wczytanie obserwacji: przeskok fazy z bazy (17:29:33 -> 17:31:13) nowszy niz kotwica -> samonaprawa  (" .. tostring(K.stan.samonaprawa and K.stan.samonaprawa.przes) .. ")")
+rowne(hhmmCEST(K.czasGry(unixCEST(2026, 9, 21, 17, 31, 13)).startDoby), "17:30", "  ...polnoc DOY 140 znow o 17:30")
+ok(#K.modeleZgodne >= 1 and K.ksiezyc.okres == 28, "  ...model 28 dni zgodny ze wszystkimi obserwacjami")
+-- ta sama baza, ale kotwica zapisana PO przeskoku (np. reczna korekta pozniej): nic nie ruszamy
+K.kotwica = { unix = unixCEST(2026, 9, 21, 17, 25, 30), rok = 273, doy = 140 }
+K.ustawieniaDb:zapisz{ klucz = "kotwica_zapis", wartosc = tostring(unixCEST(2026, 9, 21, 18, 0, 0)) }
+K.stan.samonaprawa = nil
+K.wczytajObserwacje()
+ok(K.stan.samonaprawa == nil, "kotwica ruszana PO przeskoku: samonaprawa nie ingeruje")
+rowne(hhmmCEST(K.czasGry(unixCEST(2026, 9, 21, 17, 31, 13)).startDoby), "17:25", "  ...polnoc zostaje, jak zapisano")
+
+-- ustaw z ostrzezeniem (przesuw >= 2 min gry)
+wypisane = {}
+_G.matches = { "kalendarz ustaw 07:00", "07", "00" }
+aliasy["^kalendarz ustaw (\\d{1,2}):(\\d{2})$"]()
+ok(table.concat(wypisane):find("godzina gry ustawiona na 07:00", 1, true) ~= nil, "kalendarz ustaw 07:00: ustawia")
+ok(table.concat(wypisane):find("odpowiedz na 'czas' jest rozmyta", 1, true) ~= nil, "  ...i ostrzega, ze 'czas' jest rozmyty")
+_G.matches = nil
 
 -- --- wynik ---------------------------------------------------------------------------
 print("")
