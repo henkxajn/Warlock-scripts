@@ -1024,6 +1024,24 @@ gra mówi o pełnym plecaku).
 **Do zrobienia przy zamkniętym Mudlecie:** wyłączyć oba „Lazik zielarz"
 w profilu (`tools/profil_wylacz_przejete.py` — lista już zmieniona).
 
+## Koniec sesji 21.09.2026 (HEAD 4423a01)
+
+Użytkownik: „lazik dziala fajnie". W tej sesji: łazik (nowy moduł, przegląd
+adwersaryjny, **potwierdzony w grze**), `ctrl+\` → `/tab` w sklepach,
+nowy słoik po pełnym (**potwierdzony w grze**, „Wez co?" = brak zapasu),
+kalendarz po pełni 21.09 (model dobry; tolerancja przy północy, przeskok
+fazy = pomiar północy, samonaprawa z bazy, leśny zachód), reguły słoików
+w dół przy chowaniu, pojemnik do wyboru (słoik / woreczek / plecak).
+
+**Pierwsze kroki następnej sesji:** (1) `git status` / `git log`; (2) log po
+`reload` — `kalendarz` (północ gry ma być o 17:30 — samonaprawa z bazy),
+`lazik pojemnik plecak` w akcji (`wloz X do plecaka`, co gra mówi przy
+pełnym plecaku); (3) reguła `jemiola` w bazie stoi na 6. po dryfie — user
+ma ją ustawić na nowo; (4) następna pełnia wg modelu 24.09 01:30–09:30;
+(5) przy zamkniętym Mudlecie `python tools/profil_wylacz_przejete.py zapisz`
+(oba stare łaziki); (6) w kolejce: łazik po expowiskach (walka) — fundament:
+`gmcp.Objects` z paczki, `wl.walka`, `wl.bossowie`, mapa łazika.
+
 ## 2t. Pełnia 21.09: „coś poszło nie tak w obliczeniach" (21.09.2026)
 
 **Zgłoszone:** log `2026-09-21#10-05-53` — „nowe logi zielnikowe i księżyc,
