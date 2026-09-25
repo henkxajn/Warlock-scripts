@@ -126,6 +126,17 @@ return {
   -- W grze: lazik, lazik start, lazik stop (F9), lazik wroc, lazik mapa, wl lazik.
   "lazik.lua",
 
+  -- Lazik po expowiskach: tryb "exp" lazika. Chodzenie robi lazik.lua (ten sam
+  -- DFS po id z GMCP, ta sama mapa), tutaj jest tylko walka: w kazdej lokacji
+  -- "gzabij wszystkich", w trybie zaslony jeszcze "przejdz za najemnika"
+  -- (Twoj ctrl+1), i czekanie, az zginie ostatni wrog z bialej listy obszaru.
+  -- Kto stoi w lokacji, bierze z gmcp.Objects (paczka warlock_scripts).
+  -- Biala liste celow zasiewa z katalogu znalezisk zbrojowni - MUSI stac po
+  -- zbrojownia.lua, po najemnik.lua (bramka i imiona), po bossowie.lua
+  -- (boss w lokacji = stop) i po lazik.lua (rejestruje sie jako jego tryb).
+  -- W grze: lazik exp, lazik exp start, wl exp, wl obiekty.
+  "expowisko.lua",
+
   -- Skroty klawiszowe do wlasnych aliasow gracza: ctrl+w = /nw (najemnik
   -- wspiera w walce). Klawisz rozwija alias przez expandAlias, wiec robi
   -- dokladnie to, co wpisanie aliasu z reki. W grze: ctrl+w, "wl klawisze".

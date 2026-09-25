@@ -549,7 +549,7 @@ end
 --       )(  o==[]::::::::::::::::::::::::::::::::::::::::::::::::::::::::>  14 bossow        )(
 --       ()                                                                                 ()
 --       )(  Wielki potezny minotaur       Aer_morkir-Carm_morkir / Ruiny    2x  16.09       )(
---       ()                                     >-x-<                                       ()
+--       ()                                     -=x=-                                       ()
 --     ._____________________________________________________________________________________.
 --     |_____________________________________________________________________________________|
 --
@@ -623,7 +623,9 @@ end
 
 -- Dolna czesc tablicy: zamkniecie i belki.
 function tablica.stopka()
-  tablica.srodkiem(">-x-<", 5, w.KB.ozdoba)
+  -- Bez "<" w tresci: cecho bierze "<" za poczatek znacznika koloru i zjada
+  -- je razem z "<reset>" (na ekranie zostawalo ">-x-").
+  tablica.srodkiem("-=x=-", 5, w.KB.ozdoba)
   rysujBelki()
   cecho("\n")
 end

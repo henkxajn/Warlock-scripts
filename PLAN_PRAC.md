@@ -32,7 +32,8 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | **5a** | **Łazik zielarski: nowy `modules/lazik.lua` (DFS po id z GMCP, reguła 3 znaleziska / 2 pudła, cofanie do najbliższej niezbadanej lokacji, teren z GMCP, stop na walkę, mapa trwała, `lazik wroc`)** | ✔ **20.09.2026**, 358 asercji — patrz sekcja 2r; **POTWIERDZONE w grze 21.09** (log 08:52) |
 | **5b** | **Nowy słoik po pełnym: `sloiki nowy` — `wez sloik z plecaka`, przesunięcie liczników/reguł (wzięty słoik jest 1.), zioła z rąk do nowego; pojemność > 1000 g odrzucana** | ✔ **21.09.2026**, `sloiki.lua` 193 asercji — patrz sekcja 2s; **NIE sprawdzone w grze** |
-| 5 | Boty: górnik; łazik po expowiskach (walka) | czeka na opis |
+| **5c** | **Łazik po expowiskach: nowy tryb łazika (`gzabij wszystkich`, zasłona najemnika, biała lista celów na obszar z bazy zabić, kółko po respawnie)** | ✔ **25.09.2026**, `modules/expowisko.lua` + wtyczka trybu w `lazik.lua`, 155 asercji — patrz sekcja 2u; **NIE sprawdzone w grze** (najpierw `wl obiekty`) |
+| 5 | Boty: górnik | czeka na opis |
 
 ### Dlaczego w tej kolejności
 
@@ -1072,6 +1073,120 @@ Słoiki: reguły numerowane idą w dół przy chowaniu (`jemiola 6 → …`), 19
 **Do sprawdzenia:** po `reload` `kalendarz` powinien pokazać północ gry
 o 17:30 (samonaprawa z bazy), pełnię do 22.09 01:30; następna pełnia DOY 168–171 = **24.09 01:30 – 09:30**
 (28 dób gry × 2 h = 56 h po tej; o ile serwer nie stanie — `kalendarz` pokaże).
+
+## 2u. Łazik po expowiskach — walka (25.09.2026)
+
+**Zgłoszone:** „przeanalizuj logi i teraz zróbmy dodatkowy moduł w łaziku, aby
+łaził po expowiskach i expił, zabijając NPC. Może powinien mieć 2 opcje:
+pierwsza ot tak, gdzie nie używamy Gorzoma jako walczącego w pierwszej linii
+i zasłaniającego, a druga gdzie od razu na wejście na lokację wykonujemy
+komendę, która każe Gorzomowi mnie zasłonić, tj. ctrl+1. Jak zabijemy
+wszystkich wrogów na lokacji to idziemy dalej." Plus decyzja o celach:
+„podzielmy to na domeny gry — na Orchii nie biję orków, bo to inne orki, są
+dobre; orki biję w Śródziemiu, tj. w Ardzie".
+
+**Co dały logi** (7 sesji, 19 000–35 000 linii logicznych, 1074 zabicia):
+
+1. **Rutyna gracza to dwie komendy na lokację** (`2026-09-17#11-46-46`,
+   linie 4425–5029): `gzabij wszystkich` (321×) → `Atakujesz A, B, C.` (470×)
+   → `przejdz za gorzoma` (300×, ctrl+1). Po każdym trupie gra **sama** bierze
+   następnego celu: `Koncentrujesz sie na walce z X.` (828×). Zabicia:
+   `Zabiles X.` 825, `<Imie> zabil X.` 250.
+2. **GMCP zna obecnych.** `gmcp.Objects.Nums/Data` z paczki (`walka/walka.lua`)
+   daje `desc`, `hp` 0–13, `enemy`, `team`, `avatar`, `player`, `mercenary`,
+   `entity_type`, `attack_num`, `team_rank`. Dowód, że działa w tym profilu:
+   `/z 1` wysyła `zabij ob_922990` — 80× w logach. Linia tekstowa o obecnych
+   jest bezużyteczna: miesza moby z przedmiotami i trupami („Kosc piekielnego
+   ogara i dluga ostra halabarda.") i liczy słownie („dwa wytatuowane chude
+   hobgobliny").
+3. **`przejdz za najemnika` działa bez imienia** (2× w logach, te same
+   odpowiedzi co `przejdz za gorzoma`) — żadnej odmiany Gorzom/Grunlu/Brumb.
+4. **Łup już jest zautomatyzowany** — aktywny trigger profilu `kosztownosci`
+   na `Zabiles`/`<Imie> zabil` wysyła `wez kosztownosci z ciala;wloz monety do
+   plecaka;wloz symbole do plecaka;wez kosztownosci;/zsk` — **1084×** w logach.
+   Moduł nie może tego dublować; musi tylko poczekać, bo rytuał pogrzebowy
+   (179 udanych, 869 razy „zbyt wyczerpany") jest czynnością czasową.
+5. **Expowiska to osobne obszary GMCP**, a baza znalezisk już wie, kto w nich
+   mieszka: `Gobory` → gobor 214 / hobgobor 89; `Trakt_Krolewski, hobgobliny`
+   → hobgoblin 253; `Dol-Guldur, Wieza` → ork 132; `Moria, Kopalnia03` →
+   hobgoblin 103; `Gory, Jaskinie_Goblinow` → goblin 103; `Gory_archonie-
+   Ranhar_gar, Las_Gnolli` → gnoll 73, ogr 18; `Impur_kir-Dargor_kir,
+   Jaskinie_Karlow` → karl 14. **Żaden obszar Orchii nie ma orków** — podział
+   na domeny wychodzi z tej bazy sam, bez tabeli światów.
+6. **Tempo:** 23–140 s na moba (znaczniki licznika postępów), 5 mobów
+   w lokacji = 2–10 minut. Watchdogi muszą być cierpliwe.
+7. **Odpowiedzi szeregów, z liczbami:** `Przechodzisz do drugiego szeregu
+   druzyny, chowajac sie za Gorzoma.` 221 (OK), `Alez Gorzom stoi przed
+   toba...` 70 (już OK), `Przechodzisz do pierwszego szeregu druzyny, bo z tylu
+   nie ma miejsca.` 20 (nie wyszło), `Musisz sie skupic po ostatniej zmianie
+   szeregow!` 12 (cooldown), `Przejdz gdzie? Do przodu? Do tylu? Za kogo? Przed
+   kogo?` 8 (**najemnika nie ma**), `Gorzom staje na drodze atakow X.` 467
+   (zasłona działa). Mob ucieka: `X uciekl ci.` 134, `X w panice wybiega na Y.`
+   87. Nowy mob w trakcie: `X przybywa z polnocy.` 35. `Wpadasz w panike!` 7 —
+   za każdym razem gra **wyrzuca** gracza do losowej lokacji (`Uciekles X.`,
+   `Udalo ci sie gdzies uciec!`).
+8. **Leczenie najemnika to 259 ręcznych `/mlekn`** — bez niego Gorzom
+   w trybie zasłony wpada w panikę i ucieka. Dwa niezależne cooldowny:
+   skupienie („W twym umysle pobrzmiewaja jeszcze slowa poprzednich modlitw,
+   ochlon" → „Czujesz, ze mozesz ponownie oddac sie naboznemu skupieniu",
+   1838×) i modlitwa („Czujesz, ze Graam nie wyslucha jeszcze tej modlitwy" →
+   „Czujesz, ze Graam zezwoli ci ponownie odwolac sie do modlitwy leczenie
+   ciezkich ran", 1753×).
+
+**Zrobione:**
+
+- **`modules/lazik.lua` — wtyczka trybu** (~40 linii, chirurgicznie; 358
+  asercji lazika bez zmian). `L.tryb` = nil to zielarstwo, tabela = tryb
+  zewnętrzny: `ust` (nadpisania czytane przez `L.u(klucz)`), `wLokacji()`,
+  `walka(linia)`, `juzTu(id, m)`, `wyczerpane()`, `pomin()`, `stop(powod)`.
+  Nowe: `L.dalej(powod)` („skończyłem tutaj"), `L.start(kierunek, tryb)`,
+  `lazik exp …` w parserze (jak `lazik pojemnik` → słoiki).
+- **`modules/expowisko.lua`** (nowy, 155 asercji w `tools/tests/expowisko.lua`):
+  maszyna `wLokacji → atak → puls → koniecWalki → poCiszy → L.dalej`.
+  Wszystkie decyzje w **jednym** miejscu (`E.puls`, co 3 s + przyspieszany
+  zdarzeniami), triggery tylko notują. Timery własne, jeden na nazwę.
+  Dwa tryby: `sam` i `zaslona` (druga komenda 1,5 s po ataku — zmiana szeregu
+  to czynność czasowa, a w logach gracz robi to w tej kolejności).
+- **Biała lista celów na obszar**: wpis gracza > historia obszaru (≥ 3 różne
+  okazy) > historia regionu (pierwszy człon obszaru). Nad wszystkim stała
+  lista `E.NIGDY` (elf, człowiek, krasnolud, strażnik, kupiec…) i imiona
+  najemników. Nowy obszar bez historii = nie atakuje, wypisuje kto stoi
+  i podpowiada `lazik exp cele +gatunek`. `Database_wlexp.db`.
+- **Bezpieczniki**: zamek na obszar (domyślnie wł), gracz w lokacji → stop,
+  boss (`wl.bossowie.znajdz`) → stop, atak kogoś spoza listy → stop
+  z podpowiedzią, panika moja i najemnika → stop, progi zdrowia (walki nie
+  zaczyna przy ≤ 10/13, stop przy ≤ 5/13), walka > 10 min → stop, cisza 45 s
+  przy żywym wrogu → stop, 30 pustych obrotów rundy → stop. Wszystko z ramką.
+- **Kółko po odrodzeniu**: po obejściu expowiska wraca do lokacji
+  wyczyszczonych ponad `odstep` (8) minut temu.
+- **`wl obiekty`** — surowy zrzut `gmcp.Objects` plus mój odsiew. Krok zerowy
+  przed pierwszym przebiegiem.
+- **`wl.widok.tablica.stopka`**: `>-x-<` → `-=x=-`. Końcowe `<` zlewało się
+  z `<reset>` i `cecho` zjadało oba — na ekranie od 16.09 było `>-x-`.
+
+**Czego NIE robi (świadomie):** nie zbiera łupu (trigger gracza), nie rzuca
+czarów, nie oskórowuje (`/zsk` i tak rozpuszcza ciało), nie ucieka przy niskim
+zdrowiu (alarm i stop), nie wzywa najemnika (30 zł), nie celuje pojedynczo
+(`zabij ob_<id>`) — lokacja z mieszanką „wolno/nie wolno" jest pomijana.
+
+**NIE SPRAWDZONE W GRZE.** Dwa założenia wyczytane z kodu paczki, nie ze
+zrzutu: (a) czy w `gmcp.Objects` są **tylko żywe istoty**, czy także zwłoki
+i rzeczy z podłogi — od tego zależy cały test „lokacja czysta"; (b) co znaczy
+`enemy = 1` (wrogi z natury czy właśnie walczy). Oba rozstrzyga `wl obiekty`
+wpisane w trzech miejscach: przy mobach, przy trupach i rzeczach, z najemnikiem
+obok. Niesprawdzone jest też `narozkaz przejdz do przodu` (w logach jest tylko
+`... do tylu`) — modułu nie używa, ale to droga naprawy, gdy najemnik sam
+przejdzie do drugiego szeregu (34× w logach).
+
+**Do sprawdzenia w grze (kolejność):**
+
+1. `wl obiekty` × 3 (wyżej) → wklej.
+2. `lazik exp` — czy karta pokazuje obszar, cele i kondycję najemnika.
+3. `lazik exp cele` w obozie goborów — czy na liście są gobor i hobgobor.
+4. Krótki przebieg: `lazik exp odstep 0`, `lazik exp zasieg 3`, F10, przy
+   klawiaturze. Potem `wl exp` i log.
+5. Czy `hpWalka = 10/13` nie jest zbyt ostrożne (jak szybko regeneruje się
+   kondycja) — do zmiany przez `lazik exp progi`.
 
 ## 2j. Zielnik (15.09.2026)
 

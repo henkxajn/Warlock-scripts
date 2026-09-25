@@ -886,6 +886,138 @@ pokaże `rodzaj 8 (las)` albo `brak`), skala zdrowia i zmęczenia w GMCP
 `szukaj ziol` w mieście (w logach nigdy tam nie szukałeś). Pierwszy
 przebieg zrób krótki, w znanym terenie, i zerknij na `wl lazik`.
 
+### Łazik po expowiskach — sam chodzi i bije
+
+To **drugi tryb tego samego łazika**: chodzenie robi ten sam silnik (mapa po
+numerach lokacji z GMCP, DFS, powrót ze ślepej uliczki), nowa jest tylko
+walka. Włączasz go komendą `lazik exp start` albo klawiszem **F10**.
+
+**Co robi w lokacji.** Dokładnie to, co Ty robisz ręcznie — sprawdziłem to
+na Twoich logach (7 sesji, 1074 zabicia):
+
+```
+n                                  <- ruch (to robi łazik)
+Mur wschodni.
+Wytatuowany ..., przebiegly ... i czerwonooki mlody hobgoblin.
+gzabij wszystkich                  <- Ty wysyłasz to 321 razy
+przejdz za najemnika               <- to samo, co Twój ctrl+1
+Zabiles wytatuowanego doswiadczonego hobgoblina.
+Koncentrujesz sie na walce z przebieglym chudym hobgoblinem.   <- gra SAMA
+Gorzom zabil czerwonookiego wychudzonego hobgoblina.
+... ostatni pada ...
+w                                  <- dalej
+```
+
+Jedna komenda na całą lokację wystarcza, bo `gzabij wszystkich` atakuje
+wszystkich naraz, a po każdym trupie gra **sama** bierze następnego. Łazik
+tylko patrzy, kto jeszcze żyje — i to nie z tekstu, a z GMCP (`gmcp.Objects`,
+tabela, z której korzysta Twoje okienko kondycji i alias `/z 1`).
+
+**Dwa tryby**, tak jak chciałeś:
+
+| tryb | co robi |
+|---|---|
+| `lazik exp tryb zaslona` | na wejściu wysyła `przejdz za najemnika` (to samo, co ctrl+1) i pilnuje, żebyś został w drugim szeregu. Gdy wypadniesz do pierwszego („bo z tylu nie ma miejsca"), ponawia po 8 s. **Domyślny.** |
+| `lazik exp tryb sam` | bijesz w pierwszej linii, komendy zasłony nie wysyła wcale |
+
+**Kogo bije — biała lista na obszar.** Gatunek wolno bić w danym obszarze
+tylko wtedy, gdy **masz tam co najmniej 3 własne zabicia różnych okazów**
+(liczone z Twojej bazy, `Database_wlznaleziska.db`). Dzięki temu rozdział na
+domeny gry wychodzi sam, bez żadnej tabeli światów:
+
+| obszar | co bije |
+|---|---|
+| `Gobory` | gobor, hobgobor |
+| `Trakt_Krolewski, hobgobliny` | hobgoblin |
+| `Dol-Guldur, Wieza` | **ork** — bo tam ich zabijałeś |
+| `Moria, Kopalnia03` | hobgoblin, troll |
+| `Gory, Jaskinie_Goblinow` | goblin |
+| `Gory_archonie-Ranhar_gar, Las_Gnolli` | gnoll, ogr |
+| `Impur_kir-Dargor_kir, Jaskinie_Karlow` | karl |
+| `Aer_morkir-Carm_morkir, Ruiny` | ogar, minotaur |
+| `Bagna, MartweBagna`, `Morgul-Mirkwood` | **nic** — masz tam tylko elfy i mężczyzn |
+
+**Orków na Orchii nie tknie**, bo nigdy ich tam nie zabijałeś — nie ma ich
+na liście tamtych obszarów. Nowy obszar bez historii: łazik **nie atakuje**,
+wypisuje, kto tam stoi, i czeka na Twoją decyzję (`lazik exp cele +gobor`).
+Ponad to jest stała lista zakazanych, której nie da się obejść: elf, człowiek,
+mężczyzna, kobieta, krasnolud, hobbit, niziołek, gnom, strażnik, gwardzista,
+żołnierz, kupiec, karczmarz, handlarz, wieśniak — i imiona najemników, które
+zna bramka najemnika.
+
+**Kiedy staje — z ramką alarmu, żeby nie umknęło:**
+
+- w lokacji jest **gracz** (żadnego PK, żadnego bicia komuś pod nosem);
+- w lokacji jest **boss** (rozpoznaje go słownik `bossowie`) — `lazik exp boss wyl`, gdy chcesz go bić;
+- atakuje Cię coś, **czego nie ma na liście celów** — wtedy mówi wprost: dopuść (`lazik exp cele +…`) albo uciekaj sam;
+- `Wpadasz w panike!` — gra wyrzuca Cię z lokacji, więc nie ma sensu udawać, że nic się nie stało;
+- **najemnik wpada w panikę** albo ucieka (w trybie zasłony to koniec zasłony);
+- Twoja kondycja spadła do progu (domyślnie 5/13);
+- walka trwa dłużej niż 10 minut albo w grze zapadła cisza na 45 s przy żywym wrogu;
+- brak `gmcp.Objects` (czyli nie wie, kto stoi w lokacji).
+
+**Zanim zacznie walkę**, sprawdza kondycję: przy 10/13 i niższej **czeka
+w miejscu**, aż się wylizesz (sprawdza co 20 s), i dopiero wtedy atakuje.
+Zmęczenie pauzuje tak samo, jak w trybie zielarskim.
+
+**Leczy najemnika.** Gdy jego kondycja spadnie do 7/13 lub niżej, wysyła
+`/mlekn` — Twój własny alias. Zna oba cooldowny z logów („W twym umysle
+pobrzmiewaja jeszcze slowa poprzednich modlitw, ochlon" i „Czujesz, ze Graam
+nie wyslucha jeszcze tej modlitwy"), więc nie strzela w kółko. Wyłączasz
+przez `lazik exp lecz 0`; siebie leczy dopiero po `lazik exp leczmnie 6`.
+
+**Kółko po odrodzeniu.** Po obejściu całego expowiska wraca do lokacji
+wyczyszczonych ponad 8 minut temu i zaczyna nową rundę — bez końca, dopóki
+nie wciśniesz F9. `lazik exp odstep 0` = jedno przejście i koniec.
+
+**Łupu nie zbiera** — robi to Twój własny trigger z profilu („kosztownosci":
+`wez kosztownosci z ciala;wloz monety do plecaka;…;/zsk`, 1084 razy w logach).
+Łazik tylko **czeka**, aż ta paczka komend i rytuał pogrzebowy ucichną, i
+dopiero wtedy rusza dalej.
+
+| komenda | co robi |
+|---|---|
+| `lazik exp` | karta: kto stoi w lokacji, kogo wolno bić, kondycja moja i najemnika, szereg, liczniki, wszystkie ustawienia |
+| `lazik exp start [kierunek]` / **F10** | rusza stąd. F10 drugi raz = stop |
+| `lazik exp stop` / **F9** | zatrzymuje |
+| `lazik exp tryb sam` \| `zaslona` | dwa tryby (wyżej) |
+| `lazik exp cele` | lista dopuszczonych gatunków w tym obszarze, skąd się wzięła, i co stoi w lokacji poza listą |
+| `lazik exp cele +gobor` | dopuść gatunek w tym obszarze; `-gobor` = zabroń (Twój wpis wygrywa z historią) |
+| `lazik exp lecz [0..13]` | kondycja najemnika, przy której leczysz go `/mlekn` (domyślnie 7, `0` = nie lecz) |
+| `lazik exp leczmnie [0..13]` | to samo dla siebie (`/mlek`; domyślnie wyłączone) |
+| `lazik exp wsparcie wl\|wyl` | po każdym nowym celu wysyłaj `/nw` (`narozkaz wesprzyj`), żeby najemnik bił to samo. Domyślnie **wyl** |
+| `lazik exp progi [walka] [stop]` | kondycja, od której zaczynasz walkę, i ta, przy której stop (domyślnie `10 5`) |
+| `lazik exp odstep [min]` | po ilu minutach wracać do wyczyszczonej lokacji (domyślnie 8, `0` = jedno przejście) |
+| `lazik exp zasieg [n]` | nie dalej niż n kroków od startu (`0` = bez limitu) |
+| `lazik exp obszar wl\|wyl` | zamek na obszar startu (domyślnie **wl** — to główny bezpiecznik) |
+| `lazik exp boss wl\|wyl` | boss w lokacji = stop (domyślnie **wl**) |
+| `lazik exp maks [s]` | dłuższa walka w jednej lokacji = stop (domyślnie 600 s) |
+| `lazik exp okazy [n]` | ile różnych okazów w obszarze wpuszcza gatunek na listę (domyślnie 3) |
+| `lazik exp mapa` | expowisko: gdzie ile zabić, ile walk, kiedy ostatnio wyczyszczone |
+| `wl exp` | diagnostyka: faza walki, **cała lista obecnych z GMCP**, timery, liczniki, ostatnie zdarzenia |
+| `wl obiekty` | **SUROWE** `gmcp.Objects` — co serwer mówi o obecnych i jak to odsiewam |
+
+**Zrób to najpierw: `wl obiekty`.** Cała reszta stoi na jednym założeniu —
+że w `gmcp.Objects` siedzą **żywe istoty**, a nie zwłoki i rzeczy na ziemi.
+Wyczytałem to z kodu paczki, nie z gry. Wpisz `wl obiekty` trzy razy:
+(a) przy mobach, (b) w lokacji z trupami i przedmiotami na podłodze,
+(c) z najemnikiem obok — i wklej mi wynik. Jeśli trupy tam są, poprawię
+odsiew, zanim puścisz bota na dłużej. Bez tego „lokacja czysta" jest
+zgadywaniem.
+
+**Czego nie robi:** nie rzuca lancy ani innych czarów (gra bije sama, runda
+po rundzie), nie oskórowuje (`/low` i tak kłóci się z Twoim rytuałem `/zsk`
+— ciało znika), **nie ucieka** przy niskim zdrowiu (wpadnięcie w nieznaną
+lokację w trakcie walki bywa gorsze niż stanie w niej), nie wzywa nowego
+najemnika (kosztuje 30 złotych), nie celuje pojedynczo (`zabij ob_…`) —
+lokacja z mieszanką „wolno / nie wolno" jest pomijana, nie rozbierana na
+cele.
+
+**Pierwszy przebieg zrób krótko i przy klawiaturze.** Najlepiej w obozie
+goborów: `lazik exp odstep 0` (jedno przejście), `lazik exp zasieg 3`
+(trzy lokacje od startu), i patrz na ekran. Potem `wl exp` — powie, co
+widział i co zrobił.
+
 ## 6. Kiedy coś nie działa
 
 Komunikaty na czerwono w oknie gry to nie katastrofa — one dokładnie mówią,

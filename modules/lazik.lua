@@ -195,6 +195,30 @@ end
 
 odczytajUstawienia()
 
+-- ---------------------------------------------------------------------------
+-- TRYB: co lazik robi w lokacji. nil = zielarstwo (szukaj ziol). Tabela = tryb
+-- zewnetrzny (modules/expowisko.lua: bicie mobow). Nie mylic z S.zadanie, ktore
+-- trzyma jednorazowe zlecenie "pomin"/"wroc". Pola trybu:
+--   nazwa      - do kart i diagnostyki ("exp")
+--   ust        - nadpisania L.ust na czas zadania (teren, obszar, hp, odstep...)
+--   wLokacji() - wolane zamiast L.zacznijSzukanie(), gdy dotarlismy na miejsce
+--   walka(l)   - linia walki; true = obsluzone (bez tego lazik staje na walke)
+--   juzTu(m)   - true = tej lokacji nie ruszamy w tym przebiegu (zamiast odstepu)
+--   wyczerpane() - nic niezbadanego w zasiegu; true = zadanie zdecydowalo, co dalej
+--   pomin()    - "lazik pomin" w tym trybie
+--   stop(powod)  - lazik sie zatrzymal (NIE wolno z tego wolac L.zatrzymaj)
+-- Trybu nie wolno zmieniac w trakcie przebiegu - ustawia go L.start.
+L.tryb = nil
+
+-- Ustawienie z nadpisaniem trybu. Czytaj TAK kazde ustawienie, ktore ma
+-- znaczyc co innego przy bicie mobow niz przy zbieraniu ziol (teren, obszar,
+-- progi zdrowia, odstep, zasieg). Zapis idzie zawsze do L.ust (L.ustaw).
+function L.u(klucz)
+  local t = L.tryb
+  if t and t.ust and t.ust[klucz] ~= nil then return t.ust[klucz] end
+  return L.ust[klucz]
+end
+
 local function nowyStan()
   return {
     aktywny = false,
@@ -427,11 +451,11 @@ function L.pozaMapy(m)
 end
 
 function L.pozaTerenem(t)
-  if L.ust.obszar and L.stan.start and L.stan.start.obszar ~= "" and t.obszar ~= "" and t.obszar ~= L.stan.start.obszar then
+  if L.u("obszar") and L.stan.start and L.stan.start.obszar ~= "" and t.obszar ~= "" and t.obszar ~= L.stan.start.obszar then
     return "inny obszar: " .. t.obszar
   end
   if L.USLUGA_MIEJSKA[tonumber(t.usluga) or 0] then return "usluga (miasto)" end
-  if L.ust.teren then
+  if L.u("teren") then
     if t.rodzaj ~= nil and not L.TEREN_PO_NAZWIE[t.rodzaj] then
       if not L.TEREN_DOZWOLONY[t.rodzaj] then return "teren: " .. (L.TEREN[t.rodzaj] or tostring(t.rodzaj)) end
     else
@@ -733,7 +757,15 @@ function L.naMiejscu()
   m.poza = ""
 
   local juz = S.odwiedzone[T.id]
-  if not juz and L.ust.odstep > 0 and m.przeszukana > 0 and (teraz() - m.przeszukana) < L.ust.odstep * 60 then
+  if not juz and L.tryb and L.tryb.juzTu then
+    -- tryb ma wlasny znacznik "bylem tu niedawno" (expowisko: kiedy wyczyszczone)
+    local powod = L.tryb.juzTu(T.id, m)
+    if powod then
+      juz = true
+      S.odwiedzone[T.id] = true
+      cicho(tostring(powod))
+    end
+  elseif not juz and L.u("odstep") > 0 and m.przeszukana > 0 and (teraz() - m.przeszukana) < L.u("odstep") * 60 then
     juz = true
     S.odwiedzone[T.id] = true
     cicho("przeszukana " .. math.floor((teraz() - m.przeszukana) / 60) .. " min temu - pomijam")
@@ -747,7 +779,28 @@ function L.naMiejscu()
   L.zapiszLokacje(T.id)
   if juz then return L.wybierz() end
   L.licznik.lokacji = L.licznik.lokacji + 1
+  if L.tryb and L.tryb.wLokacji then return L.tryb.wLokacji() end
   return L.zacznijSzukanie()
+end
+
+-- "skonczylem w tej lokacji, idz dalej" - dla trybu zewnetrznego (expowisko).
+-- Odpowiednik L.oznaczPrzeszukana() + L.wybierz() z gala zielarskiej, ale bez
+-- licznikow i tekstu o znaleziskach (tryb wypisuje swoje).
+function L.dalej(powod)
+  local S = L.stan
+  if not S.aktywny then return false end
+  L.skasuj("watchdog"); L.skasuj("cisza"); L.skasuj("maks"); L.skasuj("min")
+  S.odwiedzone[S.tutaj.id] = true
+  L.zapiszLokacje(S.tutaj.id)
+  if powod and powod ~= "" then cicho(powod) end
+  if S.zadanie == "wroc" then
+    S.zadanie = nil
+    S.aktywny = false
+    return L.wroc()
+  end
+  ustawFaze("wybor")
+  L.zaplanuj("krok", L.ODSTEP_S, L.wybierz)
+  return true
 end
 
 -- Bramka przed kazdym krokiem: zmeczenie z GMCP.
@@ -1018,7 +1071,7 @@ function L.najblizszaNiezbadana()
   while i <= #kolejka do
     local id = kolejka[i]; i = i + 1
     if id ~= od and #L.kandydaciZ(id, false) > 0
-       and (L.ust.zasieg <= 0 or L.glebokosc(id) < L.ust.zasieg) then
+       and (L.u("zasieg") <= 0 or L.glebokosc(id) < L.u("zasieg")) then
       local droga, x = {}, id
       while poprzednik[x].id do
         table.insert(droga, 1, poprzednik[x].kierunek)
@@ -1056,7 +1109,7 @@ function L.wybierz()
     end
   end
   local kandydaci = {}
-  if m.poza == "" and (L.ust.zasieg <= 0 or L.glebokosc() < L.ust.zasieg) then
+  if m.poza == "" and (L.u("zasieg") <= 0 or L.glebokosc() < L.u("zasieg")) then
     kandydaci = L.kandydaci()
   end
   if #kandydaci > 0 then
@@ -1072,6 +1125,8 @@ function L.wybierz()
           .. ((mc and mc.nazwa ~= "") and mc.nazwa or cel))
     return L.idzTrasa()
   end
+  -- nic niezbadanego: tryb moze zdecydowac inaczej (expowisko: nowa runda po respawnie)
+  if L.tryb and L.tryb.wyczerpane and L.tryb.wyczerpane() then return true end
   return L.zatrzymaj(string.format("przeszukalem wszystko w zasiegu: lokacji %d, znalezisk %d - 'lazik wroc' zaprowadzi na start",
                                    L.licznik.lokacji, L.licznik.znalezisk), true)
 end
@@ -1235,8 +1290,14 @@ end
 
 function L.walka(linia)
   if not L.stan.aktywny then return false end
-  L.stan.walka = txt.clean(linia)
-  L.zatrzymaj("WALKA: " .. txt.clean(linia))
+  linia = txt.clean(linia)
+  -- Tryb walki (expowisko) TEGO CHCE - oddaj mu linie. Zwrocone true = obsluzone.
+  if L.tryb and L.tryb.walka then
+    local ok, wynik = pcall(L.tryb.walka, linia)
+    if ok and wynik then return true end
+  end
+  L.stan.walka = linia
+  L.zatrzymaj("WALKA: " .. linia)
   return true
 end
 
@@ -1266,7 +1327,7 @@ function L.witalne(v)
   local zm, hp = tonumber(v.Fatigue), tonumber(v.Hp)
   if zm ~= nil then
     S.witalne.zmeczenie = zm
-    if zm <= L.ust.odpocznij then S.zmeczony = true
+    if zm <= L.u("odpocznij") then S.zmeczony = true
     elseif zm >= 7 then
       if S.zmeczony then L.zdarzenie("odpoczety (" .. zm .. ")") end
       S.zmeczony = false
@@ -1274,7 +1335,7 @@ function L.witalne(v)
   end
   if hp ~= nil then
     S.witalne.hp = hp
-    if S.aktywny and hp <= L.ust.hp then L.zatrzymaj("malo zdrowia (" .. hp .. "/13)") end
+    if S.aktywny and hp <= L.u("hp") then L.zatrzymaj("malo zdrowia (" .. hp .. "/13)") end
   end
   return true
 end
@@ -1298,6 +1359,7 @@ function L.zatrzymaj(powod, spokojnie)
     L.licznik.stopow = L.licznik.stopow + 1
     L.zdarzenie("stop: " .. tostring(powod))
     if spokojnie then dobrze("stop - " .. tostring(powod)) else info(W.kz("uwaga") .. "STOP<reset> - " .. tostring(powod)) end
+    if L.tryb and L.tryb.stop then pcall(L.tryb.stop, powod) end
   end
   return true
 end
@@ -1314,13 +1376,19 @@ local function usypStaryLazik()
 end
 L.usypStaryLazik = usypStaryLazik
 
-function L.start(kierunek)
+function L.start(kierunek, tryb)
   local S = L.stan
   usypStaryLazik()
   if S.aktywny then
     info("juz chodze (" .. S.faza .. ") - 'lazik stop' zatrzymuje")
     return false
   end
+  -- Zmiana trybu = nowy przebieg: co przeszukane przy zbieraniu ziol nie znaczy
+  -- nic przy biciu mobow (i odwrotnie).
+  if ((L.tryb and L.tryb.nazwa) or "") ~= ((tryb and tryb.nazwa) or "") then
+    S.start, S.odwiedzone = nil, {}
+  end
+  L.tryb = tryb
   if not L.odczytajGmcp() or S.tutaj.id == "" then
     blad("nie wiem, gdzie jestem - brak gmcp.Room.Info (paczka warlock_scripts). Ruszsie o krok i sprobuj znowu.")
     return false
@@ -1371,6 +1439,7 @@ end
 function L.pomin()
   local S = L.stan
   if not S.aktywny then info("nie chodze"); return false end
+  if L.tryb and L.tryb.pomin then return L.tryb.pomin() end
   if S.faza == "ruch" or S.faza == "powrot" or S.faza == "przybycie" then
     S.zadanie = "pomin"
     info("jestem w drodze - pomine nastepna lokacje")
@@ -1432,7 +1501,8 @@ end
 function L.pokaz()
   local S = L.stan
   local T = S.tutaj
-  K.naglowek("LAZIK", S.aktywny and ("chodze: " .. S.faza) or ("stoi" .. (S.powod ~= "" and (": " .. S.powod) or "")))
+  local tryb = (L.tryb and L.tryb.nazwa) and (" [" .. L.tryb.nazwa .. "]") or ""
+  K.naglowek("LAZIK" .. tryb, S.aktywny and ("chodze: " .. S.faza) or ("stoi" .. (S.powod ~= "" and (": " .. S.powod) or "")))
   K.pusta()
   local m = L.mapa[T.id]
   K.wiersz("tutaj", (T.nazwa ~= "" and T.nazwa or "(brak GMCP)")
@@ -1464,10 +1534,11 @@ function L.pokaz()
     K.wiersz("pojemnik", tostring(Sl.ust.pojemnik) .. (Sl.ust.auto and "  (chowanie auto wl)" or "  (sloiki auto WYL - ziola zostana w rekach)"))
   end
   K.wiersz("progi", L.ust.znaleziska .. " znaleziska -> idz; " .. L.ust.pudla .. " pudla pod rzad -> idz")
-  K.wiersz("zasieg", L.ust.zasieg > 0 and (L.ust.zasieg .. " lokacji od startu") or "bez limitu")
-  K.wiersz("teren", (L.ust.teren and "tylko teren otwarty" or "wszedzie") .. (L.ust.obszar and ", tylko obszar startu" or ""))
-  K.wiersz("odstep", L.ust.odstep > 0 and (L.ust.odstep .. " min") or "tylko ten przebieg")
+  K.wiersz("zasieg", L.u("zasieg") > 0 and (L.u("zasieg") .. " lokacji od startu") or "bez limitu")
+  K.wiersz("teren", (L.u("teren") and "tylko teren otwarty" or "wszedzie") .. (L.u("obszar") and ", tylko obszar startu" or ""))
+  K.wiersz("odstep", L.u("odstep") > 0 and (L.u("odstep") .. " min") or "tylko ten przebieg")
   K.pusta()
+  K.akapit("lazik exp - bicie mobow na expowisku (osobna karta i ustawienia)", 2)
   K.akapit("lazik start [kierunek];  lazik stop (F9);  lazik wroc;  lazik pomin;  lazik mapa;  lazik zapomnij;  "
            .. "lazik szukaj [co];  lazik progi [znaleziska] [pudla];  lazik zasieg [n];  lazik obszar wl|wyl;  "
            .. "lazik teren wl|wyl;  lazik paprotka wl|wyl;  lazik odstep [min];  lazik pojemnik sloik|woreczek|plecak", 2)
@@ -1528,6 +1599,7 @@ function L.diagnostyka()
   W.wiersz("trasa", S.trasa and zlacz(S.trasa, " ") or "-")
   local mm = L.mapa[T.id]
   W.wiersz("zablokowane", mm and (zbiorDoTekstu(mm.zablokowane) .. "  chwilowe: " .. zbiorDoTekstu(mm.chwilowe) .. "  drzwi: " .. zbiorDoTekstu(mm.drzwi)) or "-")
+  W.wiersz("tryb", (L.tryb and L.tryb.nazwa) or "ziola (domyslny)")
   W.wiersz("zadanie", S.zadanie or "-")
   W.wiersz("witalne", "hp " .. tostring(S.witalne.hp) .. "  zmeczenie " .. tostring(S.witalne.zmeczenie) .. (S.zmeczony and "  ZMECZONY" or ""))
   W.wiersz("najemnik", S.zgubiony and ("zgubiony " .. S.zgubiony.imie) or "-")
@@ -1568,6 +1640,11 @@ function L.komenda(arg)
   if slowo == "pomin" then return L.pomin() end
   if slowo == "mapa" then return L.pokazMape() end
   if slowo == "zapomnij" then return L.zapomnij() end
+  if slowo == "exp" or slowo == "walka" then
+    local E = rawget(wl, "expowisko")
+    if not (E and E.komenda) then blad("brak modulu expowiska (modules/expowisko.lua w enabled.lua)"); return end
+    return E.komenda(reszta)
+  end
   if slowo == "pojemnik" then
     local Sl = rawget(wl, "sloiki")
     if not (Sl and Sl.komenda) then blad("brak modulu sloikow"); return end
@@ -1609,6 +1686,7 @@ wl.komenda{
   podkomendy = {
     { "lazik start [kierunek]", "rusza stad: szuka ziol tu i w kolejnych lokacjach (DFS po kierunkach, cofa sie ze slepych uliczek)" },
     { "lazik stop", "zatrzymuje (tez klawisz F9)" },
+    { "lazik exp", "EXPOWISKO: chodzi i bije moby - karta, ustawienia i 'lazik exp start'" },
     { "lazik wroc", "najkrotsza znana droga na miejsce startu" },
     { "lazik pomin", "pomija te lokacje - idzie dalej" },
     { "lazik mapa", "zapamietane lokacje: gdzie ile znalazl, ktore wyjscia niezbadane" },
