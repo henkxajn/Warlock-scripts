@@ -480,6 +480,46 @@ ok(db:fetch(reg.arkusz) ~= nil,
    "dowod poprawki: db:fetch bez drugiego argumentu zwraca wiersze")
 
 -- ===========================================================================
+print("\n-- regresja: KILKA TABEL w jednej bazie (db:create wymazuje schemat) --")
+-- ===========================================================================
+-- db:create(nazwa, arkusze) robi `db.__schema[nazwa] = {}` i wpisuje tylko te
+-- arkusze, ktore dostal (DB.lua 4.19.1, linia 452). Drugie otworz() na tej
+-- samej bazie zabieralo wiec schemat pierwszej tabeli, a jej pierwsze uzycie
+-- KOLUMNY wywalalo sie w metatabeli arkusza:
+--     DB.lua:1638: attempt to index field '?' (a nil value)
+-- Objawy w grze (26.09.2026): "lazik exp cele" i "lazik exp start" umieraly bez
+-- slowa (trzy tabele w bazie wlexp), a `L.ustaw` lazika po cichu nie zapisywal
+-- nic (baza wllazik: `ustawienia` + `mapa`, zero wierszy w ustawieniach przy
+-- 1586 lokacjach w mapie). Odczyt "wszystko" jeszcze dzialal, bo db:fetch bez
+-- warunkow nie tyka kolumn - dlatego blad byl niewidoczny przy ladowaniu.
+local pierwsza = wl.baza.otworz{ nazwa = "wielotabela", tabela = "ustawienia",
+                                 pola = { klucz = "", wartosc = "" }, klucz = { "klucz" } }
+local druga = wl.baza.otworz{ nazwa = "wielotabela", tabela = "mapa",
+                              pola = { id = "", nazwa = "" }, klucz = { "id" } }
+local trzecia = wl.baza.otworz{ nazwa = "wielotabela", tabela = "lokacje",
+                                pola = { id = "", ile = 0 }, klucz = { "id" } }
+pierwsza:zapisz{ klucz = "tryb", wartosc = "zaslona" }
+pierwsza:zapisz{ klucz = "tryb", wartosc = "sam" }
+ok(pierwsza:ile() == 1, "PIERWSZA tabela: zapisz po kluczu nadpisuje, nie dubluje")
+rowne((pierwsza:jeden{ klucz = "tryb" } or {}).wartosc, "sam",
+      "  i odczyt PO KOLUMNIE dziala (to tu lecial DB.lua:1638)")
+druga:zapisz{ id = "A", nazwa = "Wysoka jaskinia" }
+rowne((druga:jeden{ id = "A" } or {}).nazwa, "Wysoka jaskinia", "DRUGA tabela dziala")
+trzecia:zapisz{ id = "A", ile = 7 }
+rowne((trzecia:jeden{ id = "A" } or {}).ile, 7, "TRZECIA tabela dziala")
+ok(pierwsza:ile() == 1 and druga:ile() == 1 and trzecia:ile() == 1,
+   "wszystkie trzy tabele zyja obok siebie w jednej bazie")
+
+-- Dowod, ze zaslepka NAPRAWDE odtwarza pulapke: recznie robimy to, co robil
+-- kod przed poprawka - db:create tylko z jednym arkuszem - i pierwsza tabela
+-- ma sie wywrocic na dostepie do kolumny.
+local obiekt = db:create("wielotabela", { lokacje = { id = "", ile = 0 } })
+ok(obiekt ~= nil, "dowod pulapki: db:create z jednym arkuszem przechodzi...")
+local ok2, err = pcall(function() return pierwsza.arkusz.klucz end)
+ok(not ok2 and tostring(err):find("1638", 1, true) ~= nil,
+   "...ale schemat pierwszej tabeli znika i kolumna wywala DB.lua:1638")
+
+-- ===========================================================================
 print("")
 if #failures > 0 then
   print("!!! NIEZALICZONE (" .. #failures .. "):")

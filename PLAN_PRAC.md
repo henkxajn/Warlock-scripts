@@ -1230,10 +1230,36 @@ w `L.komenda` wola modul przez **pcall** i wypisuje blad W GRZE
 ("expowisko sie wywrocilo: ..."). Plus `L.start` w trybie zewnetrznym nie
 mowi juz o ziolach ("[tryb exp]" zamiast "[szukaj ziol, 3 znalezisk / 2 pudla]").
 
-**Do sprawdzenia w grze:** po `reload` **F10** (klawisz woła modul wprost,
-bez aliasu — jesli F10 dziala, a `lazik exp start` nie, problem jest w aliasie).
-Potem `lazik exp cele` w jaskini goblinow: goblin ma byc na liscie z adnotacja
-"region Gory: N okazow". Testy: expowisko 168.
+**Trzeci blad — ten, ktory naprawde zabijal modul (26.09, drugi log).**
+`pcall` w galezi `exp` pokazal wreszcie przyczyne ciszy:
+`DB.lua:1638: attempt to index field '?' (a nil value)`.
+
+`db:create(nazwa, arkusze)` robi `db.__schema[nazwa] = {}` i wpisuje tam TYLKO
+przekazane arkusze (DB.lua 4.19.1, linia 452). Otworzylem w bazie `wlexp` trzy
+tabele trzema wywolaniami — kazde nastepne wymazalo schemat poprzednich,
+zostala `lokacje`. Odczyt "wszystko" jeszcze dzialal (db:fetch bez warunkow nie
+tyka kolumn), wiec ladowanie przechodzilo; pierwsze uzycie KOLUMNY tabeli
+`cele` (`:znajdz{ obszar = ... }`) leciało w metatabele arkusza. Stad `lazik exp
+cele` i `lazik exp start` bez slowa — i stad **F10 tez nic nie robil**, bo obie
+drogi koncza sie na bialej liscie.
+
+**To samo po cichu psulo LAZIKA ZIELARSKIEGO**: baza `wllazik` ma `ustawienia`
+i `mape`, wiec `ustawienia` **nie zapisaly ani jednego wiersza** (0 rekordow
+w pliku przy 1586 lokacjach w mapie). Czyli `lazik szukaj ...`, `lazik progi
+...`, `lazik zasieg ...`, `lazik teren wyl` nigdy nie przetrwaly `reload`.
+
+**Lek w warstwie wspolnej** (`modules/wspolne/baza.lua`): pamietamy schematy
+wszystkich tabel kazdej bazy i podajemy `db:create` pelny zestaw, w kopiach
+(db:create mutuje przekazane tablice — przenosi `_index` do opcji). Kontrakt
+dopisany do `tools/tests/zaslepka_db.lua`: `db:create` wymazuje schemat bazy,
+a dostep do kolumny arkusza bez schematu **rzuca bledem z numerem 1638** —
+zaslepka od teraz lapie ta pulapke. Regresja w `wspolne.lua`: trzy tabele
+w jednej bazie, zapis i odczyt po kolumnie w kazdej, plus dowod, ze recznie
+wywolany `db:create` z jednym arkuszem nadal psuje pierwsza tabele.
+
+**Do sprawdzenia w grze:** po `reload` `lazik exp cele` w jaskini goblinow —
+goblin ma byc na liscie z adnotacja "region Gory: N okazow"; potem F10.
+Testy: wspolne 126, expowisko 168.
 
 ## 2j. Zielnik (15.09.2026)
 

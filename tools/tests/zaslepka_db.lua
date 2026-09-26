@@ -41,9 +41,27 @@ return function()
     return magazyn[klucz(sheet)]
   end
 
+  -- Schemat per BAZA - tak jak db.__schema w DB.lua. db:create WYMAZUJE go
+  -- w calosci (DB.lua 4.19.1, linia 452: `db.__schema[db_name] = {}`) i wpisuje
+  -- tylko te arkusze, ktore dostal w tym wywolaniu. To NIE jest szczegol:
+  -- drugie db:create na tej samej bazie zabiera schemat pierwszej tabeli,
+  -- a wtedy pierwsze uzycie jej KOLUMNY wywala sie w metatabeli arkusza
+  -- (DB.lua:1638 "attempt to index field '?'"). Na tym polegly trzy tabele
+  -- w bazie wlexp i - po cichu - ustawienia lazika (26.09.2026).
+  local schemat = {}      -- nazwa bazy -> { arkusz = { kolumna = domyslna } }
+
   -- Arkusz: sheet[kolumna] daje obiekt pola z polem .name (tak jak __SheetMT).
+  -- Brak schematu = blad, doslownie jak w DB.lua.
   local ArkuszMT = {
     __index = function(t, k)
+      local baza = rawget(t, "_db_name")
+      local arkusz = rawget(t, "_sht_name")
+      local sch = schemat[baza] and schemat[baza][arkusz]
+      if not sch then
+        error("DB.lua:1638: attempt to index field '?' (a nil value)"
+              .. "  [zaslepka: schemat arkusza " .. tostring(arkusz) .. " w bazie "
+              .. tostring(baza) .. " zostal wymazany przez pozniejsze db:create]", 2)
+      end
       return { name = k }
     end,
   }
@@ -65,13 +83,15 @@ return function()
     return type(domyslna) == "table" and domyslna._timestamp ~= nil
   end
 
-  function db:create(nazwa, schemat)
+  function db:create(nazwa, arkusze)
     local obiekt = { _db_name = nazwa }
-    for arkusz, pola in pairs(schemat) do
+    schemat[nazwa] = {}          -- 1:1 z DB.lua: wymazuje schemat CALEJ bazy
+    for arkusz, pola in pairs(arkusze) do
       local kolumny = {}
       for k, v in pairs(pola) do
         if k:sub(1, 1) ~= "_" then kolumny[k] = v end      -- klucze z _ to opcje
       end
+      schemat[nazwa][arkusz] = kolumny
       local id = nazwa .. "/" .. arkusz
       if magazyn[id] then
         magazyn[id].kolumny = kolumny                       -- db:create jest idempotentne

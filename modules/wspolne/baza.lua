@@ -84,6 +84,9 @@ end
 wl._bazaPamiec = wl._bazaPamiec or {}
 
 local uchwyty = {}      -- cache uchwytow w obrebie jednego zaladowania
+-- nazwa bazy -> { tabela = schemat }. Potrzebne, bo db:create wymazuje
+-- schemat calej bazy przy kazdym wywolaniu (patrz baza.otworz).
+local schematy = {}
 
 local function maDb()
   local d = rawget(_G, "db")
@@ -360,8 +363,33 @@ function baza.otworz(spec)
     end
     if spec.indeks and #spec.indeks > 0 then schemat._index = spec.indeks end
 
+    -- PULAPKA MUDLETA (DB.lua 4.19.1, linia 452): db:create(nazwa, arkusze)
+    -- robi `db.__schema[nazwa] = {}` i wpisuje tam TYLKO te arkusze, ktore
+    -- dostal w tym wywolaniu. Drugie otworz() na tej samej bazie wymazuje wiec
+    -- schemat pierwszej tabeli. Odczyt "wszystko" jeszcze dziala (db:fetch bez
+    -- warunkow nie tyka kolumn), ale pierwsze uzycie KOLUMNY - czyli kazde
+    -- :znajdz{...}, :jeden{...}, :zapisz{...} - wywala sie w metatabeli arkusza:
+    --     DB.lua:1638: attempt to index field '?' (a nil value)
+    -- Tak polegly "lazik exp cele" i "lazik exp start" (26.09.2026, trzy tabele
+    -- w bazie wlexp), a wczesniej, po cichu, `L.ustaw` lazika: baza wllazik ma
+    -- `ustawienia` i `mape`, wiec `ustawienia` nie zapisaly ani jednego wiersza
+    -- (zero rekordow w pliku przy 1586 lokacjach w mapie).
+    --
+    -- Lek: pamietamy schematy WSZYSTKICH tabel kazdej bazy i za kazdym razem
+    -- podajemy db:create pelny zestaw. Kopiujemy je przy podawaniu, bo
+    -- db:create MUTUJE przekazane tablice (przenosi klucze "_index" do opcji
+    -- i usuwa je z arkusza) - bez kopii drugie wywolanie zgubiloby indeksy.
+    schematy[spec.nazwa] = schematy[spec.nazwa] or {}
+    schematy[spec.nazwa][tabela] = schemat
+
     local ok, obiekt = pcall(function()
-      return db:create(spec.nazwa, { [tabela] = schemat })
+      local arkusze = {}
+      for nazwaT, sch in pairs(schematy[spec.nazwa]) do
+        local kopia = {}
+        for k, v in pairs(sch) do kopia[k] = v end
+        arkusze[nazwaT] = kopia
+      end
+      return db:create(spec.nazwa, arkusze)
     end)
     if ok and type(obiekt) == "table" and obiekt[tabela] then
       h.silnik = setmetatable({ arkusz = obiekt[tabela], pola = spec.pola }, Sqlite)

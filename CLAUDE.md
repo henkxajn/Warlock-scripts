@@ -196,6 +196,20 @@ gramatyczne muszą łapać wzorce.
   **Serwer Warlocka przykleja prompt `> ` do początku linii**, gdy komendy
   idą szybko po sobie — wzorce zakotwiczone na początku linii muszą to
   znosić (`^[> ]*...`), inaczej raz łapią, a raz nie.
+  **`db:create` WYMAZUJE schemat CAŁEJ bazy** (`DB.lua` 4.19.1, linia 452:
+  `db.__schema[db_name] = {}`) i wpisuje tam tylko te arkusze, które dostał
+  w tym wywołaniu. Dwa `wl.baza.otworz` na tej samej `nazwa` = pierwsza tabela
+  traci schemat, a jej pierwsze użycie **kolumny** (czyli każde `:znajdz{…}`,
+  `:jeden{…}`, `:zapisz{…}`) ginie w metatabeli arkusza:
+  `DB.lua:1638: attempt to index field '?' (a nil value)`. Odczyt „wszystko"
+  jeszcze działa (`db:fetch` bez warunków nie tyka kolumn) — dlatego ładowanie
+  przechodzi i błąd nie widać do pierwszego zapytania. Tak umarły `lazik exp
+  cele` i `lazik exp start` (trzy tabele w bazie `wlexp`, 26.09.2026),
+  a wcześniej **po cichu `L.ustaw` łazika**: baza `wllazik` ma `ustawienia`
+  i `mapę`, więc `ustawienia` nie zapisały ani jednego wiersza przy 1586
+  lokacjach w mapie. `wl.baza` pamięta od 26.09.2026 schematy wszystkich tabel
+  każdej bazy i podaje `db:create` **pełny** zestaw (kopie, bo `db:create`
+  mutuje przekazane tablice — przenosi `_index` do opcji i usuwa z arkusza).
   `db:fetch` sprawdza `if query then`, a pusta tablica w Lua jest prawdziwa,
   więc pusta lista warunków daje `WHERE ()`; `db:fetch_sql` na błędzie
   składni zwraca po cichu `nil`. **Kolumna czasu (`db:Timestamp`) wraca
@@ -323,7 +337,7 @@ na 50 zwykłych goborów w jednej sesji (16.09.2026).
 
 ```bash
 lua5.1 tools/tests/unit.lua              # 49 asercji na rdzeniu (w tym wyciek triggerow zlozonych, bramka po deleteLine)
-lua5.1 tools/tests/wspolne.lua           # 119 asercji na warstwach wspólnych
+lua5.1 tools/tests/wspolne.lua           # 126 asercji na warstwach wspólnych (w tym kilka tabel w jednej bazie: db:create wymazuje schemat)
 lua5.1 tools/tests/ocen.lua              # 201 asercji na tekscie Z EKRANU (w tym listy czesci ciala w pancerzu)
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 129 asercji: log -> baza -> wyszukiwarka (w tym regula dwoch okazow)
@@ -481,8 +495,12 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
 - `wl.baza.otworz{...}` — trwały zapis nad `db:` Mudleta. `:dodaj` do logów
   zdarzeń, `:zapisz` do katalogów (nadpisuje wg `klucz`). Poza Mudletem sama
   przechodzi na magazyn w pamięci, więc moduły na niej oparte są testowalne.
+  Kilka tabel w jednej bazie jest w porządku (warstwa trzyma schematy
+  i podaje `db:create` pełny zestaw), ale **to ona musi je otwierać** — gołe
+  `db:create` na tej samej nazwie zabiera schemat poprzednim tabelom.
   **Testuj przeciwko `tools/tests/zaslepka_db.lua`** (kontrakt `db:` z `DB.lua`
-  4.19.1), a nie tylko na silniku pamięciowym — ten drugi sam definiuje, co
+  4.19.1, razem z wymazywaniem schematu przez `db:create`), a nie tylko na
+  silniku pamięciowym — ten drugi sam definiuje, co
   znaczy „bez kryteriów", i przepuści błąd, który sqlite odrzuci.
 - `wl.blok.nasluchuj{...}` — wieloliniowe bloki (opis z `ocen`, `ob`, receptura).
   Pod spodem `wl.blok.zbieracz{...}`: czysta maszyna stanów, bez Mudleta —
