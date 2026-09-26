@@ -404,21 +404,33 @@ function E.zakazany(gatunek)
   return false
 end
 
--- Ile ROZNYCH okazow danego gatunku widzialem w walce w tym obszarze.
--- Liczymy okazy (distinct zrodlo), nie wiersze: jeden boss z pieciu rzeczy
--- dalby 5 wierszy, a to nadal jeden okaz (ta sama regula, co w zbrojowni:
--- zb.progi.okazy).
-function E.okazyZHistorii(obszar)
+-- Ile ROZNYCH okazow danego gatunku widzialem w walce. Liczymy okazy
+-- (distinct zrodlo), nie wiersze: jeden boss z pieciu rzeczy dalby 5 wierszy,
+-- a to nadal jeden okaz (ta sama regula, co w zbrojowni: zb.progi.okazy).
+--
+-- `region = true` bierze WSZYSTKIE obszary, ktorych pierwszy czlon to `gdzie`.
+-- Trzeba tak, bo w bazie nie ma wiersza o obszarze rownym samemu regionowi:
+-- sa "Gory, Jaskinie_Goblinow", "Moria, Kopalnia03", a nie "Gory" czy "Moria".
+-- Zapytanie o rownosc nigdy nic nie znajdowalo, wiec zapas "wez liste regionu"
+-- byl martwy - i w jaskini goblinow lista celow wychodzila pusta, choc baza
+-- miala tam 62 okazy goblina (blad z gry, 25.09.2026).
+function E.okazyZHistorii(gdzie, region)
   local out = {}
-  if obszar == nil or obszar == "" then return out end
+  if gdzie == nil or gdzie == "" then return out end
   local zb = wl.zbrojownia
   if not (zb and zb.znaleziska) then return out end
-  local ok, wiersze = pcall(zb.znaleziska.znajdz, zb.znaleziska, { obszar = obszar })
+  local ok, wiersze
+  if region then
+    ok, wiersze = pcall(zb.znaleziska.wszystko, zb.znaleziska)
+  else
+    ok, wiersze = pcall(zb.znaleziska.znajdz, zb.znaleziska, { obszar = gdzie })
+  end
   if not ok or type(wiersze) ~= "table" then return out end
   local zbior = {}
   for _, z in ipairs(wiersze) do
     local g = txt.norm(z.gatunek or "")
-    if g ~= "" and E.SKAD_WALKA[z.skad] then
+    local tutaj = region and (E.region(z.obszar) == gdzie) or (z.obszar == gdzie)
+    if g ~= "" and tutaj and E.SKAD_WALKA[z.skad] then
       zbior[g] = zbior[g] or {}
       zbior[g][txt.norm(z.zrodlo or "")] = true
     end
@@ -471,7 +483,7 @@ function E.bialaLista(obszar)
   end
   local region = E.region(obszar)
   if region ~= "" and region ~= obszar then
-    for g, n in pairs(E.okazyZHistorii(region)) do
+    for g, n in pairs(E.okazyZHistorii(region, true)) do
       if n >= E.ust.okazy and zapis[g] == nil and not lista[g] then
         lista[g] = true; skad[g] = "region " .. region .. ": " .. n .. " okazow"
       end
@@ -504,47 +516,80 @@ end
 -- Obecni w lokacji (GMCP)
 -- ===========================================================================
 
--- gmcp.Objects.Nums = { id, id, ... } w kolejnosci symboli (1, 2, 3 w okienku
--- kondycji paczki); gmcp.Objects.Data = { ["<id>"] = { desc, hp, enemy, team,
--- avatar, player, mercenary, entity_type, attack_num, team_rank } }.
--- Pola odczytane z KODU paczki warlock_scripts (walka/walka.lua,
--- okienka/okno_kondycji.lua, walka/manewry.lua), nie ze zrzutu z gry.
--- Dowod, ze tabela dziala w tym profilu: Twoje "/z 1" wysyla "zabij ob_922990"
--- (80 razy w logach). "wl obiekty" pokazuje ja surowa - do potwierdzenia.
--- Zwraca liste albo nil, gdy GMCP nic nie podal.
+-- KTO JEST OBECNY MOWI WYLACZNIE gmcp.Objects.Nums. `gmcp.Objects.Data` to
+-- PACZKA ZMIAN, nie stan lokacji - dowod z gry (25.09.2026, "wl obiekty"
+-- w Wysokiej jaskini po walce):
+--
+--     Nums    495274, 495101      <- obecni: Gorzom i Indra
+--     495274  Gorzom              <- w Data JEST
+--                                 <- Indry (495101) w Data NIE MA
+--
+-- Pelna liste trzyma narastajaco PACZKA w `scripts.walka.objects`: jej
+-- `process_objects` najpierw wyrzuca z tej tabeli wszystko, czego nie ma
+-- w `nums`, a potem doklada do niej to, co przyszlo w `Data` (walka/walka.lua).
+-- Dlatego czytamy tak:
+--   obecnosc  <- Nums (gdy jest; inaczej klucze tego, co mamy),
+--   dane      <- scripts.walka.objects, a gdy tam pusto - Data.
+-- Czytanie samego `Data` pokazywalo losowy podzbior obecnych: raz pustke, raz
+-- moby, ktore juz wyszly z lokacji. To byl blad, z ktorego "lazik exp" nie
+-- atakowal (25.09.2026).
+--
+-- Pola (zrzut z gry potwierdzil wszystkie): desc, hp 0..13, enemy, team,
+-- avatar, player, mercenary, entity_type ("living" / "player" / "mercenary"),
+-- attack_num, team_rank, oraz dodane przez paczke symbol i hostile.
+-- Zwraca liste (moze byc pusta) albo nil, gdy GMCP nic nie podal.
+-- Drugi zwracany argument: ile id z Nums nie mialo nigdzie danych.
 function E.obiekty()
   local g = rawget(_G, "gmcp")
   local O = g and g.Objects
-  local dane = O and O.Data
-  if type(dane) ~= "table" then return nil end
-  local out, widziane = {}, {}
-  local function dodaj(id)
+  if type(O) ~= "table" then return nil end
+  local delta = (type(O.Data) == "table") and O.Data or nil
+  local sc = rawget(_G, "scripts")
+  local zebrane = (type(sc) == "table" and type(sc.walka) == "table"
+                   and type(sc.walka.objects) == "table") and sc.walka.objects or nil
+  local nums = (type(O.Nums) == "table") and O.Nums or nil
+  if not nums and not delta and not zebrane then return nil end
+
+  -- Kim sie zajmujemy: Nums, a bez niego wszystkim, o czym cokolwiek wiemy.
+  local kolejnosc, wZbiorze = {}, {}
+  local function wezId(id)
     local klucz = tostring(id)
-    if widziane[klucz] then return end
-    local v = dane[klucz]
-    if type(v) ~= "table" then return end
-    widziane[klucz] = true
-    local o = {
-      id = klucz,
-      desc = txt.clean(tostring(v.desc or "")),
-      hp = tonumber(v.hp),
-      enemy = tonumber(v.enemy) or 0,
-      team = tonumber(v.team) or 0,
-      avatar = tonumber(v.avatar) or 0,
-      player = tonumber(v.player) or 0,
-      mercenary = tonumber(v.mercenary) or 0,
-      szereg = tonumber(v.team_rank),
-      atakuje = tostring(tonumber(v.attack_num) or 0),
-      typ = txt.norm(tostring(v.entity_type or "")),
-    }
-    o.gatunek = wl.lup.gatunek(o.desc)
-    out[#out + 1] = o
+    if wZbiorze[klucz] then return end
+    wZbiorze[klucz] = true
+    kolejnosc[#kolejnosc + 1] = klucz
   end
-  if type(O.Nums) == "table" then
-    for _, id in ipairs(O.Nums) do dodaj(id) end
+  if nums then
+    for _, id in ipairs(nums) do wezId(id) end
+  else
+    for id in pairs(zebrane or delta or {}) do wezId(id) end
+    if zebrane and delta then for id in pairs(delta) do wezId(id) end end
   end
-  for id in pairs(dane) do dodaj(id) end
-  return out
+
+  local out, braki = {}, 0
+  for _, klucz in ipairs(kolejnosc) do
+    local v = (zebrane and zebrane[klucz]) or (delta and delta[klucz])
+    if type(v) ~= "table" then
+      braki = braki + 1
+    else
+      local o = {
+        id = klucz,
+        desc = txt.clean(tostring(v.desc or "")),
+        hp = tonumber(v.hp),
+        enemy = tonumber(v.enemy) or 0,
+        team = tonumber(v.team) or 0,
+        avatar = tonumber(v.avatar) or 0,
+        player = tonumber(v.player) or 0,
+        mercenary = tonumber(v.mercenary) or 0,
+        szereg = tonumber(v.team_rank),
+        atakuje = tostring(tonumber(v.attack_num) or 0),
+        typ = txt.norm(tostring(v.entity_type or "")),
+        symbol = v.symbol ~= nil and tostring(v.symbol) or nil,
+      }
+      o.gatunek = wl.lup.gatunek(o.desc)
+      out[#out + 1] = o
+    end
+  end
+  return out, braki
 end
 
 function E.nieIstota(o)
@@ -571,7 +616,12 @@ function E.mojeImie()
   return ""
 end
 
--- ja | druzyna | gracz | najemnik | sluga | cialo | mob
+-- entity_type ze zrzutu z gry (25.09.2026): "living" (mob), "player" (gracz),
+-- "mercenary" (najemnik). Cokolwiek innego to dla nas "inne" - nie atakujemy
+-- czegos, czego nie umiemy nazwac, a "wl obiekty" to pokaze.
+E.TYP_MOBA = { living = true, [""] = true }
+
+-- ja | druzyna | gracz | najemnik | sluga | cialo | inne | mob
 function E.rola(o)
   if o.avatar == 1 then return "ja" end
   local ja = E.mojeImie()
@@ -581,6 +631,7 @@ function E.rola(o)
   if o.mercenary == 1 or o.typ == "mercenary" then return "najemnik" end
   if E.POMOCNICY[o.typ] then return "sluga" end
   if E.nieIstota(o) then return "cialo" end
+  if not E.TYP_MOBA[o.typ] then return "inne" end
   return "mob"
 end
 

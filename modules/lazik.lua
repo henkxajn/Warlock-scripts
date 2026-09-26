@@ -1417,6 +1417,12 @@ function L.start(kierunek, tryb)
   local Sl = rawget(wl, "sloiki")
   local ostrz = ""
   if Sl and Sl.ust and not Sl.ust.auto then ostrz = "  (sloiki auto wyl - ziola zostana w rekach; 'sloiki auto wl')" end
+  -- w trybie zewnetrznym (exp) nie mowimy o ziolach ani o sloikach
+  local opisTrybu = "  [" .. L.komendaSzukania() .. ", " .. L.ust.znaleziska .. " znalezisk / " .. L.ust.pudla .. " pudla]"
+  if L.tryb then
+    opisTrybu = "  [tryb " .. tostring(L.tryb.nazwa) .. "]"
+    ostrz = ""
+  end
   local powod = L.pozaTerenem(S.tutaj)
   if powod and not S.pierwszy then
     S.aktywny = false
@@ -1424,7 +1430,7 @@ function L.start(kierunek, tryb)
     return false
   end
   info((wznowienie and "wznawiam" or "start") .. " z: " .. (S.tutaj.nazwa ~= "" and S.tutaj.nazwa or S.tutaj.id)
-       .. "  [" .. L.komendaSzukania() .. ", " .. L.ust.znaleziska .. " znalezisk / " .. L.ust.pudla .. " pudla]"
+       .. opisTrybu
        .. (powod and ("  UWAGA: tu nie szukam - " .. powod) or "") .. ostrz)
   ustawFaze("przybycie")
   L.zaplanuj("krok", L.ODSTEP_S, L.naMiejscu)
@@ -1643,7 +1649,12 @@ function L.komenda(arg)
   if slowo == "exp" or slowo == "walka" then
     local E = rawget(wl, "expowisko")
     if not (E and E.komenda) then blad("brak modulu expowiska (modules/expowisko.lua w enabled.lua)"); return end
-    return E.komenda(reszta)
+    -- pcall, zeby blad Lua w expowisku wyladowal W GRZE, a nie tylko w konsoli
+    -- bledow Mudleta: "lazik exp start" bez zadnej odpowiedzi to najgorsze,
+    -- co moze sie stac (25.09.2026 - godzina na szukanie przyczyny)
+    local ok, err = pcall(E.komenda, reszta)
+    if not ok then blad("expowisko sie wywrocilo: " .. tostring(err)) end
+    return
   end
   if slowo == "pojemnik" then
     local Sl = rawget(wl, "sloiki")

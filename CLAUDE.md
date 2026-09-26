@@ -239,9 +239,23 @@ gramatyczne muszą łapać wzorce.
   `warlock.someoneAttacks`, `warlock.update_objects`, `warlock.hp_changed`.
   Skala kondycji ma **14 stopni** (`scripts.opisy_poziomow.kondycje`:
   0 = „na skraju smierci", 13 = „w pelni zdrow"), zmęczenia 10, many 12.
-  **Czego NIE wiemy:** czy w `Objects` są też zwłoki i przedmioty z podłogi
-  i czy `enemy = 1` znaczy „wrogi z natury" czy „właśnie walczy" — do
-  potwierdzenia komendą `wl obiekty`.
+  **`Data` TO PACZKA ZMIAN, NIE STAN LOKACJI** (zrzut z gry 26.09.2026,
+  `wl obiekty` po walce): `Nums = 495274, 495101`, a w `Data` siedzi sam
+  Gorzom — Indry, mimo że jest obecna, w `Data` nie ma. Kto jest obecny mówi
+  **wyłącznie `Nums`**; pełną tabelę trzyma narastająco paczka
+  w `scripts.walka.objects` (jej `process_objects` wyrzuca z niej wszystko,
+  czego nie ma w `nums`, i dokłada deltę). Czytanie samego `Data` pokazuje
+  losowy podzbiór obecnych: raz pustkę, raz moby, które już wyszły — na tym
+  poległ pierwszy przebieg `lazik exp` (26.09.2026). Kolejność źródeł:
+  obecność ← `Nums`, dane ← `scripts.walka.objects`, a w razie braku ← `Data`.
+  Potwierdzone tym samym zrzutem: `entity_type` to `living` (mob) / `player` /
+  `mercenary`, `team_rank` naprawdę pokazuje szereg (po `przejdz za gorzoma`
+  gracz ma 2), `symbol` i `hostile` dokłada paczka (mutuje te same tabele, więc
+  widać je i w `Data`), a `enemy = 0` u wrogiego moba, który jeszcze nie
+  zaatakował — czyli `enemy` NIE znaczy „wrogi z natury" i do rozpoznania
+  „walczy ze mną" służy `attack_num`. Zwłok i rzeczy z podłogi w `Objects` nie
+  widzieliśmy ani razu, a i tak nie mają znaczenia: liczy się tylko to, co
+  jest w `Nums` i ma `entity_type = living`.
   **Aliasy po stronie serwera**: `f` (seria picia), `zz` (otwórz plecak),
   `wmzp`/`wmdp` (monety z/do plecaka), `nawezwij` (wezwij najemnika),
   `gzabij wszystkich` (cała drużyna atakuje wszystkich w lokacji),
@@ -283,7 +297,7 @@ gramatyczne muszą łapać wzorce.
 | `lazik` / `lazik start [kierunek]` / `lazik stop` (**F9**) / `lazik wroc` / `lazik pomin` / `lazik mapa` / `lazik zapomnij` / `lazik szukaj [co]` / `lazik pojemnik sloik\|woreczek\|plecak` / `lazik progi [z] [p]` / `lazik zasieg [n]` / `lazik obszar\|teren\|paprotka wl\|wyl` / `lazik odstep [min]` | **łazik zielarski** (`modules/lazik.lua`, następca „Lazik zielarz 2B" — usypiany przy ładowaniu, MIGRACJA-UWAGI B19): maszyna stanów sterowana odpowiedziami gry — `szukaj ziol` → `Rozgladasz sie…` → wynik (szukanie to **czynność czasowa**: ruch/`ocen`/słoik w jej trakcie → „W tej chwili wykonujesz inna czynnosc", reszta paczki ginie); po znalezisku czeka na ciszę (zielnik `ocen` 0,1 s, słoiki 0,5 s); reguła **3 znaleziska → idź / 2 pudła pod rząd → idź**; lokacja = `gmcp.Room.Info.id`, wyjścia z `Room.Glance` (w terenie gra nie pisze linii wyjść), teren z `Room.Info.rodzaj` (8 las, 12 trakt, 9 równina, 7 wzgórza, 11 bagno, 5/6 góry; 13/14/0/10 = miasto/wioska/budynek/jaskinia → „poza", wraca); tylko kierunki, nigdy nazwane; na rozstajach prosto; ślepa uliczka → BFS do **najbliższej lokacji z niezbadanym wyjściem** (nie stos); mapa trwała `Database_wllazik.db`; stop: `atakuje cie!`, ręczny ruch (nowe id bez komendy), HP z `Char.Vitals`; pauza: zgubiony najemnik, zmęczenie; w oknie kwiatu paproci `szukaj paprotki`. Znaleziska z zaczepu `Z.znaleziono` → `wl.lazik.poZnalezieniu` |
 | `wl lazik` | diagnostyka łazika: faza, lokacja z GMCP (**rodzaj** — do potwierdzenia w grze), szukanie, timery, ostatnie zdarzenia |
 | `lazik exp` / `lazik exp start [kierunek]` (**F10**) / `lazik exp stop` (**F9**) / `lazik exp tryb sam\|zaslona` / `lazik exp cele [+/-gatunek]` / `lazik exp lecz [n]` / `lazik exp leczmnie [n]` / `lazik exp wsparcie wl\|wyl` / `lazik exp progi [walka] [stop]` / `lazik exp odstep [min]` / `lazik exp zasieg [n]` / `lazik exp obszar\|boss wl\|wyl` / `lazik exp maks [s]` / `lazik exp okazy [n]` / `lazik exp mapa` | **łazik po expowiskach** (`modules/expowisko.lua`): drugi TRYB łazika — chodzenie to ten sam silnik (`L.tryb`, patrz niżej), nowa jest walka. W lokacji **jedna** komenda `gzabij wszystkich` (atakuje wszystkich naraz; po każdym trupie gra SAMA bierze następnego: `Koncentrujesz sie na walce z…` 828× w 7 logach), w trybie `zaslona` jeszcze `przejdz za najemnika` (= ctrl+1 gracza; **działa bez imienia** — 2× w logach, te same odpowiedzi co `przejdz za gorzoma`). Kto stoi w lokacji — z `gmcp.Objects` (patrz „Środowisko"), nie z tekstu (ta linia miesza moby z rzeczami i trupami). **Biała lista celów NA OBSZAR**, zasiana z katalogu znalezisk (`skad` walka/rozklad/cialo, ≥ `okazy` 3 RÓŻNYCH okazów) plus wpisy gracza w `Database_wlexp.db`: stąd „na Orchii nie bijemy orków" wychodzi samo (nigdy ich tam nie zabijał), a `Bagna, MartweBagna` (elf 4, mezczyzn 3) zostają bez celów. Stała lista `E.NIGDY` (elf, czlowiek, krasnolud, straznik, kupiec…) i imiona najemników (`wl.najemnik.czyZnany`) wygrywają zawsze. STOP z ramką: gracz w lokacji, boss (`wl.bossowie.znajdz`), atak kogoś spoza listy, `Wpadasz w panike!`, panika/ucieczka najemnika, HP ≤ próg, walka dłuższa niż `maks`, cisza 45 s przy żywym wrogu. Leczy najemnika `/mlekn` (zna oba cooldowny modlitw z logów). **Łupu NIE zbiera** — robi to aktywny trigger profilu `kosztownosci` (1084× w logach); moduł tylko czeka, aż ucichnie |
-| `wl exp` / `wl obiekty` | diagnostyka expowiska (faza walki, cała lista obecnych z GMCP, timery, liczniki) i **surowe `gmcp.Objects`** — krok zerowy: bez potwierdzenia, że w tej tabeli siedzą tylko żywe istoty (a nie zwłoki i rzeczy z podłogi), „lokacja czysta" jest zgadywaniem |
+| `wl exp` / `wl obiekty` | diagnostyka expowiska (faza walki, cała lista obecnych z GMCP, timery, liczniki) i **surowe `gmcp.Objects`** — to ona pokazała, że `Data` jest paczką zmian, a nie stanem lokacji (26.09.2026) |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -326,7 +340,8 @@ lua5.1 tools/tests/kalendarz.lua         # 277 asercji: zegar na 14 odczytach 'd
 lua5.1 tools/tests/sloiki.lua            # 212 asercji: adresowanie sloikow ('b' to nie sloik), reguly, sortowanie w locie, przesyp + odpowiedzi gry (Bierzesz 50 / Wkladasz 13 -> zwrot 37), licznik z linii 19.09.2026, nowy sloik po pelnym (wez sloik z plecaka, przesuniecie liczników i regul, brak zapasu, zajety, reguly w dol przy chowaniu, pojemnik sloik/woreczek/plecak)
 lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
 lua5.1 tools/tests/lazik.lua             # 358 asercji: lazik na symulowanym swiecie (7 lokacji z petla i slepymi uliczkami, GMCP przez handlery z idprev, timery z zegarem, sloiki naprawde zaladowane): regula 3/2, DFS+BFS, odmowy trwale/chwilowe, watchdog + spozniony Room.Info, zajety z rosnacym odstepem, stop/pauza, teren (rodzaj 14 po nazwie, woda), wroc/pomin w drodze, mapa trwala, pelny sloik -> czeka na wymiane sloika
-lua5.1 tools/tests/expowisko.lua         # 155 asercji: walka na symulowanym expowisku (GMCP Objects wstrzykiwane handlerem, sztuczny zegar):
+lua5.1 tools/tests/expowisko.lua         # 168 asercji: walka na symulowanym expowisku (GMCP jak w paczce: Nums = obecni, Data = DELTA, sztuczny zegar):
+                                         #   regresje z gry 26.09: rejestr obecnych z Nums (mob w Data, ale nie w Nums, sie NIE liczy), region z podobszarow,
                                          #   kto jest mobem/druzyna/graczem/cialem, biala lista na obszar (ORKI NA ORCHII odsiane), tryb sam vs zaslona,
                                          #   szeregi (juz zaslonieta / bez miejsca / cooldown / brak najemnika), leczenie najemnika z dwoma cooldownami,
                                          #   nowy mob w trakcie walki, panika moja i najemnika, prog zdrowia, watchdogi, runda po respawnie
@@ -649,7 +664,7 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   ma, po **imieniu z GMCP**: inaczej widok siebie samego zatrzymywałby bota
   jako „w lokacji jest gracz"), `E.cele()` (biała lista obszaru) kontra
   `E.wrogowie()` (ktokolwiek, kogo `attack_num` wskazuje na mnie albo drużynę —
-  **nie** po `enemy`, bo z kodu paczki nie wynika, co ono znaczy),
+  **nie** po `enemy`: wrogi mob, który jeszcze nie zaatakował, ma `enemy = 0`),
   `E.bialaLista(obszar)` → lista plus skąd się wzięła, `E.okazyZHistorii(obszar)`,
   `E.zakazany(gatunek)`, `E.dopusc(gatunek, tak)`. Maszyna: `E.wLokacji` →
   `E.atak` → `E.puls` (JEDNO miejsce, w którym padają decyzje: koniec walki,

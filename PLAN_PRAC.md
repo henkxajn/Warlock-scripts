@@ -32,7 +32,7 @@ Dokument roboczy — aktualizowany na bieżąco. Tu jest odpowiedź na pytanie
 | 4 | Pomocnik alchemika | czeka (fundament gotowy) |
 | **5a** | **Łazik zielarski: nowy `modules/lazik.lua` (DFS po id z GMCP, reguła 3 znaleziska / 2 pudła, cofanie do najbliższej niezbadanej lokacji, teren z GMCP, stop na walkę, mapa trwała, `lazik wroc`)** | ✔ **20.09.2026**, 358 asercji — patrz sekcja 2r; **POTWIERDZONE w grze 21.09** (log 08:52) |
 | **5b** | **Nowy słoik po pełnym: `sloiki nowy` — `wez sloik z plecaka`, przesunięcie liczników/reguł (wzięty słoik jest 1.), zioła z rąk do nowego; pojemność > 1000 g odrzucana** | ✔ **21.09.2026**, `sloiki.lua` 193 asercji — patrz sekcja 2s; **NIE sprawdzone w grze** |
-| **5c** | **Łazik po expowiskach: nowy tryb łazika (`gzabij wszystkich`, zasłona najemnika, biała lista celów na obszar z bazy zabić, kółko po respawnie)** | ✔ **25.09.2026**, `modules/expowisko.lua` + wtyczka trybu w `lazik.lua`, 155 asercji — patrz sekcja 2u; **NIE sprawdzone w grze** (najpierw `wl obiekty`) |
+| **5c** | **Łazik po expowiskach: nowy tryb łazika (`gzabij wszystkich`, zasłona najemnika, biała lista celów na obszar z bazy zabić, kółko po respawnie)** | ✔ **25.09.2026**, `modules/expowisko.lua` + wtyczka trybu w `lazik.lua`, 155 asercji — patrz sekcja 2u; **pierwszy przebieg w grze 26.09 wykryl 2 bledy** (`Data` to delta, region bez podobszarow) — naprawione, patrz sekcja 2v |
 | 5 | Boty: górnik | czeka na opis |
 
 ### Dlaczego w tej kolejności
@@ -1187,6 +1187,53 @@ przejdzie do drugiego szeregu (34× w logach).
    klawiaturze. Potem `wl exp` i log.
 5. Czy `hpWalka = 10/13` nie jest zbyt ostrożne (jak szybko regeneruje się
    kondycja) — do zmiany przez `lazik exp progi`.
+
+## 2v. Pierwszy przebieg expowiska w grze: dwa bledy (26.09.2026)
+
+**Zgloszone:** log z jaskini goblinow + "lazik exp start ; cos nie dziala poki
+co". Bot nie zaatakowal ani razu; uzytkownik zabil szesciu goblinow recznie
+(`gzabij wszystkich` + `przejdz za gorzoma` z reki).
+
+**Co rozstrzygnal `wl obiekty`** (komenda napisana wlasnie na taka okazje):
+
+1. **`gmcp.Objects.Data` to PACZKA ZMIAN, nie stan lokacji.** Zrzut z Wysokiej
+   jaskini po walce: `Nums = 495274, 495101` (Gorzom i Indra obecni), a w `Data`
+   siedzi sam Gorzom — Indry nie ma, choc jest w lokacji. Kod paczki to
+   potwierdza (`walka/walka.lua`, `process_objects`): pelna tabela narasta
+   w `scripts.walka.objects`, z ktorej paczka wyrzuca wszystko, czego nie ma
+   w `nums`, i doklada delte. Czytalem samo `Data`, czyli losowy podzbior
+   obecnych — raz pustke, raz moby, ktore wyszly z lokacji.
+   → `E.obiekty()`: obecnosc z `Nums`, dane z `scripts.walka.objects`, a w razie
+   braku z `Data`. Regresja w tescie: mob, ktory jest w `Data`, ale wypadl
+   z `Nums`, NIE moze byc liczony.
+2. **Dziedziczenie bialej listy po regionie nigdy nie dzialalo.**
+   `E.okazyZHistorii(region)` pytalo baze o `obszar = "Gory"`, a w bazie sa
+   wylacznie pelne sciezki (`Gory, Jaskinie_Goblinow`). Zapytanie o rownosc nie
+   znajdowalo nic, wiec w siostrzanym podobszarze lista celow wychodzila pusta,
+   choc baza ma tam **62 okazy goblina**. → `E.okazyZHistorii(gdzie, region)`
+   porownuje pierwszy czlon obszaru. Regresja: `okazyZHistorii("Moria")` = nic,
+   `okazyZHistorii("Moria", true)` = trolle z podobszarow.
+
+**Dodatkowo z tego samego zrzutu — wiedza potwierdzona w grze:**
+`entity_type` to `living` (mob) / `player` / `mercenary` — mob rozpoznajemy
+teraz POZYTYWNIE po `living`, a nie przez odsiew; `team_rank` naprawde pokazuje
+szereg (po `przejdz za gorzoma` gracz ma 2 — pilnowanie zaslony z GMCP dziala);
+`enemy = 0` u wrogiego moba, ktory jeszcze nie zaatakowal, czyli `enemy` NIE
+znaczy "wrogi z natury" (dobrze, ze `E.wrogowie` liczy po `attack_num`);
+`symbol` i `hostile` dokleja paczka, mutujac te same tabele.
+
+**Cisza po komendzie.** Uzytkownik: "nic, cisza jak w logu" — ani linii
+`(exp)`, ani bledu. Kazda sciezka wyjscia z `E.start` cos wypisuje, wiec albo
+`E.komenda` wywalilo sie bledem Lua (ten idzie do konsoli bledow Mudleta, nie
+do okna gry), albo wypis nie trafil do wklejenia. Zabezpieczenie: galaz `exp`
+w `L.komenda` wola modul przez **pcall** i wypisuje blad W GRZE
+("expowisko sie wywrocilo: ..."). Plus `L.start` w trybie zewnetrznym nie
+mowi juz o ziolach ("[tryb exp]" zamiast "[szukaj ziol, 3 znalezisk / 2 pudla]").
+
+**Do sprawdzenia w grze:** po `reload` **F10** (klawisz woła modul wprost,
+bez aliasu — jesli F10 dziala, a `lazik exp start` nie, problem jest w aliasie).
+Potem `lazik exp cele` w jaskini goblinow: goblin ma byc na liscie z adnotacja
+"region Gory: N okazow". Testy: expowisko 168.
 
 ## 2j. Zielnik (15.09.2026)
 

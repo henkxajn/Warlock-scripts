@@ -164,13 +164,33 @@ local JA = { id = "1", desc = "Indra", avatar = 1, team = 1, player = 1, mercena
 local NAJEMNIK = { id = "2", desc = "Gorzom", avatar = 0, team = 1, player = 0, mercenary = 1,
                    enemy = 0, hp = 13, team_rank = 1, attack_num = 0, entity_type = "mercenary" }
 
-local function wyslijObiekty()
+-- Wysylka GMCP DOKLADNIE jak paczka warlock_scripts (walka/walka.lua):
+--   Nums  = pelna lista obecnych,
+--   Data  = TYLKO to, co sie zmienilo (paczka zmian!),
+--   scripts.walka.objects = narastajaca pelna tabela, z ktorej paczka wyrzuca
+--                           wszystko, czego nie ma w Nums, i doklada delte.
+-- Bez tego test nie zlapalby bledu z 25.09.2026 (czytanie samego Data).
+_G.scripts = _G.scripts or {}
+_G.scripts.walka = _G.scripts.walka or { nums = {}, objects = {} }
+
+local function wyslijObiekty(delta)
   _G.gmcp = _G.gmcp or {}
-  local nums, dane = {}, {}
+  local nums, obecni = {}, {}
   for _, o in ipairs(obiekty) do
     nums[#nums + 1] = tonumber(o.id)
-    dane[o.id] = o
+    obecni[o.id] = o
   end
+  -- paczka: wyrzuc nieobecnych, dolacz delte
+  local zebrane = _G.scripts.walka.objects
+  for id in pairs(zebrane) do
+    if not obecni[id] then zebrane[id] = nil end
+  end
+  local dane = {}
+  for id, o in pairs(obecni) do
+    if delta == nil or delta[id] then dane[id] = o end
+    zebrane[id] = o
+  end
+  _G.scripts.walka.nums = nums
   _G.gmcp.Objects = { Nums = nums, Data = dane }
   if handlery["gmcp.Objects.Data"] then handlery["gmcp.Objects.Data"]("gmcp.Objects.Data") end
 end
@@ -193,7 +213,7 @@ local function ustawObecnych(moby, opcje)
     local o = { id = tostring(nrObiektu), desc = m.desc or m, avatar = 0, team = 0,
                 player = m.player or 0, mercenary = m.mercenary or 0, enemy = m.enemy or 1,
                 hp = m.hp or 13, team_rank = 0, attack_num = m.atakuje and "1" or 0,
-                entity_type = m.typ or "monster" }
+                entity_type = m.typ or "living" }
     if m.bezHp then o.hp = nil end
     obiekty[#obiekty + 1] = o
   end
@@ -307,6 +327,41 @@ for _, o in ipairs(lista) do gat[o.desc] = o.gatunek end
 rowne(gat["przygarbiony krepy gobor"], "gobor", "gatunek z nazwy: gobor")
 rowne(gat["Indra"], "indr", "gatunek liczony tez dla mnie (nieuzywany)")
 
+-- REGRESJA z gry 25.09.2026: gmcp.Objects.Data to PACZKA ZMIAN, nie stan.
+-- Kto jest obecny, mowi Nums; dane bierzemy z narastajacej tabeli paczki.
+ustawObecnych({ { desc = "brudny garbaty gobor" }, { desc = "stary niski gobor" } })
+local przedtem = #E.obiekty()
+rowne(przedtem, 4, "pelna lista: ja, najemnik i dwa moby")
+-- serwer przysyla delte tylko o JEDNYM mobie (reszta bez zmian)
+local jedenId = nil
+for _, o in ipairs(obiekty) do if o.desc == "stary niski gobor" then jedenId = o.id end end
+wyslijObiekty({ [jedenId] = true })
+local po = E.obiekty()
+rowne(#po, 4, "po delcie o jednym obiekcie lista nadal ma wszystkich obecnych")
+local function ileMobow(lista)
+  local n = 0
+  for _, o in ipairs(lista) do if E.rola(o) == "mob" then n = n + 1 end end
+  return n
+end
+rowne(ileMobow(po), 2, "  oba moby sa widoczne")
+-- id, ktore ZNIKNELO z Nums, nie moze sie liczyc, choc siedzi jeszcze w Data
+local stareData = _G.gmcp.Objects.Data
+usunMoba("stary niski gobor")
+_G.gmcp.Objects.Data = stareData          -- Data ze starym mobem, Nums juz bez niego
+local poWyjsciu = E.obiekty()
+rowne(#poWyjsciu, 3, "mob nieobecny w Nums NIE jest liczony (choc jest w Data)")
+rowne(ileMobow(poWyjsciu), 1, "  zostal jeden mob")
+-- brak Nums (gdyby serwer go nie przyslal): bierzemy, co mamy
+_G.gmcp.Objects.Nums = nil
+ok(#E.obiekty() >= 3, "bez Nums dziala na tym, co wiemy")
+
+-- entity_type: mob to "living"; cos innego = "inne" i tego nie atakujemy
+ustawObecnych({ { desc = "brudny garbaty gobor" }, { desc = "dziwne cos", typ = "vehicle" } })
+local role2 = {}
+for _, o in ipairs(E.obiekty()) do role2[o.desc] = E.rola(o) end
+rowne(role2["brudny garbaty gobor"], "mob", "entity_type = living to mob")
+rowne(role2["dziwne cos"], "inne", "nieznany entity_type = 'inne' (nie atakujemy)")
+
 -- ===========================================================================
 print("\n-- biala lista celow na obszar --")
 -- ===========================================================================
@@ -337,11 +392,22 @@ dodajHistorie("Dol-Guldur, Wieza", "nikczemny lysy ork", 1)
 E.zapomnijCache()
 ok(E.bialaLista("Dol-Guldur, Wieza")["ork"] == true, "ork wchodzi w Dol-Guldur (3 okazy) - tam wolno")
 -- dziedziczenie po regionie
-dodajHistorie("Moria", "wielki troll", 2)
-dodajHistorie("Moria", "stary troll", 1)
-dodajHistorie("Moria", "jaskiniowy troll", 1)
+dodajHistorie("Moria, Kopalnia03", "wielki troll", 2)
+dodajHistorie("Moria, Kopalnia03", "stary troll", 1)
+dodajHistorie("Moria, Kopalnia03", "jaskiniowy troll", 1)
 E.zapomnijCache()
 ok(E.bialaLista("Moria, Kopalnia07")["troll"] == true, "nowa kopalnia dziedziczy liste regionu Moria")
+-- REGRESJA z gry 25.09.2026: zapas po regionie pytal o obszar ROWNY regionowi,
+-- a w bazie sa tylko pelne sciezki ("Moria, Kopalnia03") - wiec nigdy nie dzialal.
+ok(next(E.okazyZHistorii("Moria")) == nil, "obszar dokladnie 'Moria' nie istnieje w bazie")
+ok((E.okazyZHistorii("Moria", true)["troll"] or 0) >= 3, "za to region 'Moria' zbiera okazy z podobszarow")
+-- i tak samo dla jaskin goblinow (przypadek z gry)
+dodajHistorie("Gory, Jaskinie_Goblinow", "wyrosniety pobliskniony goblin", 1)
+dodajHistorie("Gory, Jaskinie_Goblinow", "garbaty maly goblin", 1)
+dodajHistorie("Gory, Jaskinie_Goblinow", "kablakonogi dlugoreki goblin", 1)
+E.zapomnijCache()
+ok(E.bialaLista("Gory, Jaskinie_Goblinow2")["goblin"] == true,
+   "siostrzana jaskinia goblinow dziedziczy goblina po regionie 'Gory'")
 -- stala lista zakazanych
 dodajHistorie("Bagna, MartweBagna", "wysoki elf", 1)
 dodajHistorie("Bagna, MartweBagna", "stary elf", 1)
@@ -922,6 +988,16 @@ ok(tekstEkranu():find("nie znam"), "nieznana podkomenda")
 wypisane = {}
 L.komenda("exp")
 ok(tekstEkranu():find(tytul("EXPOWISKO"), 1, true), "'lazik exp' idzie przez parser lazika")
+-- REGRESJA: blad Lua w module musi wyladowac W GRZE (pcall w galezi "exp"),
+-- a nie tylko w konsoli bledow Mudleta - "lazik exp start" bez zadnej
+-- odpowiedzi byl najgorszym mozliwym objawem (25.09.2026)
+local prawdziwa = E.komenda
+E.komenda = function() error("celowy blad testowy") end
+wypisane = {}
+L.komenda("exp start")
+ok(tekstEkranu():find("expowisko sie wywrocilo"), "blad w module widac w grze")
+ok(tekstEkranu():find("celowy blad testowy"), "  razem z trescia bledu")
+E.komenda = prawdziwa
 
 -- start bez GMCP Objects
 _G.gmcp.Objects = nil

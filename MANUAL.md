@@ -997,13 +997,26 @@ dopiero wtedy rusza dalej.
 | `wl exp` | diagnostyka: faza walki, **cała lista obecnych z GMCP**, timery, liczniki, ostatnie zdarzenia |
 | `wl obiekty` | **SUROWE** `gmcp.Objects` — co serwer mówi o obecnych i jak to odsiewam |
 
-**Zrób to najpierw: `wl obiekty`.** Cała reszta stoi na jednym założeniu —
-że w `gmcp.Objects` siedzą **żywe istoty**, a nie zwłoki i rzeczy na ziemi.
-Wyczytałem to z kodu paczki, nie z gry. Wpisz `wl obiekty` trzy razy:
-(a) przy mobach, (b) w lokacji z trupami i przedmiotami na podłodze,
-(c) z najemnikiem obok — i wklej mi wynik. Jeśli trupy tam są, poprawię
-odsiew, zanim puścisz bota na dłużej. Bez tego „lokacja czysta" jest
-zgadywaniem.
+**`wl obiekty` — komenda, która to uratowała.** Pierwszy przebieg (26.09.2026)
+nie zaatakował ani razu, a Twój zrzut `wl obiekty` pokazał dlaczego:
+
+```
+Nums    495274, 495101        <- obecni: Gorzom i Ty
+495274  Gorzom                <- w Data JEST
+                              <- Ciebie (495101) w Data NIE MA
+moj odsiew   1 obiektow
+```
+
+`gmcp.Objects.Data` to **paczka zmian**, nie stan lokacji — pełną listę trzyma
+paczka osobno, a kto jest obecny mówi `Nums`. Czytałem samo `Data`, czyli
+widziałem losowy podzbiór obecnych: raz pustkę, raz moby, które już wyszły.
+Naprawione. Drugi błąd z tego samego przebiegu: zapas „weź listę celów
+z regionu" pytał o obszar **równy** nazwie regionu, a w bazie są tylko pełne
+ścieżki (`Gory, Jaskinie_Goblinow`, nie `Gory`) — więc w jaskini goblinów lista
+celów wychodziła pusta, choć masz tam 62 okazy goblina. Też naprawione.
+
+Wpisuj `wl obiekty`, kiedy bot zachowa się dziwnie — pokazuje surowo, co mówi
+serwer i jak ja to rozumiem.
 
 **Czego nie robi:** nie rzuca lancy ani innych czarów (gra bije sama, runda
 po rundzie), nie oskórowuje (`/low` i tak kłóci się z Twoim rytuałem `/zsk`
