@@ -12,8 +12,15 @@
 --   3. ruch: przybycie = nowe id (bez linii "Ruszasz"); odmowa ("Nie widzisz
 --      zadnego wyjscia...") -> kierunek zablokowany, nastepny; watchdog bez
 --      GMCP -> zablokowany; "W tej chwili wykonujesz inna czynnosc" -> ponow;
---   4. stop: "atakuje cie!", reczny ruch gracza, malo zdrowia; pauza: zgubiony
---      najemnik, zmeczenie z GMCP; zla nazwa szukania -> stop;
+--   4. WALKA = PAUZA (27.09.2026): "atakuje cie!" nie zatrzymuje, maszyna
+--      zamiera, a "Zabiles X." / "<Najemnik> zabil X." / "Uspokajasz sie." /
+--      "Uciekles X." wracaja do szukania; nastepny przeciwnik odklada powrot;
+--      znalezisko W TRAKCIE walki jest policzone; walka zaczeta w trakcie ruchu
+--      pozwala ruchowi sie dokonczyc (krawedz!); panika = ruch bez komendy;
+--      watchdog 5 min i smierc najemnika = stop; "po-walce wyl" = dawny stop.
+--      WODA: spadniecie do wody -> wyjscie NAZWANE "brzeg" i szukanie dalej;
+--      stop: reczny ruch gracza, malo zdrowia; pauza: zgubiony najemnik,
+--      zmeczenie z GMCP; zla nazwa szukania -> stop;
 --   5. lazik wroc (BFS po znanych krawedziach), lazik pomin, zapomnij;
 --   6. trwalosc mapy (baza), stary Lazik z profilu uspiony, komendy w spisie,
 --      klawisz F9, wzorce na liniach z logow.
@@ -228,7 +235,9 @@ ok(type(handlery["gmcp.Char.Vitals"]) == "function", "nasluch na gmcp.Char.Vital
 ok(aliasy["^lazik$"] ~= nil and aliasy["^lazik (.+)$"] ~= nil and aliasy["^wl lazik$"] ~= nil, "komendy lazik / lazik [...] / wl lazik")
 ok(#klawisze == 1 and klawisze[1].code == 0x01000030 + 8 and klawisze[1].mod == 0, "klawisz F9")
 for _, n in ipairs({ "lazik-rozgladasz", "lazik-nic", "lazik-zla-nazwa", "lazik-zajety", "lazik-ruch-nieudany",
-                     "lazik-walka", "lazik-najemnik-zgubiony", "lazik-najemnik-dobiegl", "lazik-sloik-pelny" }) do
+                     "lazik-walka", "lazik-najemnik-zgubiony", "lazik-najemnik-dobiegl", "lazik-sloik-pelny",
+                     "lazik-zabity", "lazik-zabity-druzyna", "lazik-koniec-walki", "lazik-najemnik-zginal",
+                     "lazik-woda", "lazik-woda-koniec" }) do
   local jest = false
   for _, t in ipairs(zarejestrowane) do if t.name == n then jest = true end end
   ok(jest, "trigger " .. n)
@@ -466,6 +475,15 @@ ok(L.stan.powod:find("nie potwierdzila", 1, true) ~= nil, "  powod: nie potwierd
 -- ===========================================================================
 print("\n-- zla nazwa szukania -> stop; lazik szukaj [co] --")
 -- ===========================================================================
+-- ta sama linia to tez odpowiedz na przeszukanie ciala (lowiectwo, 02.10.2026):
+-- gdy przeszukuje lowiectwo, lazik jej nie bierze do siebie
+wl.lowiectwo = { stan = { faza = "szukam-trwa" }, zajete = function() return nil end }
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Nie udalo ci sie znalezc niczego interesujacego.")
+ok(L.stan.aktywny, "'Nie udalo ci sie...' w trakcie przeszukania ciala przez lowiectwo - NIE stop")
+L.zatrzymaj("koniec", true)
+wl.lowiectwo = nil
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
 linia("Nie udalo ci sie znalezc niczego interesujacego.")
@@ -492,19 +510,122 @@ L.stop()
 ok(not L.stan.aktywny, "lazik stop")
 
 -- ===========================================================================
-print("\n-- stop: walka, reczny ruch, malo zdrowia; pauza: zmeczenie, najemnik --")
+print("\n-- WALKA = PAUZA, nie stop; po 'Zabiles' wraca do szukania (27.09.2026) --")
 -- ===========================================================================
+-- Zgloszenie uzytkownika: "jak szukanie ziol przerwie walka, lazik sam nie
+-- wraca do szukania i chodzenia". Linie doslownie z logu 21.09.2026 (bagna
+-- w Srodziemiu: osmiornica atakuje w trakcie "szukaj jemioly").
+linia("Za toba przybywa Gorzom.")   -- najemnik uczy sie imienia (potrzebne nizej)
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
-linia("Wielki niebiezpieczny wilk atakuje cie!")
-ok(not L.stan.aktywny and L.stan.powod:find("WALKA", 1, true) ~= nil, "'atakuje cie!' -> stop (walka)")
+rowne(ostatnie(), "szukaj ziol", "  szuka w A")
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Wielka oslizgla osmiornica atakuje cie!")
+ok(L.stan.aktywny, "'atakuje cie!' NIE zatrzymuje lazika (pauza, nie stop)")
+rowne(L.stan.faza, "walka", "  faza: walka")
+ok(tekstEkranu():find("WALKA", 1, true) ~= nil, "  mowi, ze czeka na koniec walki")
+local nw = #wyslane
+tyknij(60)
+rowne(#wyslane, nw, "  w trakcie walki NIC nie wysyla (60 s)")
+linia("Zabiles wielka oslizgla osmiornice.")
+rowne(#wyslane, nw, "  zaraz po trupie jeszcze nic (lup zbiera trigger profilu)")
+tyknij(L.PO_WALCE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  po 'Zabiles' i ciszy wraca do szukania")
+ok(tekstEkranu():find("koniec walki", 1, true) ~= nil, "  komunikat: koniec walki")
+L.stop()
+
+-- znalezisko W TRAKCIE walki: gra konczy szukanie zaczete przed nia
+-- (log 21.09.2026 - korzen aralii przyszedl w srodku walki z osmiornica)
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Wielka oslizgla osmiornica atakuje cie!")
+local znal0 = L.licznik.znalezisk
+linia("Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc brazowoszary wloknisty korzen.")
+rowne(L.stan.szukanie.znaleziska, 1, "znalezisko w trakcie walki jest policzone")
+rowne(L.licznik.znalezisk, znal0 + 1, "  ...takze w licznikach przebiegu")
+rowne(L.stan.faza, "walka", "  ...ale maszyna nadal stoi")
+L.stop()
+
+-- najemnik dobil moba: "Gorzom zabil X." tez konczy walke
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 linia("Zawistny krepy ork przebija sie przez twoja obrone!")
-ok(not L.stan.aktywny, "'przebija sie przez twoja obrone!' -> stop")
+ok(L.stan.aktywny and L.stan.faza == "walka", "'przebija sie przez twoja obrone!' -> pauza")
+linia("Gorzom zabil zawistnego krepego orka.")
+tyknij(L.PO_WALCE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  'Gorzom zabil ...' wraca do szukania")
+L.stop()
+
+-- nastepny przeciwnik odklada powrot; "Uspokajasz sie." konczy walke na pewno
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+linia("Zabiles wielkiego niebiezpiecznego wilka.")
+tyknij(2)
+linia("Koncentrujesz sie na walce z drugim wilkiem.")
+local nw2 = #wyslane
+tyknij(5)
+rowne(L.stan.faza, "walka", "nastepny przeciwnik ('Koncentrujesz sie na walce') odklada powrot")
+rowne(#wyslane, nw2, "  ...i nadal nic nie wysyla")
+linia("Uspokajasz sie.")
+tyknij(L.PO_WALCE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  'Uspokajasz sie.' konczy walke")
+L.stop()
+
+-- walka zaczeta W TRAKCIE ruchu: ruch sie konczy (krawedz!), pauza na bramce
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "  lazik wyslal e")
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+rowne(L.stan.faza, "ruch", "walka w trakcie ruchu: faza nadal ruch (ruch ma sie dokonczyc)")
+ruch(); tyknij(1)
+rowne(L.mapa["A"].krawedzie.e, "B", "  krawedz A.e = B zapisana")
+rowne(L.stan.faza, "walka", "  ...a pauza zaczyna sie na bramce przed 'szukaj'")
+linia("Zabiles wielkiego niebiezpiecznego wilka.")
+tyknij(L.PO_WALCE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  po walce szuka w B")
+L.stop()
+
+-- PANIKA: gra SAMA wyrzuca z lokacji ("Wpadasz w panike!" -> nowa lokacja ->
+-- "Udalo ci sie gdzies uciec!"; 8 x w logach, zawsze tak samo)
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wpadasz w panike!")
+rowne(L.stan.faza, "ruch", "panika: lazik oczekuje ruchu bez komendy")
+wejdz("F")   -- gra wyrzucila nas gdzie indziej
+tyknij(1)
+ok(L.stan.aktywny, "  ...po wyladowaniu NIE staje ('ruszyles sam')")
+rowne(L.stan.faza, "walka", "  ...i nadal czeka na koniec walki")
+linia("Uciekles wielkiemu niebiezpiecznemu wilkowi.")
+tyknij(L.PO_WALCE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  'Uciekles ...' -> szuka w nowej lokacji")
+L.stop()
+
+-- walka bez konca: stop po L.WALKA_MAX_S (a nie ciche zawieszenie)
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+tyknij(L.WALKA_MAX_S + 1)
+ok(not L.stan.aktywny and L.stan.powod:find("walka trwa", 1, true) ~= nil, "walka dluzsza niz " .. L.WALKA_MAX_S .. " s -> stop")
+
+-- SMIERC NAJEMNIKA -> stop (zabojca ma trzy slowa, wiec wzorzec "zabil X" go nie lapie)
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+linia("Tytaniczny ogromny troll zabil Gorzoma.")
+ok(not L.stan.aktywny and L.stan.powod:find("ZGINAL", 1, true) ~= nil, "smierc najemnika -> STOP (nie powrot do szukania)")
+
+-- dawne zachowanie na zyczenie: lazik po-walce wyl
+L.komenda("po-walce wyl")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+linia("Wielki niebiezpieczny wilk atakuje cie!")
+ok(not L.stan.aktywny and L.stan.powod:find("WALKA", 1, true) ~= nil, "'lazik po-walce wyl' -> walka znowu zatrzymuje")
+L.komenda("po-walce wl")
+ok(L.ust.powalce == true, "  'lazik po-walce wl' wraca do pauzy")
+
+-- ===========================================================================
+print("\n-- stop: reczny ruch, malo zdrowia; pauza: zmeczenie, najemnik --")
+-- ===========================================================================
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
 ruch(); tyknij(0.6)
 rowne(ostatnie(), "szukaj ziol", "  szuka w B")
 wejdz("F")   -- gracz poszedl sam (w trakcie szukania)
+tyknij(1)    -- decyzja "woda czy reczny ruch" pada po Glance
 ok(not L.stan.aktywny and L.stan.powod:find("ruszyles sam", 1, true) ~= nil, "nowa lokacja bez mojej komendy -> stop (ruszyles sam)")
 -- wznowienie z miejsca zatrzymania: ten sam przebieg (A przeszukane, start A)
 wyczysc()
@@ -762,13 +883,15 @@ L.komenda("pomin")
 ruch(); tyknij(0.6)
 ok(ostatnie() ~= "szukaj ziol" and L.stan.odwiedzone["B"], "pomin w drodze: B pominiete bez szukania")
 L.stop()
--- atak na najemnika: stop tylko dla NASZEGO najemnika
+-- atak na najemnika: pauza tylko dla NASZEGO najemnika
 linia("Za toba przybywa Gorzom.")   -- najemnik uczy sie imienia
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 linia("Wielki niebiezpieczny wilk atakuje Brumbaxa.")
-ok(L.stan.aktywny, "'atakuje Brumbaxa' (obcy) NIE zatrzymuje")
+ok(L.stan.aktywny and L.stan.faza ~= "walka", "'atakuje Brumbaxa' (obcy) nic nie robi")
 linia("Wielki niebiezpieczny wilk atakuje Gorzoma.")
-ok(not L.stan.aktywny and L.stan.powod:find("najemnika", 1, true) ~= nil, "'atakuje Gorzoma' (nasz najemnik) -> stop")
+ok(L.stan.aktywny and L.stan.faza == "walka" and L.stan.walkaStan ~= nil,
+   "'atakuje Gorzoma' (nasz najemnik) -> pauza na walke")
+L.stop()
 -- ruch w locie po stopie: przybycie zapisuje krawedz i miejsce zatrzymania -> wznowienie
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
@@ -795,6 +918,152 @@ tyknij(31)
 ok(tekstEkranu():find("nie dobiegl w 30 s", 1, true) ~= nil, "zgubiony najemnik nie dobiegl w 30 s -> ide dalej")
 rowne(ostatnie(), "szukaj ziol", "  ...i szuka")
 L.stop()
+
+-- ===========================================================================
+print("\n-- WODA: spadniecie do wody -> wyjscie nazwane 'brzeg' (27.09.2026) --")
+-- ===========================================================================
+-- Zgloszenie uzytkownika: "zdarza sie ze postac spada z lokacji w ktorej jest
+-- do wody, wtedy wyjsciem jest 'brzeg' i chce aby lazik sam wychodzil na brzeg
+-- i kontynuowal szukanie ziol". Woda = rodzaj 1 (ROOM_IN_WATER w mapper.lua
+-- paczki), z wody GMCP daje JEDNO wyjscie i to nazwane.
+lokacja("B1", "Gdzies na bagnach.", { e = "B2" }, { rodzaj = 11 })
+lokacja("B2", "Cuchnace bagno.", { w = "B1" }, { rodzaj = 11 })
+lokacja("WODA", "W wodzie.", {}, { rodzaj = 1, nazwane = { "brzeg" } })
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  szuka na bagnach (rodzaj 11)")
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+wejdz("WODA")   -- ziemia usunela sie pod nogami: gra przenosi do wody
+tyknij(1)
+rowne(ostatnie(), "brzeg", "spadniecie do wody -> wychodzi wyjsciem nazwanym 'brzeg'")
+ok(L.stan.aktywny, "  ...i nie staje (to nie 'ruszyles sam')")
+ok(L.stan.odwiedzone["WODA"], "  woda oznaczona jako zrobiona (DFS tu nie wroci)")
+wejdz("B2"); tyknij(1)
+rowne(ostatnie(), "szukaj ziol", "  na brzegu szuka dalej")
+rowne(L.mapa["WODA"].krawedzie["brzeg"], "B2", "  krawedz 'brzeg' -> B2 w mapie")
+L.stop()
+-- ===========================================================================
+-- TAK TO WYGLADA W GRZE (log 2026-09-27#09-59-24, trzy wpadniecia): GMCP
+-- o wodzie NIE MOWI NIC - id lokacji sie nie zmienia, rodzaj zostaje 11,
+-- "brzeg" nie pojawia sie w wyjsciach. Jedyny slad to TEKST. Linie przepisane
+-- doslownie z logu.
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  szuka na bagnach")
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!")
+rowne(L.stan.faza, "woda", "wpadniecie do wody (sam TEKST, GMCP bez zmian) -> faza woda")
+ok(L.stan.aktywny, "  ...lazik nie staje")
+tyknij(L.WODA_PIERWSZA_S + 0.05)
+rowne(ostatnie(), "brzeg", "  ...i wysyla 'brzeg'")
+-- gra konczy szukanie zaczete przed wpadnieciem (tak bylo w logu: dziurawiec)
+linia("Znajdujesz zlocistozolty nakrapiany kwiatek.")
+rowne(L.stan.szukanie.znaleziska, 1, "  znalezisko z wody jest policzone")
+rowne(L.stan.faza, "woda", "  ...ale maszyna nadal stoi w wodzie")
+-- toniemy: kolejne linie nie mnoza komend, ponowienie idzie z timera
+local nwoda = #wyslane
+linia("Utrzymujesz sie na powierzchni wody.")
+linia("Nie udaje ci sie utrzymac na powierzchni i zanurzasz sie pod wode.")
+linia("Jestes pod woda.")
+linia("Dlawisz sie woda, a twoje pluca nie maja czym oddychac.")
+rowne(#wyslane, nwoda, "  kolejne linie z wody NIE wysylaja 'brzeg' od razu")
+tyknij(L.WODA_PONOW_S + 0.1)
+rowne(ostatnie(), "brzeg", "  ...ponawia po " .. L.WODA_PONOW_S .. " s")
+linia("Przeplywasz na brzeg.")
+ok(L.stan.woda == nil, "'Przeplywasz na brzeg.' konczy stan wody")
+tyknij(L.PO_WODZIE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  ...i lazik szuka dalej w tej lokacji")
+L.stop()
+-- Tak wyszlo w grze 27.09 (log 13-12-10, trzy razy tak samo): wpadamy W TRAKCIE
+-- szukania, wiec dwa pierwsze "brzeg" gra odbija ("W tej chwili wykonujesz inna
+-- czynnosc"), a przechodzi dopiero to po wyniku szukania. Odbita proba NIE liczy
+-- sie do limitu - inaczej dluga czynnosc zjadlaby caly budzet i lazik stanalby
+-- w wodzie.
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+linia("Rozgladasz sie na wszystkie strony, po czym zaczynasz szukac ziol.")
+linia("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!")
+tyknij(L.WODA_PIERWSZA_S + 0.05)
+rowne(ostatnie(), "brzeg", "  wyslano 'brzeg'")
+rowne(L.stan.woda.prob, 1, "  ...to pierwsza proba")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+rowne(L.stan.woda.prob, 0, "odbite 'brzeg' (gra w czynnosci czasowej) NIE liczy sie do limitu")
+rowne(L.stan.woda.odbitych, 1, "  ...ale jest policzone osobno")
+tyknij(L.WODA_ZAJETY_S + 0.05)
+rowne(ostatnie(), "brzeg", "  ...i ponawia szybciej (" .. L.WODA_ZAJETY_S .. " s)")
+linia("Znajdujesz nerwiasty lancetowaty lisc.")   -- szukanie sie skonczylo, jak w logu
+linia("Przeplywasz na brzeg.")
+tyknij(L.PO_WODZIE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  po wyjsciu szuka dalej w tej lokacji")
+L.stop()
+-- GMCP dogania tekst PO wyjsciu z wody (jesli woda jest osobna lokacja, Room.Info
+-- o powrocie przychodzi po "Przeplywasz na brzeg.") - to nie jest reczny ruch
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+linia("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!")
+tyknij(0.3)
+linia("Przeplywasz na brzeg.")
+wejdz("B2")   -- spoznione GMCP: gra dopiero teraz mowi, gdzie jestesmy
+tyknij(3)
+ok(L.stan.aktywny, "spoznione GMCP po wyjsciu z wody NIE jest 'ruszyles sam'")
+rowne(ostatnie(), "szukaj ziol", "  ...lazik szuka w nowej lokacji")
+L.stop()
+-- cisza w wodzie (linia o wyjsciu umknela) - nie sypiemy komendami w prozne
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+linia("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!")
+tyknij(L.WODA_CISZA_S + L.WODA_PONOW_S + 0.2)
+ok(L.stan.woda == nil, "cisza w wodzie " .. L.WODA_CISZA_S .. " s -> koniec stanu wody")
+tyknij(L.PO_WODZIE_S + 0.5)
+rowne(ostatnie(), "szukaj ziol", "  ...i powrot do roboty, nie kolejne 'brzeg'")
+L.stop()
+-- 'brzeg' nie pomaga: po L.WODA_PROB probach stop
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+linia("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!")
+for i = 1, L.WODA_PROB + 2 do
+  linia("Jestes pod woda.")            -- linia co ture: cisza nigdy nie zapada
+  tyknij(L.WODA_PONOW_S - 0.5)
+  linia("Dlawisz sie woda, a twoje pluca nie maja czym oddychac.")
+  tyknij(0.6)
+  if not L.stan.aktywny then break end
+end
+ok(not L.stan.aktywny and L.stan.powod:find("nie moge wyjsc z wody", 1, true) ~= nil,
+   "'brzeg' nie pomaga -> stop po " .. L.WODA_PROB .. " probach")
+
+-- zapas 2: gra nazwala wyjscie inaczej, ale z rdzeniem ("na brzeg")
+lokacja("WODA3", "W wodzie.", {}, { rodzaj = 1, nazwane = { "na brzeg" } })
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+wejdz("WODA3"); tyknij(1)
+rowne(ostatnie(), "na brzeg", "wyjscie 'na brzeg' (rdzen w nazwie) tez dziala")
+L.stop()
+-- zapas 3: woda wg GMCP (rodzaj 1) i DOKLADNIE jedno wyjscie nazwane - bierzemy je
+lokacja("WODA4", "W topieli.", {}, { rodzaj = 1, nazwane = { "lad" } })
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+wejdz("WODA4"); tyknij(1)
+rowne(ostatnie(), "lad", "woda (rodzaj 1) z jednym wyjsciem nazwanym: bierzemy je, jakkolwiek sie zwie")
+L.stop()
+-- ale poza woda jedno wyjscie nazwane niczego nie uruchamia (sklep ma 'wyjscie')
+L.zapomnij(); wejdz("T3"); wyczysc()   -- T3 = sklep, rodzaj 0, nazwane { "wyjscie" }
+L.stan.aktywny = true; L.stan.ratunkow = nil
+ok(L.wyjscieZWody() == nil, "sklep z wyjsciem nazwanym to NIE woda")
+L.stop()
+-- 'lazik start' stojac w wodzie: nie odmawia ("przejdz w teren" z wody sie nie da)
+L.zapomnij(); wejdz("WODA"); wyczysc()
+ok(L.start() == true, "'lazik start' w wodzie nie odmawia (mimo 'nie teren')")
+tyknij(1)
+rowne(ostatnie(), "brzeg", "  ...tylko wychodzi na brzeg")
+L.stop()
+-- wybor wyjscia stojac w wodzie (np. po 'lazik pomin') tez wychodzi na brzeg
+wejdz("WODA"); L.stan.aktywny = true; L.stan.ratunkow = nil; wyczysc()
+L.wybierz()
+rowne(ostatnie(), "brzeg", "L.wybierz w wodzie: 'brzeg', nie kierunek")
+L.stop()
+-- woda za woda: po L.MAX_RATUNKOW probach stop, zamiast krecenia sie w kolko
+lokacja("WODA2", "W wodzie.", {}, { rodzaj = 1, nazwane = { "brzeg" } })
+L.zapomnij(); wejdz("B1"); wyczysc(); L.start(); tyknij(0.5)
+wejdz("WODA"); tyknij(1)
+for i = 1, 4 do
+  wejdz(i % 2 == 1 and "WODA2" or "WODA")
+  tyknij(1)
+  if not L.stan.aktywny then break end
+end
+ok(not L.stan.aktywny and L.stan.powod:find("nie moge wyjsc z wody", 1, true) ~= nil,
+   "woda za woda: po " .. L.MAX_RATUNKOW .. " probach stop")
 
 -- ===========================================================================
 print("\n-- sloiki naprawde zaladowane: kolejnosc ocen -> sloik -> szukaj --")
@@ -1045,6 +1314,26 @@ ok(lapie("lazik-walka", "Koncentrujesz sie na walce z zawistnym krepym orkiem.")
 ok(lapie("lazik-walka", "Wpadasz w panike!"), "walka: panika")
 ok(not lapie("lazik-walka", "Wielki niebiezpieczny wilk atakuje Gorzoma."), "'atakuje Gorzoma' (bez !) NIE zatrzymuje")
 ok(not lapie("lazik-walka", "Gorzom koncentruje sie na walce z wilkiem."), "'Gorzom koncentruje sie' NIE zatrzymuje")
+ok(lapie("lazik-zabity", "Zabiles wielka oslizgla osmiornice."), "koniec walki: Zabiles")
+ok(lapie("lazik-zabity", "> Zabiles wytatuowanego dojrzalego hobgoblina."), "koniec walki: Zabiles z promptem")
+ok(lapie("lazik-zabity-druzyna", "Gorzom zabil czerwonookiego wychudzonego hobgoblina."), "koniec walki: Gorzom zabil")
+ok(not lapie("lazik-zabity-druzyna", "Tytaniczny ogromny troll zabil Gorzoma."), "smierc najemnika NIE jest koncem walki (trzy slowa)")
+ok(lapie("lazik-koniec-walki", "Uspokajasz sie."), "koniec walki: Uspokajasz sie")
+ok(lapie("lazik-koniec-walki", "Uciekles widmowemu niebezpiecznemu rycerzowi."), "koniec walki: Uciekles (po panice)")
+ok(lapie("lazik-koniec-walki", "Udalo ci sie gdzies uciec!"), "koniec walki: Udalo ci sie gdzies uciec")
+ok(lapie("lazik-koniec-walki", "Twoja trwoga mija."), "koniec walki: trwoga mija")
+ok(not lapie("lazik-koniec-walki", "Uspokajasz sie po chwili."), "'Uspokajasz sie po chwili' nie istnieje w logach - wzorzec zakotwiczony")
+ok(lapie("lazik-najemnik-zginal", "Tytaniczny ogromny troll zabil Gorzoma."), "smierc najemnika: zabojca z trzech slow")
+ok(lapie("lazik-najemnik-zginal", "Jednooki dojrzaly hobgoblin zabil Gorzoma."), "smierc najemnika: hobgoblin")
+ok(not lapie("lazik-najemnik-zginal", "Gorzom zabil czerwonookiego wychudzonego hobgoblina."), "  ...a zwykly trup moba tu nie pasuje")
+ok(lapie("lazik-woda", "Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!"), "woda: wpadniecie")
+ok(lapie("lazik-woda", "Utrzymujesz sie na powierzchni wody."), "woda: na powierzchni")
+ok(lapie("lazik-woda", "Jestes pod woda."), "woda: pod woda")
+ok(lapie("lazik-woda", "Dlawisz sie woda, a twoje pluca nie maja czym oddychac."), "woda: topienie sie")
+-- mob wychodzacy z wody tez ma "padolu z woda obsuwa sie" (4 x w logach) - to NIE nasze wpadniecie
+ok(not lapie("lazik-woda", "W metnej, cuchnacej wodzie rozblyskaja dwa przycmione, blado-zoltawe punkty. Po chwili mul na brzegu padolu z woda obsuwa sie, gdy trupie, zgnile dlonie wydzieraja ziemie, a z ciemnej toni wylania sie przemoknieta, trupia sylwetka zakrwawionego zatechlego orka."), "mob wylaniajacy sie z wody to NIE nasze wpadniecie")
+ok(lapie("lazik-woda-koniec", "Przeplywasz na brzeg."), "woda: wyjscie na brzeg")
+ok(not lapie("lazik-woda-koniec", "Przeplywasz na zachod."), "'Przeplywasz na zachod' to plyniecie, nie wyjscie z wody")
 ok(lapie("lazik-najemnik-zgubiony", "Gdzies po drodze zagubiles Gorzoma."), "zgubiony Gorzom")
 ok(lapie("lazik-najemnik-dobiegl", "Gorzom wbiega lekko zdyszany."), "dobiegl Gorzom")
 ok(lapie("lazik-zajety", "> W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz."), "zajety z promptem")
@@ -1062,6 +1351,92 @@ do  -- wzorzec z \t i \w+ jest poza zaslepka PCRE (sprawdza go sprawdz_wzorce.py
   ok(tekstEkranu():find("sloik pelny", 1, true) ~= nil, "pelny sloik (sloiki nowy wyl): ostrzezenie dla chodzacego")
   ok(select(2, tekstEkranu():gsub("sloik pelny", "")) == 1, "  ...tylko raz")
 end
+
+-- ===========================================================================
+print("\n-- 02.10.2026: czynnosc w toku - lazik nie rusza w srodku oprawiania ani modlitwy --")
+-- ===========================================================================
+-- Log 2026-09-29#07-16-59: lowiectwo wycinalo mieso z ogara, a lazik wyslal
+-- "nw" - szesc razy "W tej chwili wykonujesz inna czynnosc" i STOP.
+-- Log 2026-10-02#08-35-07: lazik ruszyl w srodku leczenia gracza - "Nie mozesz
+-- opanowac otaczajacej cie energii i ruchu jednoczesnie."
+local function wyslanoKiedys_l(k)
+  for _, c in ipairs(wyslane) do if c == k then return true end end
+  return false
+end
+local zajeteLw = nil
+wl.lowiectwo = { zajete = function() return zajeteLw, zajeteLw ~= nil end }
+L.zapomnij()
+lokacja("CZ1", "Trakt Krolewski.", { e = "CZ2" })
+lokacja("CZ2", "Trakt Krolewski.", { w = "CZ1" })
+tu = nil
+wejdz("CZ1")
+witalne(13, 9)
+wyczysc()
+L.start()
+tyknij(0.5)
+szukanie(nil); tyknij(0.5)
+zajeteLw = "oprawiam ciala"                -- w trakcie drugiego szukania ktos zaczal ciac
+szukanie(nil)
+wyczysc()
+tyknij(5.0)
+ok(not wyslanoKiedys_l("e"), "po 2 pudlach lazik NIE rusza, bo trwa oprawianie")
+ok(tekstEkranu():find("oprawiam ciala - czekam z nastepnym krokiem", 1, true) ~= nil, "  ...i mowi, na co czeka (raz)")
+rowne(select(2, tekstEkranu():gsub("czekam z nastepnym krokiem", "")), 1, "  ...tylko raz, nie co 1,5 s")
+rowne(L.stan.faza, "czynnosc", "  ...faza: czynnosc")
+zajeteLw = nil
+tyknij(L.CZYNNOSC_S + 0.1)
+rowne(ostatnie(), "e", "oprawianie skonczone - lazik idzie")
+ruch(); tyknij(0.6)
+-- szukanie tez czeka: modlitwa w toku (linia gry)
+L.stan.modlitwa = nil
+wyczysc()
+linia("W naboznym skupieniu wyszeptujesz pierwsze slowa swej modlitwy do Graama.")
+ok(L.czynnoscWToku() == "modlitwa w toku", "linia modlitwy: postac zajeta")
+linia("Wyciagasz reke nad zranionym miejscem, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy kilka ran.")
+ok(L.czynnoscWToku() == nil, "wynik leczenia: koniec modlitwy")
+linia("W naboznym skupieniu wyszeptujesz pierwsze slowa swej modlitwy do Graama.")
+linia("Skupienie niezbedne od tej modlitwy umyka ci.")
+ok(L.czynnoscWToku() == nil, "porazka modlitwy ('umyka ci'): tez koniec")
+linia("W naboznym skupieniu wyszeptujesz pierwsze slowa swej modlitwy do Graama.")
+tyknij(L.MODLITWA_S + 1)
+ok(L.czynnoscWToku() == nil, "modlitwa bez linii konca wygasa po " .. L.MODLITWA_S .. " s")
+-- bezpiecznik: czynnosc, ktora nie konczy sie nigdy, nie trzyma lazika na zawsze
+L.stan.czynnosc = nil
+zajeteLw = "oprawiam ciala"
+L.wybierz()
+rowne(L.stan.faza, "czynnosc", "zawieszone oprawianie: lazik czeka...")
+wyczysc()
+tyknij(L.CZYNNOSC_MAX_S + 2)
+ok(tekstEkranu():find("ide mimo to", 1, true) ~= nil, "  ...ale po " .. math.floor(L.CZYNNOSC_MAX_S / 60) .. " min idzie mimo to")
+zajeteLw = nil
+L.zatrzymaj("koniec bloku", true)
+wl.lowiectwo = nil
+
+-- Ruch odbity przez nieznana czynnosc czasowa: cierpliwie, a nie piec razy co 3 s
+L.zapomnij()
+tu = nil
+wejdz("CZ1")
+wyczysc()
+L.start()
+tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+rowne(ostatnie(), "e", "lazik wyslal ruch")
+-- gra odbija KAZDA probe (jak przy wycinaniu): odpowiedz zaraz po ponowionym ruchu
+local odstepy = {}
+for _ = 1, 4 do
+  wyczysc()
+  local przed = zegar
+  linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+  local n = 0
+  while not wyslanoKiedys_l("e") and n < 400 do tyknij(0.1); n = n + 1 end
+  odstepy[#odstepy + 1] = math.floor(zegar - przed + 0.5)
+end
+rowne(table.concat(odstepy, ","), "3,6,12,24", "odbity ruch ponawiany co 3, 6, 12, 24 s (rosnaco)")
+ok(L.stan.aktywny, "4 odbicia ruchu (45 s) - lazik dalej czeka (dawniej STOP po 15 s)")
+linia("W tej chwili wykonujesz inna czynnosc. Przerwij ja by moc zrobic to, co chcesz.")
+ok(not L.stan.aktywny, "  ...a po " .. L.ZAJETY_MAX_S .. " s lacznie staje")
+ok(L.stan.powod:find("odrzuca ruch", 1, true) ~= nil, "  ...z powodem")
+L.zatrzymaj("koniec bloku", true)
 
 print("")
 if #failures > 0 then

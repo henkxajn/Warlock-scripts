@@ -25,6 +25,15 @@ Co i dlaczego
    /2026-02-21#20-32-00/warlock_scripts) - wylaczamy obie, zeby zadna nie
    ozyla po wlaczeniu folderu.
 
+4a. Triggery "lowca" i "w ciele nie ma" - od 27.09.2026 oprawianie cial robi
+   modules/lowiectwo.lua, jedna komenda na raz. "lowca" (substring "Wycinasz",
+   komenda /low) po kazdym udanym ciosie wysylal cala serie 25 komend od nowa -
+   z modulem byloby to dwa silniki na jedno cialo. "w ciele nie ma" kasowal
+   z ekranu (deleteLine) powtorki "W ciele X nie ma niczego takiego." - a to
+   wlasnie z tych linii modul dowiaduje sie, czego w gatunku nie ma.
+   Trigger "wykonujesz inna czynnosc" ZOSTAJE: pierwsze wystapienie zawsze
+   puszcza, a tylko ono jest modulowi potrzebne.
+
 4. Script "Kalendarz najnowszy" - od 17.09.2026 kalendarz to modules/kalendarz.lua
    (zegar liczony z czasu realnego, doba = 2 h). Stary skrypt liczyl czas
    wirtualnym zegarem 5,5 s/min (blad ~10 %, kilkadziesiat minut na cykl
@@ -43,6 +52,20 @@ zastapil je modules/lazik.lua. Mudlet wykonuje kod skryptu niezaleznie od
 isActive (obie kopie ladowaly sie w kazdej sesji i pisaly do jednej tabeli
 Lazik), wiec flaga sama w sobie nie wystarczy - ale ubija ich event handlery,
 a nasz modul dodatkowo usypia tabele Lazik przy kazdym ladowaniu.
+
+5. Kolorowanie walki - od 27.09.2026 robi to modules/walka_kolory.lua, jeden
+   malarz na linie. Wygaszamy trzy FOLDERY paczki (bez_obrazen,
+   ciosy_obrazenia, spece), trzy jej triggery (zgony, ataki, opis_walki)
+   i Twoj trigger "niewielkie rana". Zmierzone na czterech logach: 30% linii
+   walki nie kolorowalo nic, 13% malowaly dwa albo trzy triggery po kolei,
+   a trzy z czterech osi ("ja bije", "najemnik bije", "wrog bije mnie",
+   "wrog bije najemnika") mialy ten sam kolor, bo paczka odroznia tylko "ja"
+   od "nie ja". Modul wygasza je przy KAZDYM ladowaniu (paczka ma wlasny
+   auto-updater), a ta flaga zalatwia to takze wtedy, gdy zestaw sie nie
+   zaladuje. Liczniki /stats def przechodza na modul.
+
+   NIE RUSZAMY: gonienie (wysyla komendy pogoni), kosztownosci (zbiera lup),
+   "Magia rzucanie", kondycja, GMCP, mapper.
 
 Uruchomienie
 ------------
@@ -77,6 +100,27 @@ DO_WYLACZENIA = [
     ("Script", "Lazik zielarz 2B", "zastapiony przez modules/lazik.lua - alias na kazdy kierunek gracza, woreczek, "
                                    "stop na skrzyzowaniach (MIGRACJA-UWAGI B19)"),
     ("Script", "Lazik zielarz 2", "wylaczony w profilu, ale kod i tak sie wykonywal i nadpisywal 2B (jedna tabela Lazik)"),
+    ("Trigger", "lowca", "substring 'Wycinasz' -> komenda /low: po kazdym udanym ciosie wysylal cala serie "
+                         "25 komend od nowa - zastapione przez modules/lowiectwo.lua (jedna komenda na raz)"),
+    ("Trigger", "w ciele nie ma", "deleteLine() na powtorkach 'W ciele X nie ma niczego takiego.' - istnial "
+                                  "tylko po to, by ukryc zgielk po /low, a kasuje linie, z ktorych lowiectwo.lua sie uczy"),
+    # 27.09.2026 - unifikacja kolorow walki (modules/walka_kolory.lua).
+    # Foldery, nie liscie: Mudlet nie wchodzi do wnetrza wylaczonego folderu,
+    # a nazwy lisci w paczce sa ogolne ("moje", "unik", "obrazenia").
+    ("TriggerGroup", "bez_obrazen", "paczka: uniki, parowania, tarcze, zbroje, pudla - zastapione przez "
+                                    "modules/walka_kolory.lua (paczka nie miala wariantu 'ktos paruje cios "
+                                    "kogos trzeciego', czyli 2277 sparowan najemnika bez koloru)"),
+    ("TriggerGroup", "ciosy_obrazenia", "paczka: ciosy z obrazeniami + prefiks [CIOS n/m] - piec drabin o roznej "
+                                        "dlugosci dzielonych przez wlasna liczbe, wiec ten sam cios pokazywal sie "
+                                        "raz jako 4/8, raz jako 4/7"),
+    ("TriggerGroup", "spece", "paczka: szermierz, Bractwo Switu, druid + prefiks [SZ n/8]; ta sama nazwa nosi "
+                              "TWOJ trigger z ikonami, ktory podmienial cala linie (replace) i gasil kolory pod soba"),
+    ("Trigger", "zgony", "paczka: 'Zabiles X' / 'X zabil Y' - przejete przez modules/walka_kolory.lua"),
+    ("Trigger", "ataki", "paczka: 'Atakujesz X' / 'X atakuje Y' - przejete przez modules/walka_kolory.lua"),
+    ("Trigger", "opis_walki", "paczka: 'Walczysz z ...' - przejete przez modules/walka_kolory.lua"),
+    ("Trigger", "niewielkie rana", "malowal CALA linie na jeden zielony na kazde wystapienie slow "
+                                   "'niewielka rane' - 635 razy w czterech logach, bez wzgledu na to, kto "
+                                   "kogo uderzyl (zielony w schemacie paczki znaczy 'moja obrona')"),
 ]
 
 # Te maja ZOSTAC wlaczone - kontrola w druga strone po zapisie.

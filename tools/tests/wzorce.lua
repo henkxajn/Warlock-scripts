@@ -304,29 +304,35 @@ if wl.magia then
     ok(not widziane[s.fraza], string.format("fraza %q nie powtarza sie", s.fraza))
     widziane[s.fraza] = true
     ok(#s.rgb == 3, s.fraza .. ": ma kolor")
-    -- Gradient rosnie w kanale czerwonym i gasnie w zielonym.
-    ok(s.rgb[1] >= 214, s.fraza .. ": czerwony nie schodzi ponizej 214")
   end
 
-  -- GRADIENT to stopnie 1-7: im mocniej, tym mniej zieleni i niebieskiego,
-  -- czyli tym czystsza czerwien. Sprawdzamy, ze spada MONOTONICZNIE - inaczej
-  -- "im mocniej tym czerwieniej" bylo by tylko deklaracja w komentarzu.
-  for i = 2, 7 do
+  -- UNIFIKACJA KOLOROW, 27.09.2026. Do tej daty lanca miala wlasny gradient
+  -- pomaranczowo-czerwony. Po zunifikowaniu kolorow walki ta barwa znaczy
+  -- "WROG BIJE MNIE", a lanca to moj cios - wiec bierze te sama rampe, co
+  -- ciosy bronia (os "jaWrog" z wl.kolory). Dlatego zamiast "czystszej
+  -- czerwieni" sprawdzamy teraz dwie rzeczy: ze jasnosc ROSNIE z sila
+  -- i ze barwy sa DOKLADNIE te z palety - inaczej magia po cichu odjechalaby
+  -- od reszty walki i wrocilibysmy do tego, co mielismy naprawic.
+  local function jasnosc(rgb) return rgb[1] + rgb[2] + rgb[3] end
+  for i = 2, 8 do
     local a, b = wl.magia.stopnie[i - 1], wl.magia.stopnie[i]
-    ok(b.rgb[2] < a.rgb[2] and b.rgb[3] < a.rgb[3],
-       string.format("stopien %d jest czystsza czerwienia niz %d", i, i - 1))
+    ok(jasnosc(b.rgb) > jasnosc(a.rgb),
+       string.format("stopien %d jest jasniejszy niz %d", i, i - 1))
+  end
+  for _, s in ipairs(wl.magia.stopnie) do
+    local zPalety = wl.kolory.lanca(s.stopien)
+    ok(table.concat(s.rgb, ",") == table.concat(zPalety, ","),
+       s.fraza .. ": barwa wzieta z palety (wl.kolory), nie przepisana obok")
   end
 
   -- Stopien 8 wypada z gradientu CELOWO: to nie jest "jeszcze mocniej", tylko
   -- zabicie (23 przypadki na 23 koncza sie zgonem w nastepnej linii). Dlatego
-  -- jest jasnym pismem na ciemnym tle, a nie kolejnym odcieniem czerwieni.
+  -- jest jasnym pismem na ciemnym tle, a nie kolejnym odcieniem barwy.
   local ostatni = wl.magia.stopnie[8]
   ok(ostatni.zabojstwo and ostatni.tlo ~= nil,
      "ostatni stopien to zabojstwo i ma tlo (nie da sie go przeoczyc)")
-  ok(ostatni.tlo[1] > ostatni.tlo[2] and ostatni.tlo[1] > ostatni.tlo[3],
-     "tlo zabojstwa jest ciemnoczerwone")
-  ok(ostatni.rgb[1] > 240 and ostatni.rgb[2] > 200,
-     "pismo na tym tle jest jasne, wiec czytelne")
+  ok(jasnosc(ostatni.tlo) < 250, "tlo zabojstwa jest ciemne")
+  ok(jasnosc(ostatni.rgb) > 600, "pismo na tym tle jest jasne, wiec czytelne")
 
   -- Odczyt po frazie - to on decyduje o kolorze w grze.
   rowne(wl.magia.stopienZFrazy("wyraznie").stopien, 4, "'wyraznie' to stopien 4")

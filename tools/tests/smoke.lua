@@ -285,7 +285,7 @@ end
 local uk = {}
 for k in pairs(unknownGlobals) do uk[#uk + 1] = k end
 table.sort(uk)
-print(("\nNieznane globalne dotkniete przez kod legacy: %d"):format(#uk))
+print(("\nNieznane globalne dotkniete przez kod legacy: %d%s"):format(#uk, #uk > 0 and ("  -- " .. table.concat(uk, ", ")) or ""))
 print(("Wywolania killTrigger z kodu legacy (artefakt zaslepek): %d"):format(foreignKills))
 
 if #errors > 0 then

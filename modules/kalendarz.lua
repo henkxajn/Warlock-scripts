@@ -1493,9 +1493,15 @@ trigger{
       elseif w.nauczone or w.potwierdzone then
         info(string.format("%s slonca o %02d:00 czasu gry (%s) - zapamietane", rodzaj, w.pelna, w.sezon))
       elseif not w.strojenie then
+        -- Podpowiadamy GODZINE, nie "HH:MM". 26.09.2026: zegar spieszyl sie
+        -- o 1 h 08 min, gra napisala tylko "zachod o 18:08 zamiast o 17:00",
+        -- a gracz - kierujac sie rozmyta odpowiedzia "czas" ("pomiedzy
+        -- siedemnasta a dziewietnasta") - wpisal "kalendarz ustaw 19:00"
+        -- i odsunal zegar jeszcze o dwie godziny. Slonce wie lepiej niz "czas":
+        -- ta linia PADA w chwili wschodu/zachodu, wiec godzina jest dokladna.
         info(string.format("%s slonca o %s czasu gry zamiast o %02d:00 - jesli to restart serwera, "
-          .. "nastepny wschod/zachod przestawi zegar (albo od razu: kalendarz ustaw HH:MM)",
-          rodzaj, K.godzinaTekst(K.czasGry()), w.cel))
+          .. "nastepny wschod/zachod przestawi zegar (albo od razu: kalendarz ustaw %02d:00)",
+          rodzaj, K.godzinaTekst(K.czasGry()), w.cel, w.cel))
       end
     end
   end,

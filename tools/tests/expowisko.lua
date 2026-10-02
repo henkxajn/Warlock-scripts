@@ -79,8 +79,15 @@ local aliasy = {}
 function tempAlias(regex, kod) aliasy[regex] = kod return newId() end
 local klawisze = {}
 function tempKey(mod, code, fn) klawisze[#klawisze + 1] = { mod = mod, code = code, fn = fn } return newId() end
-local handlery = {}
-function registerAnonymousEventHandler(ev, fn) handlery[ev] = fn return newId() end
+-- Jak w Mudlecie: na jedno zdarzenie moze sluchac kilka modulow (lazik
+-- i lowiectwo sluchaja gmcp.Room.Info) - wolamy wszystkich po kolei.
+local handlery, sluchacze = {}, {}
+function registerAnonymousEventHandler(ev, fn)
+  sluchacze[ev] = sluchacze[ev] or {}
+  table.insert(sluchacze[ev], fn)
+  handlery[ev] = function(...) for _, f in ipairs(sluchacze[ev]) do f(...) end end
+  return newId()
+end
 function killAlias(id) return true end
 function killTrigger(id) return true end
 for _, n in ipairs({ "killKey", "killAnonymousEventHandler", "disableTrigger", "deleteLine" }) do _G[n] = function() return true end end
@@ -106,7 +113,7 @@ for _, m in ipairs({ "wspolne/narzedzia.lua", "wspolne/baza.lua", "wspolne/bloki
                      "wiedza/widok.lua", "wiedza/zbrojownia.lua", "wiedza/zbrojownia_ui.lua",
                      "wiedza/ziola.lua", "wiedza/bossowie.lua",
                      "najemnik.lua", "walka.lua", "bossowie.lua", "zielnik.lua", "sloiki.lua",
-                     "lazik.lua", "expowisko.lua" }) do
+                     "lazik.lua", "expowisko.lua", "lowiectwo.lua" }) do
   assert(loadfile(BASE .. "/modules/" .. m))()(wl)
 end
 local L, E, W = wl.lazik, wl.expowisko, wl.widok
@@ -154,6 +161,7 @@ end
 -- ===========================================================================
 
 local OBSZAR = "Gobory"
+local SOLO = false        -- true = wejdz() nie stawia najemnika w lokacji (gra solo)
 local swiat = {}          -- id -> { nazwa, sasiedzi, moby = {opis...} }
 local tu = nil
 local obiekty = {}        -- biezaca tabela gmcp.Objects.Data (id -> wpis)
@@ -247,7 +255,7 @@ local function wejdz(id)
   }
   handlery["gmcp.Room.Info"]("gmcp.Room.Info")
   handlery["gmcp.Room.Glance"]("gmcp.Room.Glance")
-  ustawObecnych(s.moby)
+  ustawObecnych(s.moby, { bezNajemnika = SOLO })
 end
 
 local function ruch()
@@ -259,10 +267,13 @@ local function ruch()
   return "odmowa " .. k
 end
 
-local function witalne(hp, zm)
+local function witalneMana(hp, zm, mana)
   _G.gmcp = _G.gmcp or {}
-  _G.gmcp.Char = { Vitals = { self = 1, Hp = hp, Mana = 5, Fatigue = zm or 9 } }
+  _G.gmcp.Char = { Vitals = { self = 1, Hp = hp, Mana = mana, Fatigue = zm or 9 } }
   handlery["gmcp.Char.Vitals"]("gmcp.Char.Vitals")
+end
+local function witalne(hp, zm)
+  witalneMana(hp, zm, 5)
 end
 
 -- Zabicie moba: linia gry + zniknięcie z GMCP (jak w grze).
@@ -276,7 +287,7 @@ end
 print("\n-- rejestracja --")
 -- ===========================================================================
 ok(aliasy["^wl exp$"] ~= nil, "komenda wl exp")
-ok(#klawisze == 2, "dwa klawisze: F9 lazika i F10 expowiska  (" .. #klawisze .. ")")
+ok(#klawisze == 3, "trzy klawisze: F9 lazika, F10 expowiska i ctrl+L lowiectwa  (" .. #klawisze .. ")")
 local maF10 = false
 for _, k in ipairs(klawisze) do if k.code == 0x01000030 + 9 and k.mod == 0 then maF10 = true end end
 ok(maF10, "klawisz F10")
@@ -447,6 +458,10 @@ wejdz("A")
 witalne(13, 9)
 E.ustaw("tryb", "zaslona")
 E.ustaw("odstep", 0)
+-- Czekanie na zasadzki (Moria, 29.09.2026) wydluza KAZDE wejscie do pustej
+-- lokacji, a scenografia ponizszych testow zaklada ruch od razu. Wlaczamy je
+-- tylko we wlasnym bloku, na koncu pliku.
+E.ustaw("czekaj", 0)
 wyczysc()
 ok(E.start("") == true, "lazik exp start")
 rowne(L.tryb and L.tryb.nazwa, "exp", "lazik chodzi w trybie exp")
@@ -650,6 +665,11 @@ print("\n-- szeregi --")
 -- ===========================================================================
 lokacja("S1", "W obozie goborow.", { e = "S2" }, { { desc = "brudny garbaty gobor" } })
 lokacja("S2", "W obozie goborow.", { w = "S1" }, {})
+-- Do testu odwrotu: O1 ma DWA wyjscia (n, s), O3 tez zajete, O4 puste.
+lokacja("O1", "W obozie goborow.", { n = "O3", s = "O2" }, { { desc = "brudny garbaty gobor", atakuje = true } })
+lokacja("O2", "W obozie goborow.", { n = "O1" }, {})
+lokacja("O3", "W obozie goborow.", { n = "O4", s = "O1" }, { { desc = "stary niski gobor", atakuje = true } })
+lokacja("O4", "W obozie goborow.", { s = "O3" }, {})
 tu = nil
 wejdz("S1")
 witalne(13, 9)
@@ -701,18 +721,20 @@ tu = nil
 wejdz("S1")
 witalne(13, 9)
 L.zapomnij()
-E.ustaw("lecz", 7)
+E.ustaw("lecz", 11)
+witalneMana(13, 9, 10)
 wyczysc()
 E.start("")
 tyknij(3.0)
 linia("Atakujesz brudnego garbatego gobora.")
 wyczysc()
-ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 10 })
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 12, szereg = 2 })
 E.puls()
-ok(not wyslanoKiedys("/mlekn"), "zdrowy najemnik (10/13) - nie lecze")
-ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 6 })
+ok(not wyslanoKiedys("/mlekn"), "zdrowy najemnik (12/13, jedna kreska) - nie lecze")
+-- 10/13 przy pelnej manie: leczymy (odwrot dopiero od 6/13, a bez many od 8/13)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 10, szereg = 2 })
 E.puls()
-ok(wyslanoKiedys("/mlekn"), "ranny najemnik (6/13) - poszlo /mlekn")
+ok(wyslanoKiedys("/mlekn"), "ranny najemnik (10/13) - poszlo /mlekn")
 wyczysc()
 E.puls()
 ok(not wyslanoKiedys("/mlekn"), "nie lecze drugi raz od razu (skupienie zajete)")
@@ -771,6 +793,567 @@ ok(not wyslanoKiedys("/nw"), "wsparcie wyl: nic nie idzie")
 L.zatrzymaj("koniec", true)
 
 -- ===========================================================================
+print("\n-- leczenie wg reguly 'dwie kreski' (uzytkownik 27.09.2026) --")
+-- ===========================================================================
+rowne(E.DOMYSLNE.lecz, 11, "domyslny prog leczenia najemnika = 11/13 (dwie kreski w dol)")
+rowne(E.DOMYSLNE.leczMnie, 0, "siebie w walce NIE leczymy (jeden cooldown, dwoch pacjentow)")
+rowne(E.DOMYSLNE.zTylu, true, "czarujemy tylko z 2. szeregu")
+tu = nil
+wejdz("S1")
+witalne(13, 9)
+L.zapomnij()
+E.ustaw("lecz", 11)
+E.ustaw("zTylu", true)
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+wyczysc()
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 12, szereg = 2 })
+E.puls()
+ok(not wyslanoKiedys("/mlekn"), "najemnik 12/13 (jedna kreska) - nie leczymy, bo czar by sie zmarnowal")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 11, szereg = 2 })
+wyczysc()
+E.puls()
+ok(wyslanoKiedys("/mlekn"), "najemnik 11/13 (dwie kreski) - leczymy")
+
+-- z PIERWSZEGO szeregu nie czarujemy: "czesto czary wtedy nie wchodza"
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 8, szereg = 1 })
+wyczysc()
+E.puls()
+ok(not wyslanoKiedys("/mlekn"), "z 1. szeregu NIE leczymy, choc najemnik ma 8/13")
+ok(wyslanoKiedys(E.KOMENDA_ZASLONY), "  ...zamiast tego chowamy sie za niego")
+-- i po zaslonie leczymy
+linia("Przechodzisz do drugiego szeregu druzyny, chowajac sie za Gorzoma.")
+rowne(E.stan.walka.szereg, 2, "  gra potwierdzila 2. szereg")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 8, szereg = 2 })
+wyczysc()
+E.puls()
+ok(wyslanoKiedys("/mlekn"), "  ...a z 2. szeregu juz tak")
+
+-- odpowiedz gry: "jedna z ran" = rzucone za wczesnie
+local przedZ = E.licznik.leczZaWczesnie or 0
+linia("Wyciagasz reke nad zranione miejsce Gorzoma, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy jedna z ran.")
+rowne(E.licznik.leczZaWczesnie, przedZ + 1, "'jedna z ran' liczy sie jako leczenie za wczesnie")
+local przedT = E.licznik.leczTrafione or 0
+linia("Wyciagasz reke nad zranione miejsce Gorzoma, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy kilka ran.")
+rowne(E.licznik.leczTrafione, przedT + 1, "'kilka ran' liczy sie jako trafione")
+L.zatrzymaj("koniec bloku", true)
+
+-- ===========================================================================
+print("\n-- mana: pierwszy szereg ZAMIAST leczenia --")
+-- ===========================================================================
+-- Uzytkownik: "czasami wybieram wejscie przed niego, jak mam malo many".
+rowne(E.DOMYSLNE.manaPrzod, 2, "domyslnie: mana 2/11 i mniej -> przed najemnika")
+-- Ten blok bada SAM mechanizm szeregow, wiec listy czarow nie ruszamy
+-- (29.09.2026: przy 'magia auto' pierwszy szereg jest ostatecznoscia - modul
+-- najpierw zdejmuje czary i czeka E.MANA_PO_ZDJECIU_S. Osobny test nizej.)
+E.ustaw("magia", "nie")
+tu = nil
+wejdz("S1")
+witalne(13, 9)
+L.zapomnij()
+E.ustaw("lecz", 11)
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+-- mana pelna: nie ruszamy szeregow
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 8, szereg = 2 })
+witalneMana(13, 9, 10)
+wyczysc()
+E.puls()
+ok(not wyslanoKiedys(E.KOMENDA_PRZODU), "mana 10/11 - nie ide przed najemnika")
+-- mana na dnie, a najemnik poobijany: zamiana szeregow
+witalneMana(13, 9, 1)
+wyczysc()
+E.puls()
+ok(wyslanoKiedys(E.KOMENDA_PRZODU), "mana 1/11 i ranny najemnik - ide przed niego")
+ok(wyslanoKiedys(E.KOMENDA_NAJM_TYL), "  ...i rozkazuje mu do tylu (zamiana, nie samo wyjscie)")
+ok(E.stan.przodZBrakuMany == true, "  ...zapamietane, ze stoje z przodu swiadomie")
+ok(tekstEkranu():find("nie mam czym leczyc", 1, true) ~= nil, "  ...i mowi dlaczego")
+-- z przodu nie leczymy i nie wracamy sami za najemnika
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+wyczysc()
+E.puls()
+ok(not wyslanoKiedys("/mlekn"), "  z przodu nie leczymy")
+ok(not wyslanoKiedys(E.KOMENDA_ZASLONY), "  ...i nie chowamy sie z powrotem, dopoki mana nie wroci")
+-- mana odrosla: wracamy za niego
+tyknij(E.PRZOD_ODSTEP_S + 1)
+witalneMana(13, 9, 6)
+wyczysc()
+E.puls()
+ok(wyslanoKiedys(E.KOMENDA_ZASLONY), "mana 6/11 - wracam za najemnika")
+ok(E.stan.przodZBrakuMany == false, "  ...i znow moge leczyc")
+L.zatrzymaj("koniec bloku", true)
+E.ustaw("magia", E.DOMYSLNE.magia)
+
+-- ===========================================================================
+print("\n-- odwrot z walki: wyjdz, wylecz sie, wroc --")
+-- ===========================================================================
+rowne(E.DOMYSLNE.odwrot, true, "odwrot domyslnie wlaczony")
+rowne(E.DOMYSLNE.hpOdwrot, 7, "prog odwrotu 7/13")
+rowne(E.DOMYSLNE.hpWrot, 11, "lecze sie do 11/13")
+tu = nil
+wejdz("S2")                          -- zaczynamy tam, gdzie bedzie walka
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } })
+witalne(13, 9)
+L.zapomnij()
+E.lokacja("S1").kiedy = zegar        -- S1 wyczyszczone: jest gdzie uciekac
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+ok(E.stan.faza == "atak" or E.stan.faza == "walka", "walka w S2  (faza: " .. tostring(E.stan.faza) .. ")")
+wyczysc()
+-- kondycja leci na 6/13 -> odwrot
+witalne(6, 9)
+ok(E.stan.faza == "odwrot", "kondycja 6/13 (prog 7) -> odwrot  (faza: " .. tostring(E.stan.faza) .. ")")
+ok(L.stan.aktywny == true, "  ...lazik NIE stanal")
+ok(tekstEkranu():find("ODWROT", 1, true) ~= nil, "  ...ramka o odwrocie")
+rowne(E.stan.odwrot and E.stan.odwrot.zId, "S2", "  ...pamietam, skad uciekam")
+local k1 = ostatnie()
+ok(k1 ~= nil and L.ODWROTNE[k1] ~= nil, "  ...i wyslalem kierunek  (" .. tostring(k1) .. ")")
+
+-- S2 ma jedno wyjscie: po zablokowaniu nie ma czym wyjsc -> stop z powodem
+wyczysc()
+linia("Brudny garbaty gobor blokuje ci droge ucieczki na " .. tostring(L.PELNE[k1 or ""] or k1) .. ".")
+tyknij(E.ODWROT_PONOW_S + 0.3)
+ok(L.stan.aktywny == false, "jedyne wyjscie zablokowane -> stop")
+ok(tekstEkranu():find("nie mam czym wyjsc", 1, true) ~= nil, "  ...i mowi, ze nie ma czym wyjsc")
+
+-- ...a przy dwoch wyjsciach probuje drugiego. O1 ma n i s; przychodzimy z O2
+-- (od poludnia), wiec pierwszy wybor to droga POWROTNA - tam wlasnie bylo pusto.
+tu = nil
+wejdz("O2")
+witalne(13, 9)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ruch()                                -- lazik idzie do O1
+tyknij(3.0)
+rowne(L.stan.tutaj.id, "O1", "jestem w O1")
+rowne(L.stan.ostatniKierunek, "n", "  ...przyszedlem z poludnia")
+linia("Atakujesz brudnego garbatego gobora.")
+wyczysc()
+witalne(6, 9)
+ok(E.stan.faza == "odwrot", "odwrot z O1  (faza: " .. tostring(E.stan.faza) .. ")")
+rowne(ostatnie(), "s", "  ...pierwszy wybor: droga, ktora przyszedlem (tam bylo pusto)")
+wyczysc()
+linia("Brudny garbaty gobor blokuje ci droge ucieczki na poludnie.")
+tyknij(E.ODWROT_PONOW_S + 0.3)
+ok(E.stan.faza == "odwrot", "po zablokowaniu nadal odwrot")
+rowne(ostatnie(), "n", "  ...probuje drugiego wyjscia")
+ok(not L.mapa["O1"].chwilowe["s"],
+   "  ...i nie zamyka poludnia na cala sesje (blokada byla chwilowa)")
+
+-- wychodzimy na polnoc do O3; tam tez ktos jest -> idziemy dalej
+ruch()                                -- idziemy tam, gdzie modul kazal
+ustawObecnych({ { desc = "stary niski gobor", atakuje = true } }, { hp = 6, szereg = 1 })
+witalne(6, 9)
+tyknij(3.0 + E.ODWROT_ROZEJRZYJ_S)
+rowne(L.stan.tutaj.id, "O3", "wyszedlem do O3")
+ok(E.stan.faza == "odwrot", "  ...tam tez mnie bija - odwrot trwa  (faza: " .. tostring(E.stan.faza) .. ")")
+rowne(ostatnie(), "n", "  ...i NIE wracam na poludnie do O1, z ktorego uciekam")
+-- ...i dalej, do pustego O4
+ruch()
+ustawObecnych({}, { hp = 6, szereg = 1 })
+witalne(6, 9)
+tyknij(3.0 + E.ODWROT_ROZEJRZYJ_S)
+rowne(L.stan.tutaj.id, "O4", "wyszedlem do O4")
+ok(E.stan.faza == "leczenie", "cicha lokacja -> leczenie  (faza: " .. tostring(E.stan.faza) .. ")")
+ok(wyslanoKiedys("/mlek"), "  ...i od razu lecze siebie (6/13, cel 11/13)")
+ok(not wyslanoKiedys("/mlekn"), "  ...a nie najemnika (jest zdrowy)")
+-- kolejne rzucenia po komunikatach gry o cooldownach
+wyczysc()
+linia("W twym umysle pobrzmiewaja jeszcze slowa poprzednich modlitw, ochlon.")
+tyknij(E.LECZ_ODSTEP_S + 1)
+ok(not wyslanoKiedys("/mlek"), "  zajete skupienie: nie rzucam")
+linia("Czujesz, ze mozesz ponownie oddac sie naboznemu skupieniu przed modlitwa.")
+tyknij(1.0)
+ok(wyslanoKiedys("/mlek"), "  ...po odblokowaniu skupienia rzucam znowu")
+-- wyleczony -> wracamy tam, skad uciekalismy (O1)
+wyczysc()
+ustawObecnych({}, { hp = 12, szereg = 1 })
+witalne(12, 9)
+tyknij(E.LECZ_PULS_S + 0.5)
+ok(tekstEkranu():find("wyleczony", 1, true) ~= nil, "  ...po wyleczeniu mowi 'wyleczony'")
+ok(E.stan.faza == "powrot", "  ...i wraca tam, skad uciekal  (faza: " .. tostring(E.stan.faza) .. ")")
+ok(tekstEkranu():find("wracam", 1, true) ~= nil, "  ...mowiac ile krokow")
+L.zatrzymaj("koniec bloku", true)
+
+-- drugi odwrot z tej samej lokacji w krotkim czasie = stop
+tu = nil
+wejdz("S1")
+witalne(13, 9)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+E.stan.ostatniOdwrotId = "S1"
+E.stan.ostatniOdwrotCzas = zegar
+linia("Atakujesz brudnego garbatego gobora.")
+wyczysc()
+witalne(5, 9)
+ok(L.stan.aktywny == false, "drugi odwrot z tej samej lokacji -> STOP")
+ok(tekstEkranu():find("za mocne", 1, true) ~= nil, "  ...z podpowiedzia, ze expowisko za mocne")
+
+-- odwrot wylaczony: zostaje stary stop przy hpStop
+tu = nil
+wejdz("S1")
+witalne(13, 9)
+L.zapomnij()
+E.ustaw("odwrot", false)
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+witalne(6, 9)
+ok(L.stan.aktywny == true, "odwrot wyl: przy 6/13 (powyzej hpStop 5) lazik idzie dalej")
+witalne(4, 9)
+ok(L.stan.aktywny == false, "odwrot wyl: przy 4/13 dziala stary prog hpStop")
+E.ustaw("odwrot", true)
+
+-- ===========================================================================
+print("\n-- 27.09.2026: dlaczego zginal Gorzom (regresje) --")
+-- ===========================================================================
+-- Log 2026-09-27#07-22-55, linie logiczne 26211-26823:
+--   (exp) 12 celow: ...              <- weszlismy w lokacje z DWUNASTOMA mobami
+--   gzabij wszystkich
+--   przejdz do przodu / narozkaz przejdz do tylu
+--   (exp) mana 0/11 - nie mam czym leczyc, ide przed Gorzom
+--   Alez jestes juz w pierwszym szeregu.
+--   przejdz za najemnika             <- ZAPLANOWANA zaslona cofnela nas za niego
+--   ...600 linii ciosow...
+--   Gorzom osuwa sie na ziemie w agonii.
+--   Jednooki dojrzaly hobgoblin zabil Gorzoma.
+-- Cztery bledy naraz: brak limitu celow, brak bramki many, zaslona kasujaca
+-- swiadome wyjscie przed najemnika i - najwazniejsze - kondycja NAJEMNIKA
+-- nie byla w ogole powodem odwrotu.
+
+rowne(E.DOMYSLNE.maksCelow, 8, "limit celow w lokacji = 8 (7 dalo sie wyczyscic, 12 zabilo najemnika)")
+-- 29.09.2026: bramka many WYLACZONA domyslnie. Trzy logi z 28-29.09 pokazaly,
+-- ze chronila przed niczym: 26 razy "czekam, bo bez many", w 25 z nich walka
+-- i tak trwala (49 trupow padlo w czasie "czekania"), dwa razy skonczylo sie
+-- 10-minutowym STOP-em - a mana nie zablokowala w tych logach ANI JEDNEGO
+-- czaru. Mechanizm zostaje (dziala po 'lazik exp manawalka [n]'), zmienil
+-- sie tylko domyslny prog.
+rowne(E.DOMYSLNE.manaWalka, 0, "bramka many domyslnie WYLACZONA (logi 28-29.09)")
+rowne(E.DOMYSLNE.hpOdwrotNajm, 6, "kondycja najemnika 6/13 = odwrot")
+
+-- 1. ZA DUZO CELOW: nie wchodzimy
+local tlum = {}
+for i = 1, 12 do tlum[i] = { desc = "brudny garbaty gobor" } end
+tu = nil
+wejdz("S2")
+ustawObecnych(tlum, { szereg = 1 })
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "12 celow (limit 8) - NIE atakuje")
+ok(tekstEkranu():find("za duzo celow: 12", 1, true) ~= nil, "  ...i mowi, ile ich bylo")
+ok(tekstEkranu():find("makscelow", 1, true) ~= nil, "  ...z podpowiedzia, jak podniesc limit")
+rowne(E.licznik.zaTlumnych, 1, "  ...policzone")
+L.zatrzymaj("koniec", true)
+-- osiem juz wchodzi
+local osiem = {}
+for i = 1, 8 do osiem[i] = { desc = "brudny garbaty gobor" } end
+tu = nil
+wejdz("S2")
+ustawObecnych(osiem, { szereg = 1 })
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "8 celow (limit 8) - atakuje")
+L.zatrzymaj("koniec", true)
+
+-- ===========================================================================
+print("\n-- LIMIT CELOW NA OBSZAR (zgloszenie gracza 28.09.2026) --")
+-- ===========================================================================
+-- "Sa expowiska gdzie mozemy bic 8 wrogow i jest OK, a sa takie gdzie 1 czy 2
+-- to max." Wiec limit jest na obszar, a ustawienie ogolne jest tylko zapasem.
+rowne(select(1, E.maksCelow("Gobory")), 8, "bez wpisu obowiazuje limit ogolny")
+rowne(select(2, E.maksCelow("Gobory")), "wszedzie", "  ...i tak sie przedstawia")
+L.stan.tutaj.obszar = "Gobory"
+wyczysc()
+E.komenda("makscelow 2")
+rowne(select(1, E.maksCelow("Gobory")), 2, "'lazik exp makscelow 2' ustawia limit TEGO obszaru")
+rowne(select(2, E.maksCelow("Gobory")), "ten obszar", "  ...i wiadomo, skad sie wzial")
+rowne(E.ust.maksCelow, 8, "  ...a limit ogolny zostaje bez zmian")
+ok(tekstEkranu():find("obszarze Gobory", 1, true) ~= nil, "  ...i mowi, dla jakiego obszaru")
+ok(E.limityDb:jeden{ obszar = "Gobory" } ~= nil, "  ...wpis jest w bazie (trwale)")
+-- trzy cele przy limicie 2 -> pomijamy lokacje
+local trzy = {}
+for i = 1, 3 do trzy[i] = { desc = "brudny garbaty gobor" } end
+tu = nil
+wejdz("S2")
+ustawObecnych(trzy, { szereg = 1 })
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "3 cele przy limicie 2 dla obszaru - NIE atakuje")
+ok(tekstEkranu():find("limit 2, ten obszar", 1, true) ~= nil, "  ...i mowi, skad ten limit")
+L.zatrzymaj("koniec", true)
+-- dwa cele przy limicie 2 -> wchodzimy
+tu = nil
+wejdz("S2")
+ustawObecnych({ { desc = "brudny garbaty gobor" }, { desc = "stary niski gobor" } }, { szereg = 1 })
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "2 cele przy limicie 2 - atakuje")
+L.zatrzymaj("koniec", true)
+-- limit ogolny zmieniany osobno i nie rusza wpisu obszaru
+wyczysc()
+E.komenda("makscelow wszedzie 5")
+rowne(E.ust.maksCelow, 5, "'makscelow wszedzie 5' zmienia limit ogolny")
+rowne(select(1, E.maksCelow("Gobory")), 2, "  ...a wpis obszaru nadal wygrywa")
+rowne(select(1, E.maksCelow("Inny obszar")), 5, "  ...gdzie indziej obowiazuje ogolny")
+-- region: wpis na pierwszy czlon obszaru obejmuje podobszary (jak biala lista)
+wyczysc()
+E.ustawLimit(1, "Bagna")
+rowne(select(1, E.maksCelow("Bagna, MartweBagna")), 1, "wpis na REGION obejmuje podobszary")
+rowne(select(2, E.maksCelow("Bagna, MartweBagna")), "region Bagna", "  ...i tak sie przedstawia")
+E.ustawLimit(3, "Bagna, MartweBagna")
+rowne(select(1, E.maksCelow("Bagna, MartweBagna")), 3, "  ...ale wlasny wpis obszaru jest wazniejszy")
+-- usuwanie wpisu: z powrotem jak wszedzie
+wyczysc()
+L.stan.tutaj.obszar = "Gobory"
+E.komenda("makscelow usun")
+rowne(select(1, E.maksCelow("Gobory")), 5, "'makscelow usun' wraca do limitu ogolnego")
+rowne(select(2, E.maksCelow("Gobory")), "wszedzie", "  ...i tak sie przedstawia")
+ok(E.limityDb:jeden{ obszar = "Gobory" } == nil, "  ...wpis skasowany z bazy")
+-- karta
+wyczysc()
+E.komenda("makscelow")
+ok(tekstEkranu():find(tytul("LIMIT CELOW"), 1, true) ~= nil, "'lazik exp makscelow' bez liczby pokazuje karte")
+ok(tekstEkranu():find("Bagna", 1, true) ~= nil, "  ...ze spisem obszarow z wlasnym limitem")
+wyczysc()
+E.komenda("makscelow ile")
+ok(tekstEkranu():find("makscelow", 1, true) ~= nil, "bzdura w argumencie -> podpowiedz skladni")
+-- porzadki: wracamy do stanu domyslnego, zeby dalsze testy mialy limit 8
+E.ustawLimit(-1, "Bagna")
+E.ustawLimit(-1, "Bagna, MartweBagna")
+E.ustaw("maksCelow", 8)
+E.zapomnijCache()
+rowne(select(1, E.maksCelow("Gobory")), 8, "po porzadkach znowu limit ogolny 8")
+
+-- 2. BRAMKA MANY: bez many nie zaczynamy walki
+-- Domyslnie wylaczona (patrz wyzej) - wlaczamy ja na czas tego testu, bo sam
+-- mechanizm ma dzialac dla kogos, kto go sobie ustawi.
+E.ustaw("manaWalka", 3)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" }, { desc = "stary niski gobor" } }, { szereg = 1 })
+witalneMana(13, 9, 0)                    -- mana na zerze, jak w logu
+wyczysc()
+E.wLokacji()
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "mana 0/11 - walki nie zaczynam")
+rowne(E.stan.faza, "pauza", "  ...faza: pauza")
+ok(tekstEkranu():find("nie wylecze najemnika", 1, true) ~= nil, "  ...i mowi dlaczego")
+-- mana wrocila -> wchodzimy
+witalneMana(13, 9, 8)
+wyczysc()
+tyknij(E.ZDROWIE_S + 1)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "mana 8/11 - ruszam do walki")
+-- mana nie wraca przez manaCzekanieMaks -> stop z podpowiedzia
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 1 })
+witalneMana(13, 9, 0)
+E.wLokacji()
+wyczysc()
+tyknij(E.ust.manaCzekanieMaks + E.ZDROWIE_S + 2)
+ok(L.stan.aktywny == false, "mana nie wraca " .. math.floor(E.ust.manaCzekanieMaks / 60) .. " min -> stop")
+ok(tekstEkranu():find("miksture many", 1, true) ~= nil, "  ...z podpowiedzia: wypij miksture many")
+
+-- ...a przy domyslnym ustawieniu (0 = wyl) ta sama sytuacja ma ISC DO WALKI.
+-- To jest wprost zgloszenie z 29.09: "czasami chcialbym aby chodzil i bil
+-- bez magii a on nie bije bo mam za malo many".
+E.ustaw("manaWalka", 0)
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 1 })
+witalneMana(13, 9, 0)
+wyczysc()
+E.wLokacji()
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "manaWalka 0: mana 0/11, a mimo to bije (zgloszenie 29.09)")
+
+-- 3. ZASLONA NIE KASUJE SWIADOMEGO WYJSCIA PRZED NAJEMNIKA
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { hpNajemnika = 10, szereg = 1 })
+witalneMana(13, 9, 1)                    -- mana na dnie
+wyczysc()
+E.puls()
+ok(wyslanoKiedys(E.KOMENDA_PRZODU), "mana 1/11 - ide przed najemnika")
+ok(E.stan.przodZBrakuMany == true, "  ...zapamietane")
+wyczysc()
+E.zaslon()                               -- to wlasnie robil zaplanowany timer
+ok(not wyslanoKiedys(E.KOMENDA_ZASLONY), "E.zaslon() NIE cofa mnie za najemnika, gdy stoje z przodu swiadomie")
+linia("Przechodzisz do pierwszego szeregu druzyny.")
+tyknij(E.ZASLONA_PONOW_S + 1)
+ok(not wyslanoKiedys(E.KOMENDA_ZASLONY), "  ...ani po komunikacie gry o pierwszym szeregu")
+L.zatrzymaj("koniec", true)
+
+-- 3b. POSILKI W TRAKCIE WALKI: przybylo ponad limit -> odwrot
+tu = nil
+wejdz("S2")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } })
+witalneMana(13, 9, 10)
+L.zapomnij()
+E.lokacja("S1").kiedy = zegar
+E.stan.ostatniOdwrotId = nil
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+local posilki = {}
+for i = 1, 10 do posilki[i] = { desc = "brudny garbaty gobor", atakuje = true } end
+ustawObecnych(posilki, { hp = 13, hpNajemnika = 13, szereg = 2 })
+wyczysc()
+E.puls()
+rowne(E.stan.faza, "odwrot", "w trakcie walki celow przybylo do 10 (limit 8) -> odwrot")
+ok(tekstEkranu():find("juz 10 celow", 1, true) ~= nil, "  ...i mowi, ilu ich naliczyl")
+L.zatrzymaj("koniec", true)
+
+-- 4. KONDYCJA NAJEMNIKA -> ODWROT (brakujaca bramka, ta ktora go zabila)
+tu = nil
+wejdz("S2")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } })
+witalneMana(13, 9, 10)
+L.zapomnij()
+E.lokacja("S1").kiedy = zegar
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+-- ja caly, najemnik ledwo zywy: TO jest przypadek z logu
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 13, hpNajemnika = 6, szereg = 2 })
+E.stan.ostatniOdwrotId = nil               -- poprzedni blok tez uciekal z S2
+wyczysc()
+E.puls()
+rowne(E.stan.faza, "odwrot", "najemnik 6/13, ja 13/13 -> ODWROT (wczesniej modul patrzyl tylko na moje hp)")
+ok(tekstEkranu():find("ma 6/13", 1, true) ~= nil, "  ...i mowi, ze to o niego chodzi")
+L.zatrzymaj("koniec", true)
+-- ...a bez many progi sie podnosza: 8/13 tez wystarcza
+tu = nil
+wejdz("S2")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } })
+witalneMana(13, 9, 10)
+L.zapomnij()
+E.lokacja("S1").kiedy = zegar
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 13, hpNajemnika = 8, szereg = 2 })
+witalneMana(13, 9, 0)
+E.stan.ostatniOdwrotId = nil               -- poprzedni blok tez uciekal z S2
+wyczysc()
+E.puls()
+rowne(E.stan.faza, "odwrot", "najemnik 8/13 i mana 0/11 -> ODWROT (leczenie nie pomoze)")
+ok(tekstEkranu():find("nie mam czym leczyc", 1, true) ~= nil, "  ...i mowi, ze nie ma czym leczyc")
+L.zatrzymaj("koniec", true)
+-- przy pelnej manie 8/13 to jeszcze nie powod do odwrotu - leczymy
+tu = nil
+wejdz("S2")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } })
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 13, hpNajemnika = 8, szereg = 2 })
+witalneMana(13, 9, 10)
+wyczysc()
+E.puls()
+rowne(E.stan.faza, "walka", "najemnik 8/13 przy manie 10/11 - nie uciekam, lecze")
+ok(wyslanoKiedys("/mlekn"), "  ...i faktycznie lecze")
+L.zatrzymaj("koniec", true)
+
+-- 5. SMIERC NAJEMNIKA = STOP NATYCHMIAST
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+wyczysc()
+linia("Jednooki dojrzaly hobgoblin zabil Gorzoma.")
+ok(L.stan.aktywny == false, "'X zabil Gorzoma' -> STOP")
+ok(tekstEkranu():find("ZGINAL Gorzoma", 1, true) ~= nil or tekstEkranu():find("ZGINAL Gorzom", 1, true) ~= nil,
+   "  ...z ramka o smierci najemnika")
+ok(tekstEkranu():find("bilbym sie sam", 1, true) ~= nil, "  ...i mowi, ze dalej bilby sie sam")
+rowne(E.licznik.zgonowNajemnika, 1, "  ...policzone")
+-- druga forma: agonia
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+wyczysc()
+linia("Gorzom osuwa sie na ziemie w agonii.")
+ok(L.stan.aktywny == false, "'Gorzom osuwa sie na ziemie w agonii.' -> STOP")
+-- smierc MOBA tego nie wywoluje
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+linia("Atakujesz brudnego garbatego gobora.")
+linia("Brudny garbaty gobor osuwa sie na ziemie w agonii.")
+ok(L.stan.aktywny == true, "smierc MOBA nie jest smiercia najemnika")
+linia("Gorzom zabil brudnego garbatego gobora.")
+ok(L.stan.aktywny == true, "  ...i 'Gorzom zabil moba' tez nie")
+L.zatrzymaj("koniec", true)
+
+-- ===========================================================================
 print("\n-- panika: moja i najemnika --")
 -- ===========================================================================
 tu = nil
@@ -781,9 +1364,39 @@ wyczysc()
 E.start("")
 tyknij(3.0)
 linia("Atakujesz brudnego garbatego gobora.")
+wyczysc()
 linia("Wpadasz w panike!")
-ok(L.stan.aktywny == false, "'Wpadasz w panike!' -> STOP")
+-- Od 27.09.2026: panika NIE jest stopem. Gra sama wyrzuca nas z lokacji, wiec
+-- uprzedzamy lazika (L.oczekujRuchu), a po wyladowaniu leczymy sie i wracamy.
+ok(L.stan.aktywny == true, "'Wpadasz w panike!' nie zatrzymuje lazika")
+ok(E.stan.faza == "odwrot", "  ...faza: odwrot  (dostalem: " .. tostring(E.stan.faza) .. ")")
 ok(tekstEkranu():find("PANIKA"), "ramka o panice")
+ok(L.stan.faza == "ruch" and L.stan.ruch ~= nil and L.stan.ruch.bezKrawedzi == true,
+   "  ...lazik wie, ze zmiana lokacji jest oczekiwana (nie 'ruszyles sam')")
+rowne(#wyslane, 0, "  ...i nie wysylamy zadnej komendy ruchu")
+-- wyladowalismy w cichej lokacji -> leczenie
+wejdz("S2")
+ustawObecnych({}, { hp = 4, szereg = 1 })   -- pusto: ani mobow, ani wrogow
+E.stan.ostatnieLeczenie = 0                 -- odstep miedzy rzuceniami juz minal
+linia("Czujesz, ze mozesz ponownie oddac sie naboznemu skupieniu przed modlitwa.")
+linia("Czujesz, ze Graam zezwoli ci ponownie odwolac sie do modlitwy leczenie ciezkich ran.")
+witalne(4, 9)
+tyknij(3.0 + E.ODWROT_ROZEJRZYJ_S)
+ok(E.stan.faza == "leczenie", "po wyladowaniu w cichej lokacji: leczenie  (dostalem: " .. tostring(E.stan.faza) .. ")")
+ok(wyslanoKiedys("/mlek"), "  ...lecze SIEBIE (to ja jestem poobijany, 4/13)")
+ok(not wyslanoKiedys("/mlekn"), "  ...a nie najemnika (ma 13/13)")
+-- w leczeniu nie wysylamy ZADNEGO ruchu (w ruchu czary nie wchodza)
+for _, k in ipairs(wyslane) do
+  ok(not L.ODWROTNE[k], "  w leczeniu zadnej komendy ruchu (bylo: " .. k .. ")")
+end
+-- wyleczony -> powrot tam, skad uciekalismy
+ustawObecnych({}, { hp = 12, szereg = 1 })
+witalne(12, 9)
+tyknij(E.LECZ_PULS_S + 0.5)
+ok(E.stan.faza == "powrot" or E.stan.faza == "rozpoznanie" or E.stan.faza == "spoczynek",
+   "po wyleczeniu koniec leczenia  (dostalem: " .. tostring(E.stan.faza) .. ")")
+ok(tekstEkranu():find("wyleczony", 1, true) ~= nil, "  ...i mowi, ze wyleczony")
+L.zatrzymaj("koniec bloku", true)
 
 tu = nil
 wejdz("S1")
@@ -1014,6 +1627,913 @@ E.zapomnijCache()
 wypisane = {}
 ok(E.start("") == false, "w obszarze bez celow nie startuje")
 ok(tekstEkranu():find("ani jednego dopuszczonego"), "  i mowi dlaczego")
+
+-- ===========================================================================
+print("\n-- 29.09.2026: lista czarow automatycznych ('mustaw') --")
+-- ===========================================================================
+-- Zgloszenie: "czasami chcialbym aby chodzil i bil bez magii a on nie bije bo
+-- mam za malo many". Logi 2026-09-28#19-02-44, #22-05-20 i 2026-09-29#07-16-59:
+--   mustaw swietlista lanca / mustaw czysc   -  115 razy RECZNIE w trzech sesjach
+--   lanca rzucona 988 razy, leczenie 88 razy -  mana stala na 2-3/11
+--   48 ze 136 prob leczenia odbite przez "W twym umysle pobrzmiewaja jeszcze
+--   slowa poprzednich modlitw, ochlon." (wspolny cooldown modlitw!)
+--   0 (slownie: zero) czarow odbitych z braku many
+-- Czyli mana nie byla ograniczeniem - byla nim LANCA na liscie automatycznej.
+
+-- Swiezy przebieg z walka w toku. Faza musi dojsc do "walka", bo dopiero tam
+-- pracuje E.puls - i to on pilnuje listy czarow oraz szeregow.
+local function zacznijWalke(mana, opcje)
+  L.zatrzymaj("koniec", true)
+  tu = nil
+  wejdz("S1")
+  witalneMana(13, 9, mana)
+  L.zapomnij()
+  wyczysc()
+  E.start("")
+  tyknij(3.0)
+  ustawObecnych({ { desc = "brudny garbaty gobor" } }, opcje or { szereg = 2 })
+  witalneMana(13, 9, mana)
+  E.wLokacji()
+  linia("Atakujesz brudnego garbatego gobora.")
+  -- UWAGA: swiadomie NIE czyscimy tu 'wyslane'. Lazik sam wola E.wLokacji
+  -- w trakcie tyknij(3.0), wiec decyzja o liscie czarow potrafi zapasc juz
+  -- wtedy; skasowanie sladu gubiloby ja i test klamalby o module.
+end
+
+local function odswiezUstawienia(magia)
+  E.ustaw("magia", magia)
+  E.stan.magiaStan = nil
+  E.stan.magiaWyslano = 0
+end
+
+-- 1. Uczymy sie listy z ODPOWIEDZI GRY (zeby "czysc" bylo odwracalne).
+-- Uwaga: catch-all dostaje TE SAMA linie co trigger naglowka, wiec wypis nie
+-- moze zamykac sie na wlasnym naglowku - stad stan "naglowek" w module.
+E.ustaw("magiaCzary", "nic")
+wyczysc()
+linia("Aktualna liste czarow do automatycznego rzucania:")
+linia(" -- swietlista lanca")
+linia(" -- aura zycia")
+linia("")                                   -- pusta linia konczy wypis
+rowne(E.ust.magiaCzary, "swietlista lanca; aura zycia", "ucze sie listy czarow z wypisu gry")
+rowne(E.stan.magiaStan, "wl", "  ...i wiem, ze lista jest pelna")
+linia("Czyscisz liste czarow do automatycznego rzucania.")
+rowne(E.stan.magiaStan, "wyl", "'Czyscisz liste...' - wiem, ze pusta")
+E.ustaw("magiaCzary", "swietlista lanca")
+
+-- 2. magia wyl: na starcie czyscimy liste, a walka rusza mimo zerowej many
+odswiezUstawienia("wyl")
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+ok(wyslanoKiedys("mustaw czysc"), "magia wyl: na starcie 'mustaw czysc'")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 1 })
+witalneMana(13, 9, 0)
+wyczysc()
+E.wLokacji()
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "magia wyl: mana 0/11, a bije - o to byla prosba")
+
+-- 3. magia wl: na starcie przywracamy czary z ZAPAMIETANEJ listy
+odswiezUstawienia("wl")
+E.ustaw("magiaCzary", "swietlista lanca; aura zycia")
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+ok(wyslanoKiedys("mustaw swietlista lanca"), "magia wl: przywracam pierwszy czar")
+ok(wyslanoKiedys("mustaw aura zycia"), "  ...i drugi (czysc bylo odwracalne)")
+E.ustaw("magiaCzary", "swietlista lanca")
+
+-- 4. magia auto: malo many -> zdejmuje liste, a walke i tak zaczynam
+odswiezUstawienia("auto")
+zacznijWalke(2)
+ok(wyslanoKiedys("mustaw czysc"), "magia auto: mana 2/11 -> zdejmuje czary z listy")
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "  ...ale walke i tak zaczynam")
+linia("Czyscisz liste czarow do automatycznego rzucania.")
+
+-- ...a gdy mana wrocila i najemnik jest zdrowy - przywracamy
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2, hpNajemnika = 13 })
+witalneMana(13, 9, 9)                        -- mana >= magiaDo (8)
+wyczysc()
+tyknij(E.MAGIA_ODSTEP_S + E.PULS_S + 1)
+ok(wyslanoKiedys("mustaw swietlista lanca"), "magia auto: mana 9/11 i najemnik zdrowy -> przywracam")
+
+-- 5. RANNY NAJEMNIK zdejmuje liste nawet przy pelnej manie: konkurencja idzie
+--    o cooldown modlitwy, nie o mane (48 odbitych leczen w logach).
+odswiezUstawienia("auto")
+zacznijWalke(11, { szereg = 2, hpNajemnika = 13 })
+E.stan.magiaStan = "wl"
+E.stan.magiaWyslano = 0
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2, hpNajemnika = 11 })
+witalneMana(13, 9, 11)
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(wyslanoKiedys("mustaw czysc"), "ranny najemnik przy manie 11/11 tez zdejmuje liste (cooldown modlitw)")
+
+-- 6. magia nie: modul nie rusza listy w ogole
+odswiezUstawienia("nie")
+zacznijWalke(0, { szereg = 2, hpNajemnika = 9 })
+E.stan.magiaStan = "wl"
+E.stan.magiaWyslano = 0
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(not wyslanoKiedys("mustaw czysc"), "magia nie: listy nie ruszam")
+
+-- 7. Odstep: nie przelaczamy listy czesciej niz co E.MAGIA_ODSTEP_S
+odswiezUstawienia("auto")
+E.stan.magiaStan = "wl"
+E.stan.magiaWyslano = 0
+witalneMana(13, 9, 0)
+wyczysc()
+ok(E.magiaZastosuj("wyl") == true, "pierwsze przelaczenie idzie")
+E.stan.magiaStan = "wl"
+ok(E.magiaZastosuj("wyl") == false, "  ...drugie zaraz po nim juz nie (odstep)")
+
+-- 8. Komenda: parser, karta i bledna skladnia
+wyczysc()
+E.komenda("magia")
+ok(tekstEkranu():find(tytul("MAGIA W WALCE"), 1, true) ~= nil, "'lazik exp magia' pokazuje karte")
+wyczysc()
+E.komenda("magia wyl")
+rowne(E.ust.magia, "wyl", "'lazik exp magia wyl' ustawia tryb")
+wyczysc()
+E.komenda("magia progi 3 7")
+rowne(E.ust.magiaOd, 3, "'lazik exp magia progi 3 7' - prog dolny")
+rowne(E.ust.magiaDo, 7, "  ...i gorny")
+wyczysc()
+E.komenda("magia bzdura")
+ok(tekstEkranu():find("wl|wyl|auto|nie", 1, true) ~= nil, "bledna skladnia tlumaczy, co wolno")
+E.ustaw("magiaOd", E.DOMYSLNE.magiaOd)
+E.ustaw("magiaDo", E.DOMYSLNE.magiaDo)
+
+-- ===========================================================================
+print("\n-- 29.09.2026: koniec zakleszczenia w pierwszym szeregu --")
+-- ===========================================================================
+-- W trzech logach "ide przed Gorzoma" padlo 2 razy, a "wracam za najemnika"
+-- ANI RAZU: powrot wymagal many >= manaTyl (5/11), a lanca na liscie
+-- automatycznej nie pozwalala manie przekroczyc 3/11. Modul zostawal
+-- w pierwszym szeregu na stale - tankowal bez leczenia.
+odswiezUstawienia("nie")            -- zeby nie mieszalo sie zdejmowanie czarow
+zacznijWalke(1, { szereg = 2, hpNajemnika = 10 })
+E.stan.przodZBrakuMany = false
+E.stan.przodWyslany = 0
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(wyslanoKiedys(E.KOMENDA_PRZODU), "mana 1/11 i ranny najemnik -> ide przed niego")
+ok(E.stan.przodZBrakuMany == true, "  ...i wiem, ze stoje z przodu z braku many")
+
+-- najemnik wyzdrowial, mana WCIAZ niska - i tak wracamy za niego
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 1, hpNajemnika = 13 })
+witalneMana(13, 9, 1)
+wyczysc()
+tyknij(E.PRZOD_ODSTEP_S + E.PULS_S + 1)
+ok(wyslanoKiedys(E.KOMENDA_ZASLONY), "najemnik zdrowy -> wracam za niego, choc mana wciaz 1/11")
+ok(tekstEkranu():find("najemnik zdrowy", 1, true) ~= nil, "  ...i mowie, dlaczego wracam")
+
+-- Gdy lista czarow jest pod kontrola modulu, TANSZE wyjscie idzie pierwsze:
+-- zdejmujemy lance zamiast isc przed najemnika.
+odswiezUstawienia("auto")
+zacznijWalke(1, { szereg = 2, hpNajemnika = 10 })
+E.stan.magiaStan = "wl"
+E.stan.magiaWyslano = 0
+E.stan.przodZBrakuMany = false
+E.stan.przodWyslany = 0
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(wyslanoKiedys("mustaw czysc"), "malo many: najpierw zdejmuje lance...")
+ok(not wyslanoKiedys(E.KOMENDA_PRZODU), "  ...i NIE ide przed najemnika (to bylo drozsze wyjscie)")
+
+-- ...ale gdy zdjecie czarow NIE pomoglo przez E.MANA_PO_ZDJECIU_S, pierwszy
+-- szereg wraca do gry. Inaczej naprawa 29.09 zgubilaby ratunek z 27.09.
+linia("Czyscisz liste czarow do automatycznego rzucania.")
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2, hpNajemnika = 10 })
+witalneMana(13, 9, 1)                        -- mana mimo wszystko nie wrocila
+wyczysc()
+tyknij(E.MANA_PO_ZDJECIU_S + E.PULS_S + 1)
+ok(wyslanoKiedys(E.KOMENDA_PRZODU), "  ...a gdy to nie pomoglo przez 30 s - jednak ide przed niego")
+
+-- ===========================================================================
+print("\n-- 29.09.2026: watchdog ciszy nie strzela w srodku walki --")
+-- ===========================================================================
+-- Log 2026-09-29#07-16-59, dwa razy: "cisza 45 s, a wrog zyje" przy pelnej
+-- wymianie ciosow. S.walka.ostatniaLinia odswiezaly tylko cztery typy linii
+-- plus DELTY gmcp.Objects.Data - a gdy mob paruje wszystko, obrazen nie ma,
+-- wiec HP sie nie zmienia i delty nie ma. Linie ponizej sa przepisane
+-- z tamtego logu co do znaku.
+local PAT = {
+  "0 Wyprowadzasz ciecie azurowym smolistoczarnym ostrzem otoczonym delikatna blekitna poswiata, "
+    .. "lecz makabryczny potezny splugawiony ozywieniec szczesliwie paruje je zasniedziala spizowa wlocznia.",
+  "0 Makabryczny potezny splugawiony ozywieniec szczesliwie unika twojego ciecia azurowym "
+    .. "smolistoczarnym ostrzem otoczonym delikatna blekitna poswiata.",
+  "0 Makabryczny potezny splugawiony ozywieniec wyprowadza pchniecie zasniedziala spizowa wlocznia, "
+    .. "lecz Gorzom zastawia sie plomienista blekitna paweza otoczona delikatna szara poswiata.",
+}
+odswiezUstawienia("nie")
+zacznijWalke(10)
+rowne(E.stan.faza, "walka", "walka trwa")
+-- 60 s pelnej wymiany ciosow, bez zadnego trupa i bez zmiany HP w GMCP
+for _ = 1, 12 do
+  for _, l in ipairs(PAT) do linia(l) end
+  tyknij(5)
+end
+ok(L.stan.aktywny == true, "60 s wymiany ciosow (mob paruje wszystko) NIE zatrzymuje modulu")
+rowne(E.stan.faza, "walka", "  ...walka trwa dalej")
+-- ...a prawdziwa cisza dalej zatrzymuje
+wyczysc()
+tyknij(E.BEZRUCHU_S + E.PULS_S + 1)
+ok(L.stan.aktywny == false, "prawdziwa cisza (zadnej linii) nadal konczy sie stopem")
+ok(tekstEkranu():find("cisza", 1, true) ~= nil, "  ...z powodem 'cisza'")
+
+-- ===========================================================================
+print("\n-- 29.09.2026: zasadzki w pozornie pustej lokacji (Moria) --")
+-- ===========================================================================
+-- Zgloszenie: "jak wchodzimy na lokacje, wydaje sie pusta ale wystarczy chwile
+-- poczekac i pojawiaja sie wrogowie". Log 2026-09-29#20-20-36: ze 123 wejsc
+-- 104 wygladalo pusto, a mimo to 11 razy przyszla zasadzka - zawsze
+-- zapowiedziana zdaniem "Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki
+-- tupot stop." (11/11 zakonczone atakiem). Mob nie wchodzi pieszo - w calym
+-- logu nie ma ani jednej linii o wejsciu moba - wiec widzi go dopiero GMCP.
+rowne(E.DOMYSLNE.czekaj, 6, "domyslnie czekam 6 s w pozornie pustej lokacji")
+
+-- Od 02.10.2026 czekamy TYLKO w regionie z zasadzkami - wiec ten blok dzieje
+-- sie naprawde w Morii (obszar "Moria, Kopalnia01", region "Moria").
+local OBSZAR_PRZED = OBSZAR
+OBSZAR = "Moria, Kopalnia01"
+L.stan.tutaj.obszar = OBSZAR
+E.dopusc("ork", true)                       -- w obszarze "Moria, Kopalnia01"
+lokacja("Z1", "Wysoki korytarz w Morii.", { e = "Z2" }, {})
+lokacja("Z2", "Posepny korytarz w Khazad-Dum.", { w = "Z1" }, {})
+
+-- Pusta lokacja Morii; zwraca dopiero po starcie, w fazie czekania.
+local function wMorii(sekund)
+  L.zatrzymaj("koniec", true)
+  E.ustaw("czekaj", sekund)
+  E.ustaw("odstep", 0)
+  tu = nil
+  wejdz("Z1")
+  witalneMana(13, 9, 10)
+  L.zapomnij()
+  wyczysc()
+  ok(E.start("") == true, "  [start w Morii]")
+  tyknij(1.0)
+end
+
+wMorii(6)
+rowne(E.stan.faza, "czekam", "pusta lokacja: nie wychodze od razu, czekam")
+ok(not wyslanoKiedys("e") and not wyslanoKiedys("w"), "  ...i nie ruszam sie z miejsca")
+
+-- mob pojawia sie w GMCP w trakcie czekania -> bijemy
+ustawObecnych({ { desc = "czarny masywny ork" } }, { szereg = 2 })
+wyczysc()
+tyknij(E.ust.czekaj + 0.5)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "zasadzka doszla w trakcie czekania - bije")
+
+-- ...a gdy naprawde pusto, po odczekaniu idziemy dalej
+wMorii(6)
+rowne(E.stan.faza, "czekam", "druga lokacja tez najpierw czeka")
+wyczysc()
+tyknij(E.ust.czekaj + 0.5)
+ok(tekstEkranu():find("pusto", 1, true) ~= nil, "naprawde pusto -> po odczekaniu ide dalej")
+
+-- ZAPOWIEDZ TEKSTEM przedluza czekanie (to jedyne wyprzedzenie, jakie mamy)
+wMorii(6)
+rowne(E.stan.faza, "czekam", "czekam w pustej lokacji")
+tyknij(E.ust.czekaj - 1)
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki tupot stop.")
+rowne(E.stan.faza, "czekam", "zapowiedz zasadzki: dalej czekam")
+wyczysc()
+tyknij(1.5)                                 -- stare czekanie juz by minelo
+ok(tekstEkranu():find("pusto", 1, true) == nil, "  ...i NIE wyszedlem, bo zapowiedz odswiezyla czekanie")
+ustawObecnych({ { desc = "czarny masywny ork" } }, { szereg = 2 })
+tyknij(E.ZASADZKA_S + 0.5)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "  ...a gdy ork stanal w lokacji - bije")
+
+-- druga forma zapowiedzi (troll z cienia, 1x w logu)
+wMorii(6)
+wyczysc()
+linia("Z cienia wylania sie wielka, barczysta postac, stawiajaca ciezkie, wprawiajace ziemie w drzenie kroki.")
+rowne(E.stan.faza, "czekam", "'z cienia wylania sie' tez zatrzymuje")
+
+-- czekaj 0 = dawne zachowanie
+wMorii(0)
+ok(tekstEkranu():find("pusto", 1, true) ~= nil, "czekaj 0: pusta lokacja = ide dalej od razu")
+
+-- komenda
+wyczysc()
+E.komenda("czekaj 10")
+rowne(E.ust.czekaj, 10, "'lazik exp czekaj 10' ustawia czekanie")
+wyczysc()
+E.komenda("czekaj bzdura")
+ok(tekstEkranu():find("sekundy", 1, true) ~= nil, "bledna skladnia tlumaczy, o co chodzi")
+L.zatrzymaj("koniec bloku", true)
+E.ustaw("czekaj", 0)
+OBSZAR = OBSZAR_PRZED
+L.stan.tutaj.obszar = OBSZAR
+
+-- ===========================================================================
+print("\n-- 29.09.2026: odmowy gry na 'gzabij wszystkich' --")
+-- ===========================================================================
+-- Zgloszenie: "lazik exp w Morii cos sie psuje, nie widzi ze wrog atakuje sam,
+-- probuje atakowac mojego najemnika a potem sie wylacza". Log
+-- 2026-09-29#21-23-42: 4 razy STOP "gra nie odpowiada na 'gzabij wszystkich'".
+-- Przyczyna: dwie odpowiedzi gry, ktorych modul nie znal, wiec wygladaly jak
+-- cisza - ponawial komende, a ponowienia robily z tego serie prob ataku na
+-- najemnika. Zmierzone w tym logu na 35 wyslaniach:
+--   walka NIE trwala -> 11 razy "Atakujesz ...", odmowy ZERO
+--   walka juz trwala -> 12 razy "Chcesz zaatakowac Gorzoma?!?!", 2 razy
+--                       "Spokojnie... walka dopiero sie zaczela"
+-- Czyli odmowa "to najemnik" znaczy: wszystko wrogie jest juz zaatakowane.
+
+-- wejscie w walke z dwoma celami
+odswiezUstawienia("nie")
+zacznijWalke(10, { szereg = 2 })
+rowne(E.stan.faza, "walka", "walka trwa")
+
+-- 1. "Chcesz zaatakowac <najemnik>" = potwierdzenie, nie blad
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2 })
+wyczysc()
+E.wLokacji()
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "poszlo 'gzabij wszystkich'")
+rowne(E.stan.faza, "atak", "  ...czekamy na potwierdzenie")
+linia("Chcesz zaatakowac Gorzoma?!?! Przeciez jestescie razem w jednej druzynie.")
+rowne(E.stan.faza, "walka", "'Chcesz zaatakowac Gorzoma' = walka idzie, nie blad")
+ok(E.stan.walka.wszyscyZajeci == true, "  ...i wiem, ze nie ma kogo dolozyc")
+
+-- ...i NIE ponawiamy komendy (to ponowienia robily ataki na najemnika)
+wyczysc()
+tyknij(E.ATAK_PONOW_S * (E.ATAK_PROB + 2))
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "nie ponawiam 'gzabij wszystkich' w tym stanie")
+ok(L.stan.aktywny, "  ...i NIE staje (dawniej byl tu STOP po 3 probach)")
+
+-- trup zdejmuje znacznik: znowu warto sprobowac
+linia("Zabiles brudnego garbatego gobora.")
+ok(E.stan.walka.wszyscyZajeci == false, "po trupie znowu wolno wyslac 'gzabij'")
+
+-- nowy cel tez go zdejmuje
+E.stan.walka.wszyscyZajeci = true
+linia("Stary niski gobor przybywa z polnocy.")
+ok(E.stan.walka.wszyscyZajeci == false, "nowy cel tez zdejmuje znacznik")
+
+-- 2. "Spokojnie..." = cierpliwosc, nie porazka
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2 })
+wyczysc()
+E.wLokacji()
+rowne(E.stan.faza, "atak", "czekamy na potwierdzenie")
+local probPrzed = E.stan.walka.prob
+linia("Spokojnie... walka dopiero sie zaczela, musisz chwilke poczekac aby zaatakowac kogos innego.")
+ok(E.stan.walka.prob <= probPrzed, "'Spokojnie...' NIE liczy sie do limitu prob")
+wyczysc()
+tyknij(E.ATAK_COFNIETY_S + 0.5)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "  ...tylko ponawia po chwili")
+linia("Atakujesz brudnego garbatego gobora.")
+rowne(E.stan.faza, "walka", "  ...i wtedy walka rusza normalnie")
+
+-- 3. Przebieg z logu: same odmowy przez caly czas nie koncza sie stopem
+L.zatrzymaj("koniec", true)
+tu = nil
+wejdz("S1")
+witalneMana(13, 9, 10)
+L.zapomnij()
+wyczysc()
+E.start("")
+tyknij(3.0)
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, { szereg = 2 })
+E.wLokacji()
+for _ = 1, 5 do
+  linia("Chcesz zaatakowac Gorzoma?!?! Przeciez jestescie razem w jednej druzynie.")
+  tyknij(E.ATAK_PONOW_S + 1)
+end
+ok(L.stan.aktywny, "piec odmowa pod rzad i modul dalej pracuje")
+L.zatrzymaj("koniec bloku", true)
+
+-- ===========================================================================
+-- ZGLOSZENIE 02.10.2026 - piec spraw naraz
+-- ===========================================================================
+local function wyslanoZaczynajac(prefiks)
+  for _, c in ipairs(wyslane) do if c:sub(1, #prefiks) == prefiks then return true end end
+  return false
+end
+-- Kreci zegarem drobnymi krokami, az modul dojdzie do danej fazy (najwyzej 'maks' s).
+local function dojdzDoFazy(f, maks)
+  local n = 0
+  while E.stan.faza ~= f and n < (maks or 30) * 10 do tyknij(0.1); n = n + 1 end
+  return E.stan.faza == f
+end
+-- Swiezy przebieg w lokacji 'id'.
+local function startW(id, opcje)
+  opcje = opcje or {}
+  L.zatrzymaj("koniec", true)
+  -- Ruchy, ktorych test nie wykonal (ruch()), lazik po 6 s uznaje za odmowe
+  -- i blokuje kierunek do konca sesji - kazdy scenariusz zaczyna z czysta mapa.
+  for _, m in pairs(L.mapa) do m.chwilowe = {} end
+  tu = nil
+  wejdz(id)
+  witalneMana(opcje.hp or 13, 9, opcje.mana or 10)
+  L.zapomnij()
+  wyczysc()
+  local ok1 = E.start(opcje.kierunek or "")
+  return ok1
+end
+E.ustaw("odstep", 0)
+odswiezUstawienia("auto")
+
+-- ---------------------------------------------------------------------------
+print("\n-- 02.10 (4): zasadzki TYLKO tam, gdzie gra je zapowiada --")
+-- ---------------------------------------------------------------------------
+-- Zgloszenie: "lazik traktuje kazde expowisko jak Morie, gdzie trzeba czekac
+-- 5 sekund na spawn orkow, hobgoblinow itd."
+E.ustaw("czekaj", 6)
+OBSZAR = "Gobory"
+lokacja("Q1", "W obozie goborow.", { e = "Q2" }, {})
+lokacja("Q2", "W obozie goborow.", { w = "Q1" }, {})
+ok(startW("Q1"), "start w Goborach")
+ok(not tekstEkranu():find("zasadzki: czekam", 1, true), "  linia startu NIE obiecuje czekania na zasadzki")
+tyknij(1.0)
+ok(E.stan.faza ~= "czekam", "Gobory (gra nie zapowiadala tu zasadzek): pusta lokacja - NIE czekam")
+ok(wyslanoKiedys("e"), "  ...tylko od razu ide dalej")
+L.zatrzymaj("koniec", true)
+rowne(E.czekajTu("Gobory"), 0, "E.czekajTu: Gobory = 0 s")
+rowne(E.czekajTu("Moria, Kopalnia07"), 6, "E.czekajTu: kazda kopalnia Morii = 6 s (Moria z logow)")
+-- Wczesniejszy blok (29.09) widzial w Morii zapowiedzi, wiec region jest juz
+-- w bazie jako "zapowiedz w grze"; bez tego bylby "z logow" (E.ZASADZKI_ZNANE).
+ok(select(2, E.zasadzkiTu("Moria, Kopalnia07")) == "zapowiedz w grze"
+   or select(2, E.zasadzkiTu("Moria, Kopalnia07")) == "z logow", "  ...i karta wie, skad to wiadomo")
+ok(E.ZASADZKI_ZNANE["Moria"] ~= nil, "  ...Moria jest na liscie z logow (dziala od pierwszego wejscia)")
+
+-- Morii linia startu MOWI o czekaniu
+OBSZAR = "Moria, Kopalnia01"
+ok(startW("Z1"), "start w Morii")
+ok(tekstEkranu():find("zasadzki: czekam 6 s", 1, true) ~= nil, "  linia startu: 'zasadzki: czekam 6 s'")
+tyknij(1.0)
+rowne(E.stan.faza, "czekam", "Moria: pusta lokacja - czekam")
+L.zatrzymaj("koniec", true)
+
+-- Nowy region uczy sie sam: pierwsza zapowiedz wystarczy, nawet gdy lazik stoi
+OBSZAR = "Gundabad, Tunele"
+lokacja("U1", "Ciemny tunel.", { e = "U2" }, {})
+lokacja("U2", "Ciemny tunel.", { w = "U1" }, {})
+tu = nil
+wejdz("U1")
+E.dopusc("ork", true)
+rowne(E.czekajTu(), 0, "Gundabad: zanim gra cos zapowie - nie czekam")
+wyczysc()
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.")
+ok(E.zasadzkiDb:jeden{ obszar = "Gundabad" } ~= nil, "pierwsza zapowiedz zapisuje region w bazie (bez zadnej komendy)")
+ok(tekstEkranu():find("gra zapowiada zasadzki", 1, true) ~= nil, "  ...i mowi o tym")
+rowne(E.czekajTu(), 6, "  ...od teraz tu czekam 6 s")
+wyczysc()
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.")
+ok(tekstEkranu():find("gra zapowiada zasadzki", 1, true) == nil, "  ...druga zapowiedz nie powtarza komunikatu")
+E.komenda("czekaj tu wyl")
+rowne(E.czekajTu(), 0, "'lazik exp czekaj tu wyl' - w tym regionie nie czekam")
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.")
+rowne(E.czekajTu(), 0, "  ...a kolejna zapowiedz NIE nadpisuje decyzji gracza")
+E.komenda("czekaj tu wl")
+rowne(E.czekajTu(), 6, "'lazik exp czekaj tu wl' - z powrotem")
+L.stan.tutaj.obszar = "Moria, Kopalnia01"
+E.komenda("czekaj tu wyl")
+rowne(E.czekajTu("Moria, Kopalnia02"), 0, "Morie tez da sie wylaczyc (wpis gracza wygrywa z lista z logow)")
+E.komenda("czekaj tu wl")
+rowne(E.czekajTu("Moria, Kopalnia02"), 6, "  ...i wlaczyc z powrotem")
+wyczysc()
+E.komenda("czekaj")
+ok(tekstEkranu():find(tytul("ZASADZKI"), 1, true) ~= nil, "'lazik exp czekaj' pokazuje karte zasadzek")
+ok(tekstEkranu():find("Gundabad", 1, true) ~= nil and tekstEkranu():find("Moria", 1, true) ~= nil,
+   "  ...z regionami, w ktorych czekam")
+wyczysc()
+E.komenda("czekaj tu cos")
+ok(tekstEkranu():find("czekaj tu wl|wyl", 1, true) ~= nil, "zla skladnia 'czekaj tu' tlumaczy, co wolno")
+
+-- Wszystkie piec brzmien zapowiedzi z 64 logow (do 02.10 wzorzec znal dwa)
+OBSZAR = "Moria, Kopalnia01"
+local ZAPOWIEDZI = {
+  "Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.",
+  "Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki tupot stop.",
+  "W ciemnosci rozlega sie metaliczny chrzest i glosny, narastajacy tupot stop.",
+  "Slyszysz glosny tupot i skrzeki, a po chwili z ciemnosci wylania sie zgraja krepych postaci.",
+  "Z cienia wylania sie wielka, barczysta postac, stawiajaca ciezkie, wprawiajace ziemie w drzenie kroki.",
+}
+for _, z in ipairs(ZAPOWIEDZI) do
+  startW("Z1")
+  tyknij(1.0)
+  local przed = E.licznik.zasadzek or 0
+  linia(z)
+  rowne(E.licznik.zasadzek, przed + 1, "zapowiedz rozpoznana: " .. z:sub(1, 48))
+  rowne(E.stan.faza, "czekam", "  ...i trzyma mnie w lokacji")
+end
+L.zatrzymaj("koniec", true)
+
+-- Zapowiedz PO walce (cisza po lupie): zostajemy, a gdy mob stanie - bijemy
+lokacja("Z3", "Wielka sala w podziemiach Morii.", { e = "Z4" }, { { desc = "czarny masywny ork" } })
+lokacja("Z4", "Wysoki korytarz w Morii.", { w = "Z3" }, {})
+startW("Z3")
+tyknij(1.0)
+linia("Atakujesz czarnego masywnego orka.")
+zabij("czarny masywny ork")
+ok(dojdzDoFazy("po-walce", 3), "po zabiciu: cisza po walce")
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.")
+rowne(E.stan.faza, "czekam", "zapowiedz po walce: NIE wychodze, czekam na moba")
+wyczysc()
+tyknij(2.0)
+ok(not wyslanoKiedys("e"), "  ...i ruchu nie ma")
+ustawObecnych({ { desc = "zielonoskory krepy ork", atakuje = true } }, { szereg = 2 })
+tyknij(E.ZASADZKA_S)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "  ...a gdy ork stanal - bije")
+L.zatrzymaj("koniec", true)
+
+-- Zapowiedz tuz po "ide dalej": lazik pyta przed ruchem (E.przedRuchem) i zostaje
+startW("Z3")
+tyknij(1.0)
+linia("Atakujesz czarnego masywnego orka.")
+zabij("czarny masywny ork")
+ok(dojdzDoFazy("spoczynek", 6), "po ciszy modul powiedzial 'ide dalej'")
+wyczysc()
+linia("Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.")
+tyknij(1.0)
+ok(not wyslanoKiedys("e"), "zapowiedz tuz przed ruchem: lazik zostaje")
+rowne(E.stan.faza, "czekam", "  ...i czeka na moba")
+tyknij(E.ZASADZKA_S + 1)
+ok(wyslanoKiedys("e"), "  ...a gdy nikt nie przyszedl - idzie dalej")
+L.zatrzymaj("koniec", true)
+OBSZAR = "Gobory"
+
+-- ---------------------------------------------------------------------------
+print("\n-- 02.10 (5): moby w lokacjach, przez ktore lazik tylko PRZECHODZI --")
+-- ---------------------------------------------------------------------------
+-- Log 2026-10-02#08-35-07: "(lazik) nic tu wiecej - wracam 10 kroki do: Wielka
+-- sala w podziemiach Morii" i osiem lokacji z hobgoblinami bez jednego ciosu.
+--   P3
+--   |n
+--   P0 -e- P1 -e- P2 (slepa)
+lokacja("P0", "W obozie goborow.", { n = "P3", e = "P1" }, {})
+lokacja("P1", "W obozie goborow.", { w = "P0", e = "P2" }, {})
+lokacja("P2", "W obozie goborow.", { w = "P1" }, {})
+lokacja("P3", "W obozie goborow.", { s = "P0" }, {})
+E.ustaw("czekaj", 0)
+ok(startW("P0", { kierunek = "e" }), "start w P0 (najpierw na wschod)")
+tyknij(1.0)
+rowne(ostatnie(), "e", "P0 pusta - ide na wschod")
+ruch(); tyknij(3.0)
+rowne(ostatnie(), "e", "P1 pusta - dalej na wschod")
+ruch(); tyknij(3.0)
+rowne(L.stan.tutaj.id, "P2", "jestem w slepej P2")
+ok(L.stan.trasa ~= nil and #L.stan.trasa >= 1, "z P2 lazik wraca trasa do P0 (tam jest niezbadana polnoc)")
+-- w miedzyczasie w P1 odrodzil sie gobor
+swiat["P1"].moby = { { desc = "brudny garbaty gobor" } }
+ruch()                                   -- w P1, w trakcie trasy
+wyczysc()
+tyknij(3.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "PO DRODZE w P1 stoi gobor - lazik przerywa trase i bije")
+ok(L.stan.trasa == nil, "  ...trasa wyrzucona")
+rowne(E.licznik.poDrodze, 1, "  ...policzone 'po drodze'")
+ok(tekstEkranu():find("po drodze", 1, true) ~= nil, "  ...i mowi o tym")
+linia("Atakujesz brudnego garbatego gobora.")
+zabij("brudny garbaty gobor")
+swiat["P1"].moby = {}
+wyczysc()
+tyknij(4.0)
+rowne(ostatnie(), "w", "po walce wraca do planu: dalej do P0")
+L.zatrzymaj("koniec", true)
+
+-- Za duzo celow po drodze: NIE zostajemy (to tylko przejscie, nie wejscie w walke)
+local tlum9 = {}
+for i = 1, 9 do tlum9[i] = { desc = "brudny garbaty gobor" } end
+swiat["P1"].moby = {}
+ok(startW("P0", { kierunek = "e" }), "drugi przebieg: start w P0")
+tyknij(1.0); ruch(); tyknij(3.0); ruch(); tyknij(3.0)
+swiat["P1"].moby = tlum9
+ruch(); wyczysc(); tyknij(3.0)
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "po drodze 9 celow (limit 8) - nie zostaje")
+ok(wyslanoKiedys("w"), "  ...trasa idzie dalej")
+swiat["P1"].moby = {}
+L.zatrzymaj("koniec", true)
+
+-- Swiezo wyczyszczona lokacja (odstep > 0), w ktorej ZNOW sa cele, nie jest pomijana
+E.ustaw("odstep", 8)
+E.lokacja("P1").kiedy = math.floor(zegar)
+ustawObecnych({}, {})
+ok(E.juzTu("P1", nil) ~= nil, "lokacja wyczyszczona przed chwila i pusta - pomijana")
+ustawObecnych({ { desc = "brudny garbaty gobor" } }, {})
+ok(E.juzTu("P1", nil) == nil, "...a gdy znow ktos w niej stoi - NIE pomijana")
+E.ustaw("odstep", 0)
+
+-- Mob przyszedl, gdy zbieralismy lup (bez zadnej linii o wejsciu): nie wychodzimy
+lokacja("P5", "W obozie goborow.", { e = "P6" }, { { desc = "brudny garbaty gobor" } })
+lokacja("P6", "W obozie goborow.", { w = "P5" }, {})
+startW("P5")
+tyknij(1.0)
+linia("Atakujesz brudnego garbatego gobora.")
+zabij("brudny garbaty gobor")
+ok(dojdzDoFazy("po-walce", 3), "po zabiciu: cisza po walce")
+ustawObecnych({ { desc = "stary niski gobor" } }, {})   -- stoi, jeszcze nie bije
+wyczysc()
+tyknij(4.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "nowy mob w trakcie ciszy po walce - bije, zamiast wychodzic")
+ok(not wyslanoKiedys("e"), "  ...i nie ruszam sie z lokacji")
+L.zatrzymaj("koniec", true)
+
+-- "lazik pomin" w lokacji z celami: zaczep "zostan" nie moze nas cofnac
+E.ustaw("hpWalka", 10)
+startW("P5", { hp = 9 })
+tyknij(1.0)
+rowne(E.stan.faza, "pauza", "pauza na zdrowie w lokacji z gobrem")
+wyczysc()
+E.pomin()
+tyknij(1.0)
+ok(wyslanoKiedys("e"), "'lazik pomin': ide dalej mimo celu w lokacji (nie zostaje)")
+ok(not wyslanoKiedys(E.KOMENDA_ATAKU), "  ...i nie atakuje")
+L.zatrzymaj("koniec", true)
+
+-- Atak w trakcie czekania na zdrowie: walka i tak trwa - bijemy sie, nie czekamy
+E.ustaw("hpWalka", 10)
+startW("P5", { hp = 9 })
+tyknij(1.0)
+rowne(E.stan.faza, "pauza", "kondycja 9/13 (prog 10): czekam, az sie wylizesz")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 9 })
+wyczysc()
+linia("Brudny garbaty gobor atakuje cie!")
+tyknij(1.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "ktos mnie atakuje w czasie pauzy - 'gzabij wszystkich' mimo progu zdrowia")
+L.zatrzymaj("koniec", true)
+
+-- ---------------------------------------------------------------------------
+print("\n-- 02.10 (3): SOLO - bez najemnika --")
+-- ---------------------------------------------------------------------------
+-- Zgloszenie: "lazik nie przewiduje chodzenia solo bez najemnika". Log
+-- 2026-10-02#08-35-07: "(exp) tryb zaslony, a najemnika przy mnie nie ma"
+-- i na 'przejdz za najemnika' gra: "Alez nie masz zadnej druzyny!".
+-- Decyzja gracza: w walce NIE leczyc, doleczac sie dopiero po walce.
+SOLO = true
+E.ustaw("tryb", "zaslona")
+E.ustaw("lecz", 11)
+lokacja("V1", "W obozie goborow.", { e = "V2" }, { { desc = "brudny garbaty gobor" } })
+lokacja("V2", "W obozie goborow.", { w = "V1" }, {})
+ok(startW("V1"), "start solo")
+ok(tekstEkranu():find("SOLO", 1, true) ~= nil, "linia startu mowi: SOLO")
+tyknij(1.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "solo: atak jest")
+tyknij(2.0)
+ok(not wyslanoKiedys(E.KOMENDA_ZASLONY), "solo: komendy zaslony NIE MA (choc tryb = zaslona)")
+ok(not tekstEkranu():find("tryb zaslony, a najemnika", 1, true), "  ...i nie ma starego ostrzezenia")
+linia("Atakujesz brudnego garbatego gobora.")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 9, bezNajemnika = true })
+witalneMana(9, 9, 10)
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(not wyslanoKiedys("/mlek") and not wyslanoKiedys("/mlekn"), "solo w walce (9/13): NIE lecze - decyzja gracza")
+zabij("brudny garbaty gobor")
+ok(dojdzDoFazy("dolecz", 6), "po walce solo przy 9/13: doleczam sie")
+tyknij(1.0)
+ok(wyslanoKiedys("/mlek"), "  ...wysylam /mlek")
+ok(not wyslanoKiedys("e"), "  ...i jeszcze nie ide dalej")
+ok(tekstEkranu():find("doleczam sie przed dalsza droga", 1, true) ~= nil, "  ...mowie, co robie")
+linia("Wyciagasz reke nad zranionym miejscem, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy kilka ran.")
+witalneMana(12, 9, 9)
+wyczysc()
+tyknij(2.0)
+ok(wyslanoKiedys("e"), "doleczony (12/13) - ide dalej")
+rowne(E.licznik.doleczen, 1, "  ...policzone doleczanie")
+L.zatrzymaj("koniec", true)
+
+-- solo i zdrowy po walce: od razu dalej
+ok(startW("V1"), "start solo (zdrowy)")
+tyknij(1.0)
+linia("Atakujesz brudnego garbatego gobora.")
+zabij("brudny garbaty gobor")
+wyczysc()
+tyknij(5.0)
+ok(wyslanoKiedys("e") and not wyslanoKiedys("/mlek"), "solo, 13/13 po walce: bez doleczania, od razu dalej")
+L.zatrzymaj("koniec", true)
+
+-- Gra mowi wprost: "Alez nie masz zadnej druzyny!" -> solo, choc GMCP mialo najemnika
+SOLO = false
+ok(startW("V1"), "start z najemnikiem w GMCP")
+tyknij(3.0)
+ok(wyslanoKiedys(E.KOMENDA_ZASLONY), "z najemnikiem: zaslona idzie")
+wyczysc()
+linia("Alez nie masz zadnej druzyny!")
+ok(E.stan.solo == true, "'Alez nie masz zadnej druzyny!' -> solo")
+ok(tekstEkranu():find("nie masz druzyny", 1, true) ~= nil, "  ...i mowi o tym")
+L.zatrzymaj("koniec", true)
+
+-- Jedno wejscie bez najemnika (GMCP sie spoznil) to jeszcze nie solo; dwa - juz tak.
+-- Najemnik wraca - koniec solo.
+SOLO = false
+lokacja("V3", "W obozie goborow.", { e = "V4" }, {})
+lokacja("V4", "W obozie goborow.", { w = "V3", e = "V5" }, {})
+lokacja("V5", "W obozie goborow.", { w = "V4", e = "V6" }, {})
+lokacja("V6", "W obozie goborow.", { w = "V5" }, {})
+ok(startW("V3"), "start z najemnikiem")
+ok(E.stan.solo == false, "  ...nie solo")
+tyknij(1.0)
+SOLO = true
+ruch(); tyknij(3.0)
+ok(E.stan.solo == false, "jedno wejscie bez najemnika w GMCP - jeszcze nie solo")
+ruch(); tyknij(3.0)
+ok(E.stan.solo == true, "drugie pod rzad - solo")
+SOLO = false
+ruch(); wyczysc(); tyknij(3.0)
+ok(E.stan.solo == false, "najemnik znow w GMCP - koniec solo")
+ok(tekstEkranu():find("najemnik znow przy mnie", 1, true) ~= nil, "  ...i mowi o tym")
+L.zatrzymaj("koniec", true)
+
+-- Poobijany PO walce, nikt nie bije (prog stopu lazika 5): leczymy sie na miejscu,
+-- zamiast stawac na 'malo zdrowia'
+SOLO = true
+ok(startW("V1"), "start solo")
+tyknij(1.0)
+linia("Atakujesz brudnego garbatego gobora.")
+zabij("brudny garbaty gobor")
+ok(dojdzDoFazy("po-walce", 3), "po walce")
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+ustawObecnych({}, { hp = 5, bezNajemnika = true })
+wyczysc()
+witalneMana(5, 9, 10)
+ok(L.stan.aktywny, "kondycja 5/13 po walce (nikt nie bije): lazik NIE staje")
+rowne(E.stan.faza, "leczenie", "  ...leczy sie na miejscu")
+tyknij(1.0)
+ok(wyslanoKiedys("/mlek"), "  .../mlek")
+ustawObecnych({}, { hp = 12, bezNajemnika = true })
+witalneMana(12, 9, 8)
+wyczysc()
+tyknij(E.LECZ_PULS_S + 2)
+ok(wyslanoKiedys("e"), "  ...wyleczony - ide dalej (nie bylo odwrotu, wiec nie ma dokad wracac)")
+L.zatrzymaj("koniec", true)
+SOLO = false
+
+-- ---------------------------------------------------------------------------
+print("\n-- 02.10 (2): magia wyl = NIC nie czaruje --")
+-- ---------------------------------------------------------------------------
+odswiezUstawienia("wyl")
+E.ustaw("lecz", 11)
+zacznijWalke(10, { szereg = 2, hpNajemnika = 9 })
+E.stan.skupienie = true; E.stan.modlitwa = true; E.stan.ostatnieLeczenie = 0
+wyczysc()
+tyknij(E.PULS_S + 1)
+ok(not wyslanoKiedys("/mlekn"), "magia wyl: ranny najemnik (9/13) - NIE lecze")
+ok(not wyslanoKiedys(E.KOMENDA_PRZODU), "  ...i nie zamieniam szeregow z braku many")
+ok(E.lecz(E.ALIAS_LECZ_MNIE, "test") == false, "  ...E.lecz odmawia kazdego rzucenia")
+-- odwrot dla najemnika jak bez many (8/13), choc mana pelna
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { szereg = 2, hpNajemnika = 8 })
+witalneMana(13, 9, 11)
+E.stan.ostatniOdwrotId = nil
+wyczysc()
+E.puls()
+rowne(E.stan.faza, "odwrot", "magia wyl: najemnik 8/13 przy PELNEJ manie -> odwrot (leczenia nie bedzie)")
+ok(tekstEkranu():find("magia wyl - nie lecze", 1, true) ~= nil, "  ...z powodem")
+-- w cichej lokacji: nic nie rzuca, czeka, az kondycja wroci sama
+ruch()
+ustawObecnych({}, { hp = 8, hpNajemnika = 8, szereg = 1 })
+witalneMana(8, 9, 11)
+wyczysc()
+tyknij(3.0 + E.ODWROT_ROZEJRZYJ_S)
+rowne(E.stan.faza, "leczenie", "cicha lokacja - faza leczenia")
+ok(not wyslanoKiedys("/mlek") and not wyslanoKiedys("/mlekn"), "  ...ale nic nie rzucam (magia wyl)")
+ok(tekstEkranu():find("odpoczywam", 1, true) ~= nil, "  ...mowie, ze odpoczywam")
+tyknij(30)
+ok(L.stan.aktywny and E.stan.faza == "leczenie", "  ...30 s pozniej dalej czekam (mana pelna, ale czarow nie ma)")
+ustawObecnych({}, { hp = 12, hpNajemnika = 12, szereg = 1 })
+witalneMana(12, 9, 11)
+tyknij(E.LECZ_PULS_S + 0.5)
+rowne(E.stan.faza, "powrot", "kondycja wrocila sama - wracam tam, skad uciekalem")
+L.zatrzymaj("koniec", true)
+-- solo przy magii wyl: bez doleczania
+SOLO = true
+ok(startW("V1"), "start solo z magia wyl")
+ok(tekstEkranu():find("nie czaruje", 1, true) ~= nil, "linia startu: magia WYL - nie czaruje")
+tyknij(1.0)
+linia("Atakujesz brudnego garbatego gobora.")
+ustawObecnych({ { desc = "brudny garbaty gobor", atakuje = true } }, { hp = 9, bezNajemnika = true })
+witalneMana(9, 9, 10)
+zabij("brudny garbaty gobor")
+wyczysc()
+tyknij(5.0)
+ok(wyslanoKiedys("e") and not wyslanoKiedys("/mlek"), "solo + magia wyl: po walce bez doleczania, od razu dalej")
+L.zatrzymaj("koniec", true)
+SOLO = false
+odswiezUstawienia("auto")
+-- karta i pomoc
+wyczysc()
+E.komenda("magia wyl")
+ok(tekstEkranu():find("nic nie czaruje", 1, true) ~= nil, "'lazik exp magia wyl' mowi: nic nie czaruje")
+odswiezUstawienia("auto")
+local wpisLazika = nil
+for _, k in ipairs(wl.komendy or {}) do if k.komenda == "lazik" then wpisLazika = k end end
+local maMagie, poExp = false, false
+for i, p in ipairs(wpisLazika and wpisLazika.podkomendy or {}) do
+  if p[1]:find("lazik exp magia", 1, true) then maMagie = true end
+  if p[1] == "lazik exp" and wpisLazika.podkomendy[i + 1]
+     and wpisLazika.podkomendy[i + 1][1]:find("^lazik exp ") then poExp = true end
+end
+ok(maMagie, "indra-pomoc: 'lazik exp magia wl|wyl|auto' jest w spisie (o to bylo zgloszenie)")
+ok(poExp, "  ...zaraz pod 'lazik exp'")
+E.dopiszDoSpisu()
+local ileMagii = 0
+for _, p in ipairs(wpisLazika and wpisLazika.podkomendy or {}) do
+  if p[1]:find("lazik exp magia", 1, true) then ileMagii = ileMagii + 1 end
+end
+rowne(ileMagii, 1, "  ...i drugie dopisanie nie dubluje wierszy")
+
+-- ---------------------------------------------------------------------------
+print("\n-- 02.10 (1): lowiectwo auto - lazik daje czas na oprawianie --")
+-- ---------------------------------------------------------------------------
+-- Log 2026-09-29#07-16-59: lowiectwo wycinalo mieso z ogara, a lazik po 2,5 s
+-- ciszy wyslal "nw" - szesc razy "W tej chwili wykonujesz inna czynnosc"
+-- i STOP "gra odrzuca ruch (zajety) 6 razy".
+local Lw = wl.lowiectwo
+Lw.komenda("auto wl")
+lokacja("W1", "Zniszczone ruiny.", { e = "W2" },
+        { { desc = "mocny szczuply piekielny ogar" }, { desc = "wsciekly czujny piekielny ogar" } })
+lokacja("W2", "Zniszczone ruiny.", { w = "W1" }, {})
+E.dopusc("ogar", true)
+ok(startW("W1"), "start: dwa ogary")
+tyknij(1.0)
+linia("Atakujesz mocnego szczuplego piekielnego ogara i wscieklego czujnego piekielnego ogara.")
+ustawObecnych({ { desc = "mocny szczuply piekielny ogar", atakuje = true },
+                { desc = "wsciekly czujny piekielny ogar", atakuje = true } }, { szereg = 2 })
+zabij("mocny szczuply piekielny ogar")
+wyczysc()
+linia("Rytual ten podziala tylko na ciala humanoidow.")
+tyknij(3.0)
+ok(not wyslanoZaczynajac("wytnij"), "pierwszy ogar padl, drugi bije: lowiectwo NIE tnie w walce")
+rowne((Lw.zajete()), "czekam z oprawianiem do konca walki", "  ...tylko czeka")
+wypisane = {}
+zabij("wsciekly czujny piekielny ogar")
+tyknij(3.0)
+-- od 02.10.2026 lowiectwo NAJPIERW pyta gre, co jest w ciele
+ok(wyslanoKiedys("przeszukaj cialo"), "walka skonczona - lowiectwo przeszukuje cialo")
+linia("Zaczynasz przeszukiwac cialo wscieklego czujnego piekielnego ogara.")
+tyknij(3.0)
+-- ta sama lista, co dla tego ogara w logu 2026-09-29#07-16-59
+linia("Po dokladnym przeszukaniu ciala stwierdzasz, ze moglbys sprobowac wyrwac lub wyciac czaszke i dwoje uszu oraz upuscic troche krwi.")
+tyknij(0.5)
+ok(wyslanoKiedys("wytnij czaszke z ciala"), "z listy gry: 'wytnij czaszke' (wycinamy, nie wyrywamy)")
+linia("Zaczynasz sprawnie wycinac czaszke z ciala wscieklego czujnego piekielnego ogara.")
+ok(tekstEkranu():find("oprawiam ciala - czekam z nastepnym krokiem", 1, true) ~= nil, "lazik mowi, na co czeka")
+wyczysc()
+tyknij(10.0)
+ok(not wyslanoKiedys("e"), "lazik NIE rusza w trakcie oprawiania (dawniej: 'nw' i 6 odbic)")
+rowne(L.stan.faza, "czynnosc", "  ...faza lazika: czynnosc")
+linia("Wycinasz czaszke piekielnego ogara z ciala wscieklego czujnego piekielnego ogara.")
+tyknij(1.0)
+ok(wyslanoKiedys("wytnij ucho z ciala"), "po czaszce uszy ('dwoje uszu' -> ucho)")
+linia("Nie ma tu niczego takiego.")             -- koniec cial w lokacji
+wyczysc()
+tyknij(3.0)
+ok(wyslanoKiedys("e"), "lowiectwo skonczylo - lazik idzie dalej")
+L.zatrzymaj("koniec", true)
+
+-- walka, ktora wybuchnie w trakcie oprawiania, wstrzymuje je do konca walki
+lokacja("W3", "Zniszczone ruiny.", { e = "W4" }, { { desc = "mocny szczuply piekielny ogar" } })
+lokacja("W4", "Zniszczone ruiny.", { w = "W3" }, {})
+ok(startW("W3"), "start: jeden ogar")
+tyknij(1.0)
+linia("Atakujesz mocnego szczuplego piekielnego ogara.")
+zabij("mocny szczuply piekielny ogar")
+linia("Rytual ten podziala tylko na ciala humanoidow.")
+tyknij(3.0)
+ok(Lw.stan.aktywny, "po walce lowiectwo tnie")
+-- zasadzka: wsciekly ogar przybiega i bije
+ustawObecnych({ { desc = "wsciekly czujny piekielny ogar", atakuje = true } }, { szereg = 2 })
+wyczysc()
+linia("Wsciekly czujny piekielny ogar atakuje cie!")
+tyknij(1.0)
+ok(wyslanoKiedys(E.KOMENDA_ATAKU), "atak w trakcie oprawiania: modul wraca do walki")
+ok(not Lw.stan.aktywny, "  ...a lowiectwo wstrzymane (cieciem blokowaloby leczenie)")
+rowne((Lw.zajete()), "czekam z oprawianiem do konca walki", "  ...i czeka do konca walki")
+linia("Atakujesz wscieklego czujnego piekielnego ogara.")
+zabij("wsciekly czujny piekielny ogar")
+wyczysc()
+tyknij(3.0)
+ok(wyslanoKiedys("przeszukaj cialo"), "po walce lowiectwo wraca do cial (od przeszukania)")
+L.zatrzymaj("koniec", true)
+Lw.stop("koniec testu")
+Lw.komenda("auto wyl")
 
 -- ===========================================================================
 -- Podsumowanie

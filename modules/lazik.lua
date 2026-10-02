@@ -51,15 +51,47 @@
 --      7 wzgorza, 11 bagno, 5/6 gory): do miasta, wioski, budynku, jaskini
 --      nie wchodzi (a gdy wejdzie - zaraz wraca). Mapa jest TRWALA
 --      (Database_wllazik.db): "lazik mapa", "lazik wroc".
---   5. Stop: "X atakuje cie!", "przebija sie przez twoja obrone", "Wpadasz
---      w panike", Twoj reczny ruch (nowe id bez mojej komendy), malo
---      zdrowia (gmcp.Char.Vitals). Pauza: zgubiony najemnik ("Gdzies po
+--   5. WALKA = PAUZA, NIE STOP (zgloszenie 27.09.2026: "jak szukanie ziol
+--      przerwie walka, lazik sam nie wraca do szukania i chodzenia"; w logach
+--      tak stanal na bagnach w Srodziemiu - "Wielka oslizgla osmiornica
+--      atakuje cie!" w trakcie "szukaj jemioly", 21.09.2026). Linia walki
+--      wstrzymuje maszyne (nic nie idzie do gry - postac bije sie sama),
+--      a "Zabiles X." / "<Najemnik> zabil X." / "Uspokajasz sie." wracaja
+--      do szukania po L.PO_WALCE_S ciszy. Kolejna linia walki odklada powrot,
+--      a gmcp.Objects (czyj attack_num wskazuje na nas) odklada go najwyzej
+--      L.PO_WALCE_ODLOZEN razy. Dawne zachowanie: "lazik po-walce wyl".
+--      STOP nadal: malo zdrowia (gmcp.Char.Vitals), SMIERC NAJEMNIKA
+--      ("... zabil Gorzoma."), Twoj reczny ruch (nowe id bez mojej komendy),
+--      walka dluzsza niz L.WALKA_MAX_S. Pauza: zgubiony najemnik ("Gdzies po
 --      drodze zagubiles X." -> czeka na "X wbiega lekko zdyszany."),
 --      zmeczenie z GMCP. Pelny sloik: ostrzezenie.
 --   6. W oknie kwiatu paproci (wl.kalendarz) szuka "szukaj paprotki".
+--   7. WODA (zgloszenie 27.09.2026, zmierzone na logu 2026-09-27#09-59-24 -
+--      trzy wpadniecia na Martwych Bagnach). Postac spada z lokacji do wody
+--      ("Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu
+--      z metna, czarna woda!") i jedyne wyjscie nazywa sie "brzeg".
+--      GMCP O WODZIE NIE MOWI NIC - to nie jest osobna lokacja: znalezisko
+--      z wody zapisalo sie w bazie na lokacji bagna, w mapie lazika (1768
+--      lokacji) nie ma ANI JEDNEJ rodzaju 1/2 (woda), a "brzeg" nie pojawil sie
+--      w zadnym Glance. Dlatego woda idzie PO TEKSCIE (trigger lazik-woda,
+--      L.woda -> L.wyjdzZWody wysyla "brzeg", L.naBrzegu wraca do roboty),
+--      a reakcja jest natychmiastowa: po kilku turach na powierzchni postac
+--      tonie ("Jestes pod woda." 20x) i sie topi ("Dlawisz sie woda..." 11x).
+--      Droga zapasowa (dla wody, ktora JEST osobna lokacja - jeziora, rzeki):
+--      wyjscie nazwane z L.RATUNEK w wyjsciach z GMCP.
+--   8. CZYNNOSC W TOKU (zgloszenie 02.10.2026: "lazik exp z wlaczonym
+--      lowiectwem auto nie przewiduje czasu na lowiectwo przed przejsciem na
+--      kolejna lokacje"). Log 2026-09-29#07-16-59: lowiectwo wycinalo mieso
+--      z piekielnego ogara, a lazik wyslal "nw" - szesc razy "W tej chwili
+--      wykonujesz inna czynnosc" i STOP. Przed KAZDYM ruchem i szukaniem
+--      (L.czekajNaCzynnosc) pytamy, czy postac nie jest zajeta: oprawianie
+--      (wl.lowiectwo) albo modlitwa/zaklecie (ruch je przerywa: "Nie mozesz
+--      opanowac otaczajacej cie energii i ruchu jednoczesnie." - 2.10.2026
+--      lazik ruszyl w srodku Twojego leczenia). Czekamy, az sie skonczy.
 --
 -- CZEGO NIE ROBI: nie ocenia i nie chowa ziol (zielnik + sloiki), nie
--- walczy, nie otwiera bram, nie wchodzi w wyjscia nazwane, nie sprzedaje.
+-- walczy (bije sie gra sama - lazik tylko czeka), nie otwiera bram, nie
+-- wchodzi w wyjscia nazwane POZA wyjsciem z wody, nie sprzedaje.
 -- Nie przechwytuje Twoich kierunkow - ruch reczny po prostu go zatrzymuje.
 -- Komenda "przestan"/"przerwij" nie jest wysylana - jej brzmienie nie
 -- wystepuje w zadnym logu (brak w logach).
@@ -67,7 +99,8 @@
 -- W grze: lazik, lazik start [kierunek], lazik stop, lazik wroc, lazik mapa,
 --         lazik pomin, lazik zapomnij, lazik szukaj [co], lazik progi [z] [p],
 --         lazik zasieg [n], lazik obszar wl|wyl, lazik teren wl|wyl,
---         lazik paprotka wl|wyl, lazik odstep [min], wl lazik.  F9 = stop.
+--         lazik paprotka wl|wyl, lazik po-walce wl|wyl, lazik odstep [min],
+--         wl lazik.  F9 = stop.
 -- ---------------------------------------------------------------------------
 
 return function(wl)
@@ -116,6 +149,20 @@ L.TEREN_PO_NAZWIE = { [14] = true }
 -- paczki: 1 poczta, 2 kowal, 3 sklep, 4 bank, 5 tablica, 7 karczma, 8 fryzjer).
 -- 6 = WODA to studnia, zrodelko, strumien - w lesie tez, i tam sie szuka.
 L.USLUGA_MIEJSKA = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [7] = true, [8] = true }
+-- Rodzaje "jestem w wodzie" (mapper.lua paczki: ROOM_IN_WATER / UNDER_WATER).
+L.WODA = { [1] = true, [2] = true }
+-- WYJSCIA NAZWANE, ktorymi wychodzi sie z wody. Lazik chodzi kierunkami, ale
+-- z wody kierunku nie ma - zgloszenie 27.09.2026 (bagna w Srodziemiu: postac
+-- spada z lokacji do wody, a stamtad jedyne wyjscie to "brzeg").
+-- UWAGA: na Martwych Bagnach GMCP o wodzie NIE MOWI NIC (dowod w naglowku,
+-- punkt 7) - to droga zapasowa, na wypadek wody, ktora jest osobna lokacja
+-- (jeziora, rzeki). Pierwsza droga jest tekstowa: L.WODA_LINIE.
+L.RATUNEK = { ["brzeg"] = true }
+-- WODA PO TEKSCIE. Zmierzone na trzech wpadnieciach (log 2026-09-27#09-59-24):
+-- wszystkie trzy brzmialy identycznie. Tonięcie boli, wiec reagujemy na
+-- KAZDEJ z tych linii, nie tylko na pierwszej.
+L.WODA_LINIE = "Muliste podloze pod twoimi stopami obsuwa sie"   -- do opisu w karcie
+L.WODA_WYJSCIE = "brzeg"
 -- Zapas, gdy GMCP nie poda rodzaju: slowa w nazwie lokacji, ktore znacza
 -- "nie teren" (z nazw w logach: "W korytarzu.", "Na ulicy.", "Skup ziol.",
 -- "Wnetrze zajazdu 'Kamiennego'.", "W obozie goborow.", "Grota w jaskini.").
@@ -142,6 +189,21 @@ L.ODSTEP_S = 0.3          -- odstep miedzy kolejnymi krokami
 L.NAJEMNIK_S = 30         -- ile czekac na zgubionego najemnika
 L.ZMECZENIE_S = 20        -- co ile sprawdzac zmeczenie w pauzie
 L.MAX_POWTORZEN = 5
+L.PO_WALCE_S = 4.0        -- po "Zabiles" / "Uspokajasz sie" tyle ciszy, zanim wrocimy do szukania
+                          -- (trigger profilu "kosztownosci" wysyla wtedy cala serie komend)
+L.PO_WALCE_ODLOZEN = 8    -- ile razy najwyzej odlozyc powrot, gdy gmcp.Objects mowi, ze ktos nas jeszcze bije
+L.WALKA_MAX_S = 300       -- tak dlugo czekamy na koniec walki; potem stop (zamiast cichego zawieszenia)
+L.MAX_RATUNKOW = 3        -- ile razy pod rzad wolno wyjsc z wody wyjsciem nazwanym, potem stop
+L.WODA_PIERWSZA_S = 0.2   -- tyle po linii o wodzie idzie "brzeg" (komendy wysyla maszyna, nie trigger)
+L.WODA_PONOW_S = 3.0      -- brak "Przeplywasz na brzeg." -> ponow "brzeg"
+L.WODA_ZAJETY_S = 1.5     -- "brzeg" odbite ("wykonujesz inna czynnosc") -> ponow szybciej
+L.WODA_PROB = 6           -- tyle prob wyjscia z wody, potem stop
+L.WODA_CISZA_S = 8.0      -- tyle ciszy w wodzie = chyba jestesmy na ladzie (linia mogla umknac)
+L.PO_WODZIE_S = 1.0       -- po "Przeplywasz na brzeg." tyle czekamy na GMCP i wracamy do roboty
+L.PO_WODZIE_LASKA_S = 10  -- tak dlugo po wyjsciu z wody nowa lokacja to NASZ ruch, nie reczny
+L.CZYNNOSC_S = 1.5        -- co tyle sprawdzamy, czy czynnosc czasowa (oprawianie, modlitwa) sie skonczyla
+L.CZYNNOSC_MAX_S = 300    -- dluzej nie czekamy - idziemy mimo to (zawieszony modul nie moze nas zatrzymac na dobre)
+L.MODLITWA_S = 12         -- modlitwa bez linii wyniku: po tylu sekundach uznajemy, ze juz po niej
 
 -- ===========================================================================
 -- Ustawienia (trwale) i stan
@@ -171,6 +233,7 @@ L.DOMYSLNE = {
   odstep = 0,               -- minuty: lokacja przeszukana niedawniej = pomijana (0 = tylko w tym przebiegu)
   odpocznij = 4,            -- gmcp.Char.Vitals.Fatigue (0..9) <= tyle -> pauza
   hp = 4,                   -- gmcp.Char.Vitals.Hp (0..13) <= tyle -> stop
+  powalce = true,           -- walka = PAUZA, po niej wracam do szukania (wyl = stop jak dawniej)
 }
 L.ust = {}
 
@@ -207,6 +270,22 @@ odczytajUstawienia()
 --   wyczerpane() - nic niezbadanego w zasiegu; true = zadanie zdecydowalo, co dalej
 --   pomin()    - "lazik pomin" w tym trybie
 --   stop(powod)  - lazik sie zatrzymal (NIE wolno z tego wolac L.zatrzymaj)
+--   witalne(w) - { hp, mana, zmeczenie } z Char.Vitals, ZANIM lazik zareaguje
+--                na prog "hp"; true = tryb przejal reakcje i lazik NIE staje
+--                (expowisko: odwrot i leczenie zamiast stopu)
+--   ruchOdrzucony(powod, kierunek) - gra odmowila ruchu, a trasa po mapie nie
+--                pomogla; true = tryb zdecydowal, co dalej (expowisko: mob
+--                zablokowal droge ucieczki, probujemy innym wyjsciem)
+--   przybycie(id, m) - dotarlismy do lokacji; true = tryb przejmuje i naMiejscu
+--                nie robi NIC wiecej (ani juzTu, ani terenu, ani wLokacji)
+--   doszlo(cel) - dotarlismy trasa zlecona przez L.zaprowadz(cel)
+--   wartoZostac(id, m) - lazik tylko PRZECHODZI (trasa, lokacja odwiedzona albo
+--                swiezo wyczyszczona); true = tryb ma tu robote, trasa idzie do
+--                kosza i wolamy wLokacji (expowisko: Moria odradza moby -
+--                zgloszenie 02.10.2026 "omija lokacje, na ktorych sa wrogowie")
+--   przedRuchem() - ostatnia chwila przed ruchem z L.wybierz; true = tryb
+--                zostaje w lokacji i lazik wola wLokacji (expowisko: zasadzka
+--                po walce, mob, ktory przyszedl w trakcie oprawiania cial)
 -- Trybu nie wolno zmieniac w trakcie przebiegu - ustawia go L.start.
 L.tryb = nil
 
@@ -232,7 +311,14 @@ local function nowyStan()
     trasa = nil,          -- lista kierunkow do przejscia (lazik wroc)
     pierwszy = nil,       -- kierunek podany przy "lazik start [kierunek]"
     zgubiony = nil,       -- { imie, od }
-    witalne = { hp = nil, zmeczenie = nil },
+    walkaStan = nil,      -- { od, ostatnia, linia, dalej, zabitych, odlozen } - pauza na walke
+    woda = nil,           -- { od, ostatnia, prob, odbitych, wracamDo } - toniemy, wysylamy tylko "brzeg"
+    poWodzie = nil,       -- kiedy wyszlismy z wody (GMCP moze dogonic tekst)
+    bezKomendy = nil,     -- przybycie bez naszej komendy (reczny ruch albo wpadniecie do wody)
+    ratunkow = nil,       -- ile razy pod rzad wychodzilismy wyjsciem nazwanym z wody
+    czynnosc = nil,       -- { od, co, dalej, mimo } - czekamy, az postac skonczy czynnosc czasowa
+    modlitwa = nil,       -- kiedy zaczela sie modlitwa/zaklecie (linia gry); nil = nic nie rzucamy
+    witalne = { hp = nil, mana = nil, zmeczenie = nil },
     zmeczony = false,
     powod = "",
     od = nil,             -- os.time() startu przebiegu
@@ -242,7 +328,7 @@ end
 L.stan = nowyStan()
 L.mapa = {}     -- id -> wpis (patrz L.lokacja)
 L.licznik = { lokacji = 0, szukan = 0, znalezisk = 0, kwiatow = 0, pudel = 0, ruchow = 0, powrotow = 0,
-              zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0 }
+              zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0, walk = 0, wody = 0 }
 
 function L.teraz() return os.time() end     -- podmieniane w testach (sztuczny zegar)
 local function teraz() return L.teraz() end
@@ -551,6 +637,39 @@ function L.kierunkiTutaj()
   return out
 end
 
+-- Wszystkie wyjscia biezacej lokacji (pelne nazwy) - z Glance, a gdy nie
+-- przyszedl, z ostatniej wizyty (mapa). Tak samo jak L.kierunkiTutaj, tylko
+-- bez odsiewania nazwanych.
+function L.wyjsciaTutaj()
+  local T = L.stan.tutaj
+  if #T.wyjscia > 0 then return T.wyjscia end
+  local m = L.mapa[T.id]
+  return (m and m.wyjscia) or {}
+end
+
+-- WODA: wyjscie, ktorym wychodzi sie z wody. Trzy sposoby, od najpewniejszego:
+--   1. wyjscie o nazwie z L.RATUNEK ("brzeg" - tak mowi uzytkownik);
+--   2. wyjscie NAZWANE, w ktorego nazwie siedzi ten rdzen ("na brzeg");
+--   3. lokacja jest woda wg GMCP (rodzaj 1/2) i ma DOKLADNIE jedno wyjscie
+--      nazwane - wtedy nie ma z czego wybierac, cokolwiek gra je nazwala.
+-- W 1 i 2 rodzaju nie wymagamy, bo gra daje takie wyjscie wlasnie w wodzie:
+-- w 1768 lokacjach mapy lazika nie ma ANI JEDNEJ z wyjsciem "brzeg", a rodzaju
+-- tej lokacji nie widzielismy jeszcze ani razu. Zwraca nazwe wyjscia albo nil.
+function L.wyjscieZWody()
+  local nazwane = {}
+  for _, w in ipairs(L.wyjsciaTutaj()) do
+    if L.RATUNEK[w] then return w end
+    if not L.KIERUNKI[w] then nazwane[#nazwane + 1] = w end
+  end
+  for _, w in ipairs(nazwane) do
+    for rdzen in pairs(L.RATUNEK) do
+      if w:find(rdzen, 1, true) then return w end
+    end
+  end
+  if L.WODA[L.stan.tutaj.rodzaj or -1] and #nazwane == 1 then return nazwane[1] end
+  return nil
+end
+
 -- Cechy biezacej lokacji (z GMCP) do wpisu mapy - bez liczenia wizyty.
 function L.uzupelnijMape(m)
   local T = L.stan.tutaj
@@ -646,7 +765,10 @@ function L.przybycie(id)
   if S.faza == "ruch" or S.faza == "powrot" or spozniony then
     S.ruch = nil
     L.skasuj("watchdog")
-    if r then
+    if r and r.bezKrawedzi then
+      -- ruch bez kierunku (panika): nie ma czego zapisac w mapie
+      S.ostatniRuch, S.ostatniKierunek = nil, nil
+    elseif r then
       local m = L.lokacja(r.zId)
       m.krawedzie[r.kierunek] = id
       L.zapiszLokacje(r.zId)
@@ -674,8 +796,37 @@ function L.przybycie(id)
     -- Glance zwykle przychodzi tuz po Info; gdyby nie - ruszamy z tym, co mamy.
     L.zaplanuj("krok", L.GLANCE_S, function() L.naMiejscu() end)
   else
-    -- Ruch bez naszej komendy: gracz poszedl sam, panika, teleport.
-    L.zatrzymaj("ruszyles sam (nowa lokacja bez mojej komendy) - 'lazik start' wznawia stad")
+    -- Ruch bez naszej komendy: gracz poszedl sam, panika, teleport - albo
+    -- ziemia usunela sie pod nogami i WPADLISMY DO WODY (bagna w Srodziemiu).
+    -- Z wody wychodzi sie wyjsciem nazwanym ("brzeg"), a wyjscia przychodza
+    -- dopiero z Glance - dlatego decyzja (wyjdz albo stan) jest w naMiejscu,
+    -- o te pol sekundy pozniej, a nie tutaj.
+    -- Toniemy: lokacja moze sie zmienic (albo i nie - na Martwych Bagnach GMCP
+    -- nie drgnal), ale to nie reczny ruch gracza. Wyjscie z wody prowadzi
+    -- L.woda po tekscie; tutaj nie ma nic do roboty.
+    if S.woda then
+      L.zdarzenie("nowa lokacja w wodzie " .. id:sub(1, 12))
+      return
+    end
+    -- Chwile po wyjsciu z wody GMCP moze dogonic tekst ("Przeplywasz na brzeg."
+    -- pada przed Room.Info): to nadal nasz ruch, nie reczny.
+    if S.poWodzie and (teraz() - S.poWodzie) <= L.PO_WODZIE_LASKA_S then
+      S.poWodzie = nil
+      L.zdarzenie("GMCP dogonilo wyjscie z wody " .. id:sub(1, 12))
+      ustawFaze("przybycie")
+      L.zaplanuj("krok", L.GLANCE_S, function() L.naMiejscu() end)
+      return
+    end
+    if S.walkaStan then
+      -- walka zostala w poprzedniej lokacji (spadniecie do wody, panika,
+      -- teleport); mob, ktory za nami pobiegl, i tak odezwie sie nowa linia
+      S.walkaStan = nil
+      L.skasuj("walka"); L.skasuj("po-walce")
+    end
+    S.bezKomendy = true
+    ustawFaze("przybycie")
+    L.zdarzenie("przybycie bez mojej komendy " .. id:sub(1, 12))
+    L.zaplanuj("krok", L.GLANCE_S, function() L.naMiejscu() end)
   end
 end
 
@@ -694,6 +845,21 @@ function L.naMiejscu()
   if not S.aktywny then return end
   if S.faza ~= "przybycie" then return end
   local T = S.tutaj
+
+  -- Przybycie BEZ naszej komendy (L.przybycie): gracz poszedl sam, teleport -
+  -- albo wpadlismy do wody. Jedyne, co robimy sami, to wyjscie z wody; reszta
+  -- to stop jak dawniej. Sprawdzamy to pierwsze, przed czekaniem na najemnika
+  -- i przed zapisem wizyty - dla recznego ruchu gracza nie ma co robic.
+  if S.bezKomendy then
+    S.bezKomendy = nil
+    if S.woda then return end        -- toniemy: wyjscie prowadzi L.woda po tekscie
+    local ratunek = L.wyjscieZWody()
+    if ratunek then
+      L.zapamietajTutaj()
+      return L.naBrzeg(ratunek)
+    end
+    return L.zatrzymaj("ruszyles sam (nowa lokacja bez mojej komendy) - 'lazik start' wznawia stad")
+  end
 
   -- zgubiony najemnik: poczekaj, az dobiegnie (linia "X wbiega lekko zdyszany")
   -- - ale nie w budynku/miescie, skad i tak zaraz wracamy
@@ -726,6 +892,21 @@ function L.naMiejscu()
     S.ostatniRuch = nil
   end
 
+  -- Tryb moze prowadzic wlasna sprawe, w ktorej to ON decyduje, co znaczy
+  -- przybycie (expowisko: odwrot z walki - uciekamy WLASNIE do lokacji, ktora
+  -- sami przed chwila wyczyscilismy, a zwykla sciezka naMiejscu odbilaby ja
+  -- przez juzTu i odwrot zamienilby sie w zwykle chodzenie).
+  if L.tryb and type(L.tryb.przybycie) == "function" then
+    local ok, przejal = pcall(L.tryb.przybycie, T.id, m)
+    if ok and przejal == true then L.zapiszLokacje(T.id); return true end
+  end
+
+  -- WODA: wyjscie "brzeg" - wychodzimy nim, nie pytajac o teren ani o to, czy
+  -- tu bylismy. W wodzie nie ma czego szukac, a kierunku stad nie ma.
+  local ratunek = L.wyjscieZWody()
+  if ratunek then return L.naBrzeg(ratunek) end
+  S.ratunkow = nil
+
   -- zadanie zlecone w drodze: lazik wroc / lazik pomin
   if S.zadanie == "wroc" then
     S.zadanie = nil
@@ -735,7 +916,28 @@ function L.naMiejscu()
   end
 
   local powod = L.pozaTerenem(T)
-  if S.trasa and (S.trasaPoCzym == "wroc" or S.odwiedzone[T.id] or powod) then
+  -- Tryb ma robote w lokacji, przez ktora tylko przechodzimy (expowisko:
+  -- w Morii moby odradzaja sie i wedruja - log 2026-10-02#08-35-07: "wracam
+  -- 10 kroki" przez osiem lokacji z hobgoblinami bez jednego ciosu). Wtedy
+  -- trasa idzie do kosza, a po robocie tryb sam powie L.dalej i wybierzemy
+  -- droge od nowa. "lazik wroc" (trasa "wroc") gracz zlecil wprost - jej nie
+  -- przerywamy; lokacji "poza" (inny obszar) tez nie.
+  -- Pytamy TYLKO wtedy, gdy lazik zamierza przejsc bez zatrzymania: lokacja
+  -- odwiedzona w tym przebiegu albo trasa trybu (powrot po odwrocie). Swieza
+  -- lokacja i tak trafi do wLokacji; lokacje "wyczyszczona niedawno" tryb
+  -- ocenia sam w juzTu.
+  local tylkoPrzejscie = S.odwiedzone[T.id] or (S.trasa ~= nil and S.trasaPoCzym == "tryb")
+  local zostaje = false
+  if tylkoPrzejscie and not powod and S.trasaPoCzym ~= "wroc"
+     and L.tryb and type(L.tryb.wartoZostac) == "function" then
+    local ok, w = pcall(L.tryb.wartoZostac, T.id, m)
+    zostaje = (ok and w == true)
+  end
+  if zostaje and S.trasa then
+    L.zdarzenie("trasa przerwana - tryb ma robote w " .. tostring(T.id):sub(1, 12))
+    S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil
+  end
+  if S.trasa and (S.trasaPoCzym == "wroc" or S.trasaPoCzym == "tryb" or S.odwiedzone[T.id] or powod) then
     -- w drodze (wroc / do najblizszej niezbadanej): przez znane lokacje bez szukania
     L.zapiszLokacje(T.id)
     return L.idzTrasa()
@@ -757,7 +959,9 @@ function L.naMiejscu()
   m.poza = ""
 
   local juz = S.odwiedzone[T.id]
-  if not juz and L.tryb and L.tryb.juzTu then
+  if zostaje then
+    juz = false                     -- odwiedzona, ale znow jest robota (patrz wyzej)
+  elseif not juz and L.tryb and L.tryb.juzTu then
     -- tryb ma wlasny znacznik "bylem tu niedawno" (expowisko: kiedy wyczyszczone)
     local powod = L.tryb.juzTu(T.id, m)
     if powod then
@@ -783,6 +987,29 @@ function L.naMiejscu()
   return L.zacznijSzukanie()
 end
 
+-- WYJSCIE Z WODY wyjsciem NAZWANYM ("brzeg"). Lokacje znaczymy jako zrobiona:
+-- bez tego DFS wroclby tu za chwile (krawedz z brzegu prowadzi z powrotem)
+-- i krecilibysmy sie w kolko woda-brzeg-woda. Trase po mapie kasujemy - po
+-- wpadnieciu do wody jest nie do uzytku, a naMiejscu policzy nowa.
+function L.naBrzeg(wyjscie)
+  local S = L.stan
+  if not S.aktywny then return false end
+  local m = L.lokacja(S.tutaj.id)
+  S.odwiedzone[S.tutaj.id] = true
+  m.poza = "woda"
+  L.zapiszLokacje(S.tutaj.id)
+  S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil
+  S.ratunkow = (S.ratunkow or 0) + 1
+  if S.ratunkow > L.MAX_RATUNKOW then
+    return L.zatrzymaj("nie moge wyjsc z wody (" .. S.ratunkow .. " x '" .. wyjscie
+                       .. "') - wyjdz recznie i 'lazik start'")
+  end
+  L.licznik.wody = L.licznik.wody + 1
+  info(W.kz("uwaga") .. "woda<reset> - wychodze wyjsciem '" .. wyjscie .. "'")
+  L.zdarzenie("woda -> " .. wyjscie)
+  return L.idz(wyjscie, true, m.krawedzie[wyjscie])
+end
+
 -- "skonczylem w tej lokacji, idz dalej" - dla trybu zewnetrznego (expowisko).
 -- Odpowiednik L.oznaczPrzeszukana() + L.wybierz() z gala zielarskiej, ale bez
 -- licznikow i tekstu o znaleziskach (tryb wypisuje swoje).
@@ -803,21 +1030,89 @@ function L.dalej(powod)
   return true
 end
 
--- Bramka przed kazdym krokiem: zmeczenie z GMCP.
+-- Bramka przed kazdym krokiem: walka i zmeczenie. Faze ustawia bramka, nie
+-- ten, kto ja wolal - inaczej "walka" zaraz po niej zmienilaby sie w "pauza".
 function L.wolnoDzialac(dalej)
   local S = L.stan
+  -- Toniemy: jedyna komenda, jaka teraz wolno wyslac, to "brzeg" (L.wyjdzZWody).
+  -- Maszyne wznawia "Przeplywasz na brzeg." (L.naBrzegu), nie ten timer -
+  -- dlatego tu nic nie planujemy.
+  if S.woda then return false end
+  -- Walka zaczela sie, gdy cos bylo w toku (szukanie, ruch): pauza zaczyna sie
+  -- tutaj, przed pierwsza komenda, ktora poszlaby do gry. 'dalej' to dokladnie
+  -- ten krok, od ktorego wznowimy po walce.
+  if S.walkaStan then
+    L.pauzaWalki(nil, dalej)
+    return false
+  end
   if S.zmeczony then
     if not S.pauzaOglaszana then
       S.pauzaOglaszana = true
       L.licznik.pauz = L.licznik.pauz + 1
       info(W.kz("uwaga") .. "zmeczenie " .. tostring(S.witalne.zmeczenie) .. "/9 - czekam, az odpoczniesz<reset>")
     end
+    ustawFaze("pauza")
     L.zaplanuj("krok", L.ZMECZENIE_S, dalej)
     return false
   end
   S.pauzaOglaszana = false
   return true
 end
+
+-- CZYNNOSC CZASOWA W TOKU (punkt 8 w naglowku). Zwraca jej opis albo nil.
+-- Pytamy modul lowiectwa (oprawia albo czeka z oprawianiem do konca walki)
+-- i patrzymy, czy gra nie jest w srodku modlitwy (L.modlitwaStart z linii gry).
+function L.czynnoscWToku()
+  local Lw = rawget(wl, "lowiectwo")
+  if type(Lw) == "table" and type(Lw.zajete) == "function" then
+    local ok, co = pcall(Lw.zajete)
+    if ok and co then return co end
+  end
+  local m = L.stan.modlitwa
+  if m and (teraz() - m) < L.MODLITWA_S then return "modlitwa w toku" end
+  return nil
+end
+
+-- Bramka przed RUCHEM i SZUKANIEM - nie przed walka (bic sie trzeba, choc
+-- cos wycinamy; o tym decyduje tryb). 'dalej' to krok, ktory ponawiamy co
+-- L.CZYNNOSC_S. Po L.CZYNNOSC_MAX_S idziemy mimo to: zawieszony modul nie moze
+-- zatrzymac lazika na dobre, a gra i tak odbije ruch, gdy jest zajeta.
+function L.czekajNaCzynnosc(dalej)
+  local S = L.stan
+  local co = L.czynnoscWToku()
+  if not co then
+    if S.czynnosc and not S.czynnosc.mimo then
+      L.zdarzenie("czynnosc skonczona po " .. (teraz() - S.czynnosc.od) .. " s")
+    end
+    S.czynnosc = nil
+    return true
+  end
+  local c = S.czynnosc
+  if not c then
+    c = { od = teraz(), co = co }
+    S.czynnosc = c
+    cicho(co .. " - czekam z nastepnym krokiem")
+    L.zdarzenie("czekam: " .. co)
+  end
+  c.co = co
+  if c.mimo then return true end
+  if teraz() - c.od >= L.CZYNNOSC_MAX_S then
+    c.mimo = true
+    info(W.kz("uwaga") .. co .. " trwa juz " .. math.floor(L.CZYNNOSC_MAX_S / 60) .. " min<reset> - ide mimo to")
+    return true
+  end
+  c.dalej = dalej
+  ustawFaze("czynnosc")
+  L.zaplanuj("krok", L.CZYNNOSC_S, dalej)
+  return false
+end
+
+-- Linie gry o modlitwie (triggery lazik-modlitwa-*). Start: "W naboznym
+-- skupieniu wyszeptujesz pierwsze slowa..." (takze lanca rzucana przez gre
+-- z listy 'mustaw') i "Inkantujesz slowa zaklecia." (sfera). Koniec: wynik
+-- albo porazka - a gdy zadna linia nie przyjdzie, L.MODLITWA_S.
+function L.modlitwaStart() L.stan.modlitwa = teraz(); return true end
+function L.modlitwaKoniec() L.stan.modlitwa = nil; return true end
 
 -- ---------------------------------------------------------------------------
 -- Szukanie
@@ -843,7 +1138,8 @@ end
 function L.szukaj()
   local S = L.stan
   if not S.aktywny then return end
-  if not L.wolnoDzialac(L.szukaj) then ustawFaze("pauza"); return end
+  if not L.wolnoDzialac(L.szukaj) then return end
+  if not L.czekajNaCzynnosc(L.szukaj) then return end
   local sz = S.szukanie
   sz.przyjete = false
   sz.komenda = L.komendaSzukania()
@@ -916,6 +1212,24 @@ function L.wynik(znalazl, biernik, wpis, opcje)
     -- kwiat paproci przychodzi RAZEM z paprotka - to samo znalezisko
     L.licznik.kwiatow = L.licznik.kwiatow + 1
     if S.faza == "po-znalezisku" then L.zaplanuj("cisza", L.CISZA_S, L.poCiszy) end
+    return true
+  end
+  -- Wynik szukania, ktore zaczelo sie PRZED walka: gra konczy je w trakcie
+  -- (log 21.09.2026 - korzen aralii przyszedl w srodku walki z osmiornica).
+  -- Maszyna stoi, ale licznik ma byc prawdziwy: po walce to na jego podstawie
+  -- decyzjaPoSzukaniu zdecyduje, czy szukac dalej, czy isc dalej.
+  if S.faza == "walka" or S.faza == "woda" then
+    local sz = S.szukanie
+    local m = L.lokacja(S.tutaj.id)
+    if znalazl then
+      sz.znaleziska, sz.pudla = sz.znaleziska + 1, 0
+      L.licznik.znalezisk = L.licznik.znalezisk + 1
+      m.znalezisk = m.znalezisk + 1
+      L.zdarzenie("znalezisko w trakcie " .. S.faza .. ": " .. tostring(biernik))
+    else
+      sz.pudla = sz.pudla + 1
+      L.licznik.pudel = L.licznik.pudel + 1
+    end
     return true
   end
   if S.faza ~= "szukanie" then return false end
@@ -1097,9 +1411,27 @@ function L.wybierz()
   local S = L.stan
   if not S.aktywny then return end
   ustawFaze("wybor")
-  if not L.wolnoDzialac(L.wybierz) then ustawFaze("pauza"); return end
+  if not L.wolnoDzialac(L.wybierz) then return end
+  -- Ostatnia chwila na decyzje "zostaje" (zaczep trybu, patrz L.tryb). PRZED
+  -- bramka czynnosci: mob, ktory przyszedl w trakcie oprawiania cial, ma
+  -- pierwszenstwo przed czekaniem na koniec oprawiania.
+  if L.tryb and type(L.tryb.przedRuchem) == "function" then
+    local ok, zostaje = pcall(L.tryb.przedRuchem)
+    if ok and zostaje == true then
+      L.skasuj("krok")
+      S.czynnosc = nil
+      ustawFaze("przybycie")
+      L.zdarzenie("tryb zostaje w lokacji " .. tostring(S.tutaj.id):sub(1, 12))
+      if type(L.tryb.wLokacji) == "function" then return L.tryb.wLokacji() end
+      return true
+    end
+  end
+  if not L.czekajNaCzynnosc(L.wybierz) then return end
   local m = L.lokacja(S.tutaj.id)
   m.poza = L.pozaMapy(m) or ""
+  -- z wody nie wyjdzie sie kierunkiem (ani tym, z ktorego przyszlismy - spadlismy)
+  local ratunek = L.wyjscieZWody()
+  if ratunek then return L.naBrzeg(ratunek) end
   if m.poza ~= "" and S.ostatniKierunek then
     -- nie teren (miasto, sklep): najpierw wyjdz tam, skad przyszedles,
     -- a dopiero na zewnatrz decyduj - zeby nie konczyc w sklepie
@@ -1131,6 +1463,43 @@ function L.wybierz()
                                    L.licznik.lokacji, L.licznik.znalezisk), true)
 end
 
+-- Zaprowadz mnie do lokacji 'cel' po mapie; po dojsciu wolaj L.tryb.doszlo(cel).
+-- Dla trybow (expowisko: powrot do lokacji, z ktorej uciekalismy). Zwraca
+-- liczbe krokow albo nil, gdy mapa nie zna drogi.
+-- Tryb wie, ze zaraz zmienimy lokacje BEZ naszej komendy (expowisko: "Wpadasz
+-- w panike!" - gra sama wyrzuca gracza w losowa strone). Bez tego przybycie
+-- wygladaloby na ruch reczny i lazik by stanal ("ruszyles sam").
+function L.oczekujRuchu(powod, sekundy)
+  local S = L.stan
+  if not S.aktywny then return false end
+  S.ruch = { kierunek = "?", zId = S.tutaj.id, powtorzen = 0, bezKrawedzi = true }
+  ustawFaze("ruch")
+  L.zdarzenie("oczekuje ruchu bez komendy: " .. tostring(powod))
+  L.zaplanuj("watchdog", sekundy or L.RUCH_S, function()
+    if S.faza == "ruch" and S.ruch and S.ruch.bezKrawedzi then
+      S.ruch = nil
+      ustawFaze("przybycie")
+      L.zaplanuj("krok", 0.1, function() L.naMiejscu() end)
+    end
+  end)
+  return true
+end
+
+function L.zaprowadz(cel)
+  local S = L.stan
+  if not S.aktywny or not cel or cel == "" then return nil end
+  if cel == S.tutaj.id then
+    if L.tryb and type(L.tryb.doszlo) == "function" then pcall(L.tryb.doszlo, cel) end
+    return 0
+  end
+  local droga = L.sciezka(S.tutaj.id, cel)
+  if not droga or #droga == 0 then return nil end
+  S.trasa, S.trasaCel, S.trasaPoCzym = droga, cel, "tryb"
+  ustawFaze("powrot")
+  L.zaplanuj("krok", L.ODSTEP_S, L.idzTrasa)
+  return #droga
+end
+
 function L.idz(skrot, powrot, cel)
   local S = L.stan
   if not S.aktywny then return end
@@ -1156,8 +1525,18 @@ function L.idzTrasa()
       ustawFaze("wybor")
       return L.wybierz()
     end
+    if poCzym == "tryb" then
+      ustawFaze("przybycie")
+      if L.tryb and type(L.tryb.doszlo) == "function" then
+        local ok = pcall(L.tryb.doszlo, cel)
+        if ok then return true end
+      end
+      ustawFaze("wybor")
+      return L.wybierz()
+    end
     return L.zatrzymaj("jestem na miejscu: " .. (S.tutaj.nazwa ~= "" and S.tutaj.nazwa or tostring(cel)), true)
   end
+  if not L.czekajNaCzynnosc(L.idzTrasa) then return end
   local skrot = table.remove(S.trasa, 1)
   local m = L.mapa[S.tutaj.id]
   return L.idz(skrot, true, m and m.krawedzie[skrot] or nil)
@@ -1212,6 +1591,13 @@ function L.ruchNieudany(powod)
     S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil
     if poCzym == "wroc" then return L.zatrzymaj("droga na start zablokowana (" .. powod .. ")") end
   end
+  -- Tryb moze miec wlasny plan na odmowe ruchu - expowisko w trakcie odwrotu
+  -- probuje innego wyjscia ("X blokuje ci droge ucieczki na Y", 7x w logach;
+  -- raz trzeba bylo czterech prob przy pieciu minotaurach).
+  if L.tryb and type(L.tryb.ruchOdrzucony) == "function" then
+    local ok, przejal = pcall(L.tryb.ruchOdrzucony, powod, r.kierunek)
+    if ok and przejal == true then return true end
+  end
   ustawFaze("wybor")
   return L.zaplanuj("krok", L.ODSTEP_S, L.wybierz)
 end
@@ -1222,13 +1608,34 @@ function L.zajety()
   local S = L.stan
   if not S.aktywny then S.ruchWLocie = nil; return false end
   L.licznik.zajetych = L.licznik.zajetych + 1
+  -- "brzeg" odbite, bo gra jest w czynnosci czasowej. Tak konczyly sie DWIE
+  -- pierwsze proby w kazdym z trzech wpadniec 27.09.2026: wpadamy w trakcie
+  -- "szukaj ziol", a szukanie trzeba dokonczyc. To nie jest nieudane wyjscie
+  -- z wody - nie liczymy go do limitu, tylko ponawiamy szybciej.
+  if S.woda then
+    if (S.woda.prob or 0) > 0 then S.woda.prob = S.woda.prob - 1 end
+    S.woda.odbitych = (S.woda.odbitych or 0) + 1
+    L.zaplanuj("woda", L.WODA_ZAJETY_S, L.wyjdzZWody)
+    return true
+  end
   if S.faza == "ruch" or S.faza == "powrot" then
     local r = S.ruch
     if not r then return false end
     r.powtorzen = r.powtorzen + 1
-    if r.powtorzen > L.MAX_POWTORZEN then return L.zatrzymaj("gra odrzuca ruch (zajety) " .. r.powtorzen .. " razy") end
+    -- Gra jest w czynnosci czasowej, o ktorej nie wiedzielismy (rytual
+    -- pogrzebowy, cudze wycinanie). Cierpliwie, jak przy szukaniu: odstep
+    -- rosnie (3, 6, 12, 24 s), stop dopiero po L.ZAJETY_MAX_S lacznie. Dawniej
+    -- bylo piec prob co 3 s - a jedno cialo ogara to piec kawalkow miesa
+    -- i ponad 20 s wycinania (log 2026-09-29#07-16-59: STOP "gra odrzuca ruch
+    -- (zajety) 6 razy" w srodku oprawiania).
+    local czekaj = math.min(L.ZAJETY_S * 2 ^ (r.powtorzen - 1), 24)
+    r.czekano = (r.czekano or 0) + czekaj
+    if r.czekano > L.ZAJETY_MAX_S then
+      return L.zatrzymaj("gra odrzuca ruch (zajety) " .. r.powtorzen .. " razy przez "
+                         .. math.floor(r.czekano) .. " s - skoncz czynnosc i 'lazik start'")
+    end
     L.skasuj("watchdog")
-    L.zaplanuj("krok", L.ZAJETY_S, function()
+    L.zaplanuj("krok", czekaj, function()
       if S.faza ~= "ruch" and S.faza ~= "powrot" then return end
       wyslij(r.kierunek)
       L.zaplanuj("watchdog", L.RUCH_S, function()
@@ -1288,6 +1695,207 @@ function L.brakSloika(powod)
   return L.zatrzymaj("brak zapasowego sloika w plecaku - ziolo w rekach (" .. tostring(powod) .. "); wloz sloiki do plecaka i 'lazik start'")
 end
 
+-- ---------------------------------------------------------------------------
+-- WODA (log 2026-09-27#09-59-24, trzy wpadniecia na Martwych Bagnach)
+-- ---------------------------------------------------------------------------
+-- GMCP o wodzie nie mowi NIC: znalezisko z wody zapisalo sie na lokacji bagna
+-- (Database_wlzielnikmiejsca), w mapie lazika nie ma ani jednej lokacji
+-- rodzaju 1/2, a "brzeg" nie pojawil sie w zadnych wyjsciach z Glance.
+-- Jedyny slad to TEKST - i trzeba na niego reagowac NATYCHMIAST, bo po chwili
+-- na powierzchni postac tonie ("Jestes pod woda." 20x) i sie topi ("Dlawisz
+-- sie woda, a twoje pluca nie maja czym oddychac." 11x w jednym wpadnieciu).
+-- Dlatego reagujemy na kazdej linii z wody, nie tylko na pierwszej.
+function L.woda(linia)
+  local S = L.stan
+  if not S.aktywny then return false end
+  linia = txt.clean(linia or "")
+  if not S.woda then
+    S.woda = { od = teraz(), ostatnia = teraz(), prob = 0, wracamDo = S.faza }
+    L.licznik.wody = L.licznik.wody + 1
+    L.skasuj("krok"); L.skasuj("watchdog"); L.skasuj("cisza"); L.skasuj("maks"); L.skasuj("min")
+    ustawFaze("woda")
+    L.zdarzenie("woda: " .. linia)
+    info(W.kz("uwaga") .. "WODA<reset> - wychodze na " .. L.WODA_WYJSCIE .. " (" .. linia .. ")")
+    L.zaplanuj("woda", L.WODA_PIERWSZA_S, L.wyjdzZWody)
+    return true
+  end
+  -- kolejna linia z wody: poprzednia proba nie pomogla. Ponowienie chodzi
+  -- z timera (co L.WODA_PONOW_S), nie na kazda linie - "Jestes pod woda."
+  -- pada co ture.
+  S.woda.ostatnia = teraz()
+  if not timery["woda"] then L.zaplanuj("woda", L.WODA_PONOW_S, L.wyjdzZWody) end
+  return true
+end
+
+function L.wyjdzZWody()
+  local S = L.stan
+  if not S.aktywny or not S.woda then return false end
+  -- Linie z wody przestaly przychodzic, a "Przeplywasz na brzeg." mogla umknac
+  -- (albo wyszlismy inaczej): nie sypmy komendami w prozne, sprawdz przez
+  -- naMiejscu, gdzie jestesmy, i wracaj do roboty.
+  if teraz() - (S.woda.ostatnia or S.woda.od) >= L.WODA_CISZA_S then
+    return L.naBrzegu("cisza w wodzie")
+  end
+  S.woda.prob = S.woda.prob + 1
+  if S.woda.prob > L.WODA_PROB then
+    return L.zatrzymaj("nie moge wyjsc z wody (" .. (S.woda.prob - 1) .. " x '" .. L.WODA_WYJSCIE
+                       .. "') - wyjdz recznie i 'lazik start'")
+  end
+  wyslij(L.WODA_WYJSCIE)
+  L.zaplanuj("woda", L.WODA_PONOW_S, L.wyjdzZWody)
+  return true
+end
+
+-- "Przeplywasz na brzeg." - jestesmy z powrotem na ladzie. Traktujemy to jak
+-- przybycie: naMiejscu sprawdzi teren, zapisze lokacje i zdecyduje, czy szukac
+-- (gdy przerwalo nam szukanie) czy isc dalej.
+function L.naBrzegu(powod)
+  local S = L.stan
+  if not S.aktywny or not S.woda then return false end
+  local prob = S.woda.prob
+  S.woda, S.bezKomendy = nil, nil
+  S.poWodzie = teraz()          -- GMCP moze przyjsc dopiero po tej linii
+  L.skasuj("woda")
+  L.zdarzenie("koniec wody (" .. tostring(powod) .. ") po " .. prob .. " x '" .. L.WODA_WYJSCIE .. "'")
+  dobrze("wyszedlem z wody - wracam do roboty")
+  ustawFaze("przybycie")
+  L.zaplanuj("krok", L.PO_WODZIE_S, function() L.naMiejscu() end)
+  return true
+end
+
+-- Czy to imie NASZEGO najemnika (albo towarzysza z druzyny) - takze
+-- w bierniku: "Gorzoma" -> "Gorzom", tak samo jak M.imieZLinii.
+function L.czyNasz(imie)
+  local M = rawget(wl, "najemnik")
+  if type(M) ~= "table" or type(M.czyZnany) ~= "function" then return false end
+  imie = txt.clean(imie or "")
+  if imie == "" then return false end
+  local ok, czy = pcall(M.czyZnany, imie)
+  if ok and czy then return true end
+  local rdzen = imie:match("^(.-)a$")
+  if rdzen and #rdzen >= 3 then
+    local ok2, czy2 = pcall(M.czyZnany, rdzen)
+    if ok2 and czy2 then return true end
+  end
+  return false
+end
+
+-- Od ktorego kroku wznowic po walce, gdy walka zastala nas miedzy komendami
+-- (bramka L.wolnoDzialac nie zdazyla podac wlasnego 'dalej').
+local function krokPoWalce(faza)
+  if faza == "przybycie" then return L.naMiejscu end
+  if faza == "wybor" then return L.wybierz end
+  if faza == "czynnosc" and L.stan.czynnosc and L.stan.czynnosc.dalej then return L.stan.czynnosc.dalej end
+  return L.decyzjaPoSzukaniu   -- szukanie / po-znalezisku / pauza: szukaj dalej albo idz
+end
+
+-- WALKA W TRAKCIE ZBIERANIA (bagna w Srodziemiu; log 21.09.2026: "Wielka
+-- oslizgla osmiornica atakuje cie!" w trakcie "szukaj jemioly"). Dawniej lazik
+-- stawal na dobre i po walce trzeba bylo wpisywac "lazik start" - a walka
+-- konczy sie sama, bo postac bije dalej bez naszych komend. Wiec nie stop,
+-- a PAUZA: zadna komenda nie idzie do gry, a koniec walki ("Zabiles X.",
+-- "<Najemnik> zabil X.", "Uspokajasz sie.") wraca do szukania i chodzenia.
+-- Od cichego zawieszenia ratuja: prog zdrowia (L.witalne -> stop), smierc
+-- najemnika i watchdog L.WALKA_MAX_S.
+function L.pauzaWalki(linia, dalej)
+  local S = L.stan
+  local w = S.walkaStan
+  if not w then
+    w = { od = teraz(), linia = txt.clean(linia or ""), wracamDo = S.faza, zabitych = 0, odlozen = 0 }
+    S.walkaStan = w
+    L.licznik.walk = L.licznik.walk + 1
+    L.zdarzenie("walka: " .. w.linia)
+    L.zaplanuj("walka", L.WALKA_MAX_S, function()
+      if not S.walkaStan then return end
+      L.zatrzymaj("walka trwa juz " .. math.floor(L.WALKA_MAX_S / 60) .. " min - staje; 'lazik start' wznawia")
+    end)
+  end
+  w.ostatnia = teraz()
+  if linia and linia ~= "" then w.linia = txt.clean(linia) end
+  if dalej then w.dalej = dalej end
+  L.skasuj("po-walce")     -- kolejna linia walki odklada powrot
+  -- Ruch jest w drodze: niech sie dokonczy (przybycie musi zapisac krawedz),
+  -- a pauza zacznie sie na bramce przed nastepna komenda.
+  if S.faza == "ruch" or S.faza == "powrot" then return true end
+  if S.faza ~= "walka" then
+    ustawFaze("walka")
+    info(W.kz("uwaga") .. "WALKA<reset> - czekam, az sie skonczy: " .. w.linia)
+  end
+  return true
+end
+
+-- Gra powiedziala, ze walka sie konczy. Nie wracamy od razu: trigger profilu
+-- "kosztownosci" wysyla wtedy cala serie komend (1084 x w logach), a po trupie
+-- gra sama bierze nastepnego przeciwnika ("Koncentrujesz sie na walce z ...")
+-- - to znow linia walki i ona odklada powrot.
+function L.koniecWalki(powod)
+  local S = L.stan
+  if not S.aktywny or not S.walkaStan then return false end
+  if powod and powod:lower():find("zabil", 1, true) then     -- "Zabiles X" i "Gorzom zabil X"
+    S.walkaStan.zabitych = S.walkaStan.zabitych + 1
+  end
+  L.zaplanuj("po-walce", L.PO_WALCE_S, function() L.poWalce(powod) end)
+  return true
+end
+
+function L.poWalce(powod)
+  local S = L.stan
+  local w = S.walkaStan
+  if not S.aktywny or not w then return false end
+  -- gmcp.Objects: jesli czyjs attack_num nadal wskazuje na nas albo na
+  -- druzyne, to walka trwa (expowisko liczy to tak samo - nie po "enemy",
+  -- bo wrogi mob, ktory jeszcze nie zaatakowal, ma enemy = 0). Odkladamy
+  -- powrot, ale POLICZALNA liczbe razy: nieaktualne GMCP nie moze zatrzymac
+  -- lazika na dobre.
+  local E = rawget(wl, "expowisko")
+  if E and type(E.wrogowie) == "function" and w.odlozen < L.PO_WALCE_ODLOZEN then
+    local ok, wrogowie = pcall(E.wrogowie)
+    if ok and type(wrogowie) == "table" and #wrogowie > 0 then
+      w.odlozen = w.odlozen + 1
+      L.zdarzenie("po walce: jeszcze mnie bija (" .. #wrogowie .. ") - czekam")
+      L.zaplanuj("po-walce", L.PO_WALCE_S, function() L.poWalce(powod) end)
+      return false
+    end
+  end
+  local dalej = w.dalej or krokPoWalce(w.wracamDo)
+  local wracamDo = w.wracamDo
+  S.walkaStan = nil
+  L.skasuj("walka"); L.skasuj("po-walce")
+  L.zdarzenie("koniec walki (" .. tostring(powod) .. ")")
+  dobrze("koniec walki (" .. tostring(powod) .. ") - wracam do roboty")
+  -- ruch wyslany przed walka jeszcze nie doszedl: przybycie samo poprowadzi dalej
+  if S.faza == "ruch" or S.faza == "powrot" then return true end
+  if S.faza == "walka" then ustawFaze(wracamDo ~= "walka" and wracamDo or "wybor") end
+  L.zaplanuj("krok", L.ODSTEP_S, dalej)
+  return true
+end
+
+-- "<Imie> zabil X." - najemnik albo towarzysz skonczyl walke. Tym samym
+-- zdaniem gra mowi o SMIERCI NASZEGO NAJEMNIKA ("Tytaniczny ogromny troll
+-- zabil Gorzoma." - 2 x w 48 logach), dlatego sprawdzamy ofiare.
+function L.zabilKtos(kto, kogo)
+  if not L.stan.aktywny then return false end
+  if L.czyNasz(kogo) then return L.najemnikZginal(kogo, kto) end
+  if not L.czyNasz(kto) then return false end    -- obca walka w lokacji, nie nasza
+  return L.koniecWalki(txt.clean(kto or "") .. " zabil " .. txt.clean(kogo or ""))
+end
+
+-- Smierc najemnika przy zbieraniu ziol: stop. Dalsze chodzenie samemu konczy
+-- sie zwykle druga smiercia, a najemnika trzeba wynajac od nowa - o tym trzeba
+-- wiedziec od razu (expowisko ma to samo: E.najemnikZginal).
+function L.najemnikZginal(kogo, kto)
+  local S = L.stan
+  if not S.aktywny then return false end
+  -- W trybie zewnetrznym to jego sprawa (expowisko ma na to wlasna ramke
+  -- z rada, co dalej: E.najemnikZginal). Gdybysmy zatrzymali lazika pierwsi,
+  -- tryb zobaczylby juz "nie chodzimy" i nie powiedzialby nic.
+  if L.tryb then return false end
+  kto = txt.clean(kto or "")
+  return L.zatrzymaj("ZGINAL " .. txt.clean(kogo or "najemnik")
+                     .. (kto ~= "" and (" (zabil go: " .. kto .. ")") or "")
+                     .. " - wynajmij nowego i 'lazik start'")
+end
+
 function L.walka(linia)
   if not L.stan.aktywny then return false end
   linia = txt.clean(linia)
@@ -1297,8 +1905,16 @@ function L.walka(linia)
     if ok and wynik then return true end
   end
   L.stan.walka = linia
-  L.zatrzymaj("WALKA: " .. linia)
-  return true
+  if not L.u("powalce") then
+    L.zatrzymaj("WALKA: " .. linia)
+    return true
+  end
+  -- "Wpadasz w panike!" - gra SAMA wyrzuca nas z lokacji (8 x w logach, zawsze
+  -- tak samo: "Uciekles X.", nowa lokacja, "Udalo ci sie gdzies uciec!").
+  -- Uprzedzamy maszyne, ze zmiana lokacji bedzie nasza - inaczej przybycie
+  -- wyglada jak reczny ruch gracza i lazik staje z mylacym powodem.
+  if linia:find("Wpadasz w panike", 1, true) then L.oczekujRuchu("panika") end
+  return L.pauzaWalki(linia)
 end
 
 function L.najemnikZgubiony(imie)
@@ -1317,14 +1933,15 @@ function L.najemnikDobiegl(imie)
   return true
 end
 
--- gmcp.Char.Vitals { self, Hp (0..13), Mana, Fatigue (0..9) } - z kodu paczki
--- (gmcp_Vitals.lua), skala: 0 = calkowicie wycienczony, 9 = w pelni wypoczety.
+-- gmcp.Char.Vitals { self, Hp (0..13), Mana (0..11), Fatigue (0..9) } - z kodu
+-- paczki (gmcp_Vitals.lua; skale z statystyka/opisy_poziomow.lua: kondycje 14
+-- stopni, mana 12, zmeczenie 10). Okienko kondycji paczki pokazuje Mana+1 "/12".
 function L.witalne(v)
   v = tabela(v)
   local ja = v.self
   if ja ~= nil and not (ja == 1 or ja == true or ja == "1") then return false end
   local S = L.stan
-  local zm, hp = tonumber(v.Fatigue), tonumber(v.Hp)
+  local zm, hp, mana = tonumber(v.Fatigue), tonumber(v.Hp), tonumber(v.Mana)
   if zm ~= nil then
     S.witalne.zmeczenie = zm
     if zm <= L.u("odpocznij") then S.zmeczony = true
@@ -1333,9 +1950,19 @@ function L.witalne(v)
       S.zmeczony = false
     end
   end
-  if hp ~= nil then
-    S.witalne.hp = hp
-    if S.aktywny and hp <= L.u("hp") then L.zatrzymaj("malo zdrowia (" .. hp .. "/13)") end
+  if mana ~= nil then S.witalne.mana = mana end
+  if hp ~= nil then S.witalne.hp = hp end
+  -- Tryb dostaje witalne PIERWSZY i moze przejac reakcje na niskie zdrowie
+  -- (expowisko: odwrot z lokacji i leczenie zamiast stopu w srodku walki -
+  --  stop nie ratuje, bo mobki bija dalej: log 26.09, "STOP - malo zdrowia
+  --  (5/13)" i 25 linii ciosow po nim).
+  local przejal = false
+  if S.aktywny and L.tryb and type(L.tryb.witalne) == "function" then
+    local ok, w = pcall(L.tryb.witalne, { hp = hp, mana = mana, zmeczenie = zm })
+    przejal = (ok and w == true)
+  end
+  if hp ~= nil and S.aktywny and not przejal and hp <= L.u("hp") then
+    L.zatrzymaj("malo zdrowia (" .. hp .. "/13)")
   end
   return true
 end
@@ -1350,6 +1977,8 @@ function L.zatrzymaj(powod, spokojnie)
   S.aktywny = false
   if S.ruch then S.ruchWLocie = { kierunek = S.ruch.kierunek, zId = S.ruch.zId, czas = teraz() } end
   S.ruch, S.ostatniRuch, S.zadanie = nil, nil, nil
+  S.walkaStan, S.woda, S.bezKomendy, S.ratunkow, S.poWodzie = nil, nil, nil, nil, nil
+  S.czynnosc = nil
   S.trasa, S.trasaCel, S.trasaPoCzym = nil, nil, nil
   S.zatrzymanyW = S.tutaj.id
   ustawFaze("spoczynek")
@@ -1409,10 +2038,12 @@ function L.start(kierunek, tryb)
     S.odwiedzone = {}
     S.od = teraz()
     L.licznik = { lokacji = 0, szukan = 0, znalezisk = 0, kwiatow = 0, pudel = 0, ruchow = 0, powrotow = 0,
-                  zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0 }
+                  zablokowanych = 0, zajetych = 0, poza = 0, stopow = 0, pauz = 0, walk = 0, wody = 0 }
   end
   S.zgubiony, S.walka, S.powod, S.ostatniKierunek = nil, nil, "", nil
   S.ruchWLocie, S.spoznionyRuch, S.zadanie, S.ostatniRuch = nil, nil, nil, nil
+  S.walkaStan, S.woda, S.bezKomendy, S.ratunkow, S.poWodzie = nil, nil, nil, nil, nil
+  S.czynnosc = nil
   S.aktywny = true
   local Sl = rawget(wl, "sloiki")
   local ostrz = ""
@@ -1424,7 +2055,9 @@ function L.start(kierunek, tryb)
     ostrz = ""
   end
   local powod = L.pozaTerenem(S.tutaj)
-  if powod and not S.pierwszy then
+  -- W wodzie startujemy mimo "nie teren": wiemy, jak z niej wyjsc (naMiejscu
+  -- wysle wyjscie nazwane), a "przejdz w teren" z wody sie nie da.
+  if powod and not S.pierwszy and not L.wyjscieZWody() then
     S.aktywny = false
     blad("tu nie ma czego szukac (" .. powod .. ") - przejdz w teren albo podaj kierunek: lazik start [kierunek]")
     return false
@@ -1543,11 +2176,13 @@ function L.pokaz()
   K.wiersz("zasieg", L.u("zasieg") > 0 and (L.u("zasieg") .. " lokacji od startu") or "bez limitu")
   K.wiersz("teren", (L.u("teren") and "tylko teren otwarty" or "wszedzie") .. (L.u("obszar") and ", tylko obszar startu" or ""))
   K.wiersz("odstep", L.u("odstep") > 0 and (L.u("odstep") .. " min") or "tylko ten przebieg")
+  K.wiersz("walka", L.u("powalce") and "pauza, po walce wracam do szukania" or "STOP na walke (dawne zachowanie)")
   K.pusta()
   K.akapit("lazik exp - bicie mobow na expowisku (osobna karta i ustawienia)", 2)
   K.akapit("lazik start [kierunek];  lazik stop (F9);  lazik wroc;  lazik pomin;  lazik mapa;  lazik zapomnij;  "
            .. "lazik szukaj [co];  lazik progi [znaleziska] [pudla];  lazik zasieg [n];  lazik obszar wl|wyl;  "
-           .. "lazik teren wl|wyl;  lazik paprotka wl|wyl;  lazik odstep [min];  lazik pojemnik sloik|woreczek|plecak", 2)
+           .. "lazik teren wl|wyl;  lazik paprotka wl|wyl;  lazik po-walce wl|wyl;  lazik odstep [min];  "
+           .. "lazik pojemnik sloik|woreczek|plecak", 2)
   K.stopka()
 end
 
@@ -1607,15 +2242,29 @@ function L.diagnostyka()
   W.wiersz("zablokowane", mm and (zbiorDoTekstu(mm.zablokowane) .. "  chwilowe: " .. zbiorDoTekstu(mm.chwilowe) .. "  drzwi: " .. zbiorDoTekstu(mm.drzwi)) or "-")
   W.wiersz("tryb", (L.tryb and L.tryb.nazwa) or "ziola (domyslny)")
   W.wiersz("zadanie", S.zadanie or "-")
-  W.wiersz("witalne", "hp " .. tostring(S.witalne.hp) .. "  zmeczenie " .. tostring(S.witalne.zmeczenie) .. (S.zmeczony and "  ZMECZONY" or ""))
+  W.wiersz("witalne", "hp " .. tostring(S.witalne.hp) .. "  mana " .. tostring(S.witalne.mana)
+           .. "  zmeczenie " .. tostring(S.witalne.zmeczenie) .. (S.zmeczony and "  ZMECZONY" or ""))
   W.wiersz("najemnik", S.zgubiony and ("zgubiony " .. S.zgubiony.imie) or "-")
+  local cz = L.czynnoscWToku()
+  W.wiersz("czynnosc", (cz or "-") .. (S.czynnosc and (S.czynnosc.mimo and "  (poszedlem mimo to)"
+           or ("  - czekam " .. (teraz() - S.czynnosc.od) .. " s")) or ""))
+  local w = S.walkaStan
+  W.wiersz("walka", w and string.format("PAUZA %d s, zabitych %d, odlozen %d, wracam do '%s': %s",
+           teraz() - (w.od or teraz()), w.zabitych or 0, w.odlozen or 0, tostring(w.wracamDo), w.linia or "")
+           or (L.u("powalce") and "-  (po walce wracam do szukania)" or "-  (po-walce wyl: walka = stop)"))
+  W.wiersz("woda", S.woda and string.format("W WODZIE %d s, prob '%s': %d, odbitych %d (ostatnia linia %d s temu)",
+           teraz() - (S.woda.od or teraz()), L.WODA_WYJSCIE, S.woda.prob or 0, S.woda.odbitych or 0,
+           teraz() - (S.woda.ostatnia or S.woda.od or teraz()))
+           or ((L.licznik.wody or 0) .. " x wyjscie z wody w tym przebiegu"
+               .. (L.wyjscieZWody() and ("  wyjscie nazwane TERAZ: '" .. L.wyjscieZWody() .. "'") or "")
+               .. (S.ratunkow and ("  pod rzad: " .. S.ratunkow) or "")))
   local akt = {}
   for n in pairs(timery) do akt[#akt + 1] = n end
   table.sort(akt)
   W.wiersz("timery", #akt > 0 and zlacz(akt, ", ") or "-")
   local Lc = L.licznik
-  W.wiersz("liczniki", string.format("lok %d szuk %d znal %d pud %d ruch %d cof %d zabl %d zajety %d poza %d stop %d pauz %d",
-           Lc.lokacji, Lc.szukan, Lc.znalezisk, Lc.pudel, Lc.ruchow, Lc.powrotow, Lc.zablokowanych, Lc.zajetych, Lc.poza, Lc.stopow, Lc.pauz))
+  W.wiersz("liczniki", string.format("lok %d szuk %d znal %d pud %d ruch %d cof %d zabl %d zajety %d poza %d stop %d pauz %d walk %d woda %d",
+           Lc.lokacji, Lc.szukan, Lc.znalezisk, Lc.pudel, Lc.ruchow, Lc.powrotow, Lc.zablokowanych, Lc.zajetych, Lc.poza, Lc.stopow, Lc.pauz, Lc.walk or 0, Lc.wody or 0))
   W.wiersz("stary Lazik", rawget(_G, "Lazik") and "byl w profilu (uspiony)" or "brak")
   W.przegroda()
   local z = S.zdarzenia
@@ -1688,6 +2337,13 @@ function L.komenda(arg)
     info(slowo .. ": " .. (v and "wl" or "wyl"))
     return
   end
+  if slowo == "po-walce" or slowo == "powalce" then
+    local v = wlwyl(reszta)
+    if v == nil then blad("lazik po-walce wl|wyl"); return end
+    L.ustaw("powalce", v)
+    info("po walce: " .. (v and "czekam i wracam do szukania" or "STOP (jak dawniej)"))
+    return
+  end
   blad("nie znam: lazik " .. arg .. "  -  lazik (bez nic) pokazuje karte i komendy")
 end
 
@@ -1709,6 +2365,7 @@ wl.komenda{
     { "lazik obszar wl|wyl", "trzymaj sie obszaru startu (GMCP)" },
     { "lazik teren wl|wyl", "wchodz tylko w teren otwarty: las, trakt, rownina, wzgorza, bagno, gory" },
     { "lazik paprotka wl|wyl", "w oknie kwiatu paproci szukaj paprotki zamiast ziol" },
+    { "lazik po-walce wl|wyl", "walka = pauza i powrot do szukania po 'Zabiles' (domyslnie wl; wyl = stop jak dawniej)" },
     { "lazik odstep [min]", "pomijaj lokacje przeszukane w ostatnich [min] minutach (0 = tylko ten przebieg)" },
   },
   code = function() L.komenda("") end,
@@ -1769,6 +2426,11 @@ trigger{
   sample = "Nie udalo ci sie znalezc niczego interesujacego.",
   code = function()
     local S = L.stan
+    -- Od 02.10.2026 lowiectwo przeszukuje KAZDE cialo i dostaje ta sama
+    -- linie, gdy cialo jest puste - to jego odpowiedz, nie nasza.
+    local Lw = rawget(wl, "lowiectwo")
+    local fazaLw = type(Lw) == "table" and type(Lw.stan) == "table" and Lw.stan.faza or ""
+    if fazaLw == "szukam" or fazaLw == "szukam-trwa" then return end
     if S.aktywny and S.faza == "szukanie" then
       L.zatrzymaj("gra nie zna '" .. S.szukanie.komenda .. "' - zmien: lazik szukaj [co]")
     end
@@ -1815,12 +2477,80 @@ trigger{
   sample = "Wielki niebiezpieczny wilk atakuje cie!",
   code = function() L.walka(rawget(_G, "line") or matches[1] or "") end,
 }
+-- KONIEC WALKI -> wracamy do szukania (zgloszenie 27.09.2026: "jak szukanie
+-- ziol przerwie walka, lazik sam nie wraca do szukania i chodzenia"). Te same
+-- linie maja swoje triggery w profilu (kosztownosci zbiera lup), w dzienniku
+-- bossow i w expowisku - wszystkie tylko czytaja, my tez.
+trigger{
+  path = "/nowe/lazik/zabity", name = "lazik-zabity", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Zabiles ([^.]+)\\." } },
+  sample = "Zabiles wielka oslizgla osmiornice.",
+  code = function() L.koniecWalki("Zabiles " .. txt.clean(matches[2] or "")) end,
+}
+trigger{
+  path = "/nowe/lazik/zabity-druzyna", name = "lazik-zabity-druzyna", active = true, obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*([A-Z][a-z]+) zabil ([^.]+)\\." },
+    { "regex", "^[> ]*([A-Z][a-z]+) zabila ([^.]+)\\." },
+    { "regex", "^[> ]*([A-Z][a-z]+) zabilo ([^.]+)\\." },
+  },
+  sample = "Gorzom zabil czerwonookiego wychudzonego hobgoblina.",
+  code = function() L.zabilKtos(matches[2], matches[3]) end,
+}
+-- Gra mowi WPROST, ze walka sie skonczyla - pewniejsze niz trup (po trupie
+-- moze byc jeszcze nastepny przeciwnik). Liczby = wystapienia w 48 logach.
+trigger{
+  path = "/nowe/lazik/koniec-walki", name = "lazik-koniec-walki", active = true, obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*Uspokajasz sie\\.$" },                  -- 505
+    { "regex", "^[> ]*Uciekles ([^.]+)\\.$" },                -- 228 (panika albo wyjscie z walki)
+    { "regex", "^[> ]*Udalo ci sie gdzies uciec!$" },         -- 9   (po panice, w nowej lokacji)
+    { "regex", "^[> ]*Twoja trwoga mija\\.$" },               -- 10
+  },
+  sample = "Uspokajasz sie.",
+  code = function() L.koniecWalki(txt.clean(rawget(_G, "line") or matches[1] or "koniec walki")) end,
+}
+-- SMIERC NAJEMNIKA: stop. Zabojca moze byc czymkolwiek ("Tytaniczny ogromny
+-- troll zabil Gorzoma." - trzy slowa, wiec wzorzec wyzej go nie lapie),
+-- dlatego sprawdzamy OFIARE (wl.najemnik.czyZnany, takze w bierniku).
+trigger{
+  path = "/nowe/lazik/najemnik-zginal", name = "lazik-najemnik-zginal", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*(.+) zabil ([A-Z][a-z]+)\\.$" } },
+  sample = "Tytaniczny ogromny troll zabil Gorzoma.",
+  code = function()
+    if L.czyNasz(matches[3]) then L.najemnikZginal(matches[3], txt.clean(matches[2] or "")) end
+  end,
+}
 -- "X atakuje Gorzoma." (329) - stop tylko, gdy to NASZ najemnik (wl.najemnik).
 trigger{
   path = "/nowe/lazik/walka-najemnik", name = "lazik-walka-najemnik", active = true, obserwator = true,
   patterns = { { "regex", "^[> ]*[A-Z].+ atakuje ([A-Z][a-z]+)\\.$" } },
   sample = "Wielki niebiezpieczny wilk atakuje Gorzoma.",
   code = function() L.atakNaKogos(matches[2]) end,
+}
+-- WODA. Zgloszenie 27.09.2026 + log 2026-09-27#09-59-24 (trzy wpadniecia,
+-- wszystkie identyczne). Ten trigger NIE jest obserwatorem: to on uruchamia
+-- wyjscie z wody, czyli komende do gry (wysyla ja maszyna, L.wyjdzZWody).
+-- W starym zestawie nic tych linii nie lapie - kolizji nie ma zadnej.
+trigger{
+  path = "/nowe/lazik/woda", name = "lazik-woda", active = true,
+  patterns = {
+    { "regex", "^[> ]*Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z .+!$" },  -- 3
+    { "regex", "^[> ]*Utrzymujesz sie na powierzchni wody\\.$" },                                        -- 18
+    { "regex", "^[> ]*Nie udaje ci sie utrzymac na powierzchni i zanurzasz sie pod wode\\.$" },           -- 1
+    { "regex", "^[> ]*Jestes pod woda\\.$" },                                                            -- 20
+    { "regex", "^[> ]*Dlawisz sie woda, a twoje pluca nie maja czym oddychac\\.$" },                      -- 11
+  },
+  sample = "Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!",
+  code = function() L.woda(rawget(_G, "line") or matches[1] or "") end,
+}
+-- "Przeplywasz na brzeg." (3) - uwaga, jest tez "Przeplywasz na zachod." (4),
+-- czyli plyniecie kierunkiem; tu chodzi tylko o wyjscie z wody.
+trigger{
+  path = "/nowe/lazik/woda-koniec", name = "lazik-woda-koniec", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Przeplywasz na brzeg\\.$" } },
+  sample = "Przeplywasz na brzeg.",
+  code = function() L.naBrzegu(txt.clean(rawget(_G, "line") or "")) end,
 }
 -- Najemnik: zgubiony / dobiegl (68 / 72 w logach).
 trigger{
@@ -1859,6 +2589,37 @@ trigger{
     end
   end,
 }
+-- MODLITWA W TOKU (punkt 8 w naglowku). Ruch w jej trakcie ja przerywa - 2.10.2026
+-- lazik ruszyl w srodku Twojego leczenia: "Otwierasz dlonie i slowami zaklecia
+-- przywolujesz na ich powierzchnie zlociste, lsniace symbole." -> "(lazik)
+-- czysto ... ide dalej" -> "Nie mozesz opanowac otaczajacej cie energii i ruchu
+-- jednoczesnie." Policzone w 64 logach: 8139 startow, a w 97,5 % z nich jedna
+-- z linii konca w ciagu 25 linii (wynik leczenia, lancy, sfery albo porazka);
+-- reszte zamyka L.MODLITWA_S. Obserwatory - tylko notuja, kiedy postac jest
+-- zajeta.
+trigger{
+  path = "/nowe/lazik/modlitwa-start", name = "lazik-modlitwa-start", active = true, obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*W naboznym skupieniu wyszeptujesz pierwsze slowa swej modlitwy" },
+    { "regex", "^[> ]*Inkantujesz slowa zaklecia\\.$" },
+  },
+  sample = "W naboznym skupieniu wyszeptujesz pierwsze slowa swej modlitwy do Graama.",
+  code = function() L.modlitwaStart() end,
+}
+trigger{
+  path = "/nowe/lazik/modlitwa-koniec", name = "lazik-modlitwa-koniec", active = true, obserwator = true,
+  patterns = {
+    { "regex", "^[> ]*Wyciagasz reke nad zranion" },                       -- leczenie (siebie i najemnika)
+    { "regex", "posylasz go w strone " },                                   -- lanca
+    { "regex", "^[> ]*Otwierasz dlon i uwalniasz " },                        -- sfera
+    { "regex", "umyka ci\\.$" },                                            -- "Skupienie niezbedne od tej modlitwy umyka ci."
+    { "regex", "^[> ]*Nagle tracisz koncentracje nad zakleciem" },
+    { "regex", "^[> ]*Cel twojego zaklecia gwaltownie i niespodziewanie zniknal\\.$" },
+  },
+  sample = "Wyciagasz reke nad zranionym miejscem, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy kilka ran.",
+  code = function() L.modlitwaKoniec() end,
+}
+
 -- Kazda linia: cisza po znalezisku. "^" lapie wszystko - rejestrowane wprost,
 -- jak podajnik blokow (wspolne/bloki.lua); kontrola kolizji nie ma tu sensu.
 wl.remember("triggers", tempRegexTrigger("^", function() L.liniaGry() end))

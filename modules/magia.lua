@@ -48,48 +48,57 @@
 return function(wl)
 
 assert(wl.txt, "modules/magia.lua wymaga wl.txt")
+assert(wl.kolory, "modules/magia.lua wymaga wl.kolory (wiedza/kolory.lua)")
 
 local M = {}
 wl.magia = M
 
 -- ===========================================================================
--- Paleta
+-- Paleta - JEDNA, WSPOLNA Z CIOSAMI BRONIA (27.09.2026)
 -- ===========================================================================
--- Czerwony stoi na 255 przez CALA drabine, a rosnaca sile pokazuje ubywanie
--- zieleni i niebieskiego. Dzieki temu kazdy stopien jest tak samo jasny -
--- pierwsza wersja sciemniala razem z sila i dolne stopnie gubily sie na tle.
+-- Do 27.09.2026 lanca miala tu wlasny gradient pomaranczowo-czerwony. Po
+-- unifikacji kolorow walki (modules/wiedza/kolory.lua) ta barwa znaczy
+-- "WROG BIJE MNIE", a lanca to przeciez moj cios - wiec bierze te sama rampe,
+-- co ciosy bronia: os "jaWrog", lodowaty blekit, jasnosc rosnaca z sila.
+--
+-- Osiem szczebli drabiny lancy przelicza na wspolna skale 1-9 funkcja
+-- wl.kolory.lanca(stopien). Osmy stopien to nie sila, tylko zabojstwo -
+-- dostaje tlo, tak samo jak "Zabiles" w module ciosow.
+--
+-- KOLEJNOSC STOPNI ZOSTAJE bez zmian (patrz naglowek pliku): wynika z pomiaru
+-- median liczby linii do zgonu, nie z barw.
+local function zLancy(stopien)
+  local rgb, tlo = wl.kolory.lanca(stopien)
+  return rgb, tlo
+end
+
 M.stopnie = {
-  { fraza = "jedynie czubkiem",                 stopien = 1, rgb = { 255, 215, 195 } },
-  { fraza = "delikatnie",                       stopien = 2, rgb = { 255, 190, 160 } },
-  { fraza = "nieznacznie",                      stopien = 3, rgb = { 255, 165, 125 } },
-  { fraza = "wyraznie",                         stopien = 4, rgb = { 255, 140,  95 } },
-  { fraza = "w akompaniamencie glosnego syku",  stopien = 5, rgb = { 255, 115,  70 } },
-  { fraza = "gleboko",                          stopien = 6, rgb = { 255,  90,  55 } },
-  { fraza = "w calosci",                        stopien = 7, rgb = { 255,  60,  45 } },
+  { fraza = "jedynie czubkiem",                 stopien = 1 },
+  { fraza = "delikatnie",                       stopien = 2 },
+  { fraza = "nieznacznie",                      stopien = 3 },
+  { fraza = "wyraznie",                         stopien = 4 },
+  { fraza = "w akompaniamencie glosnego syku",  stopien = 5 },
+  { fraza = "gleboko",                          stopien = 6 },
+  { fraza = "w calosci",                        stopien = 7 },
   -- Stopien 8 = zabicie. Tlo, zeby nie dalo sie go przeoczyc.
-  { fraza = "z pelna szybkoscia",               stopien = 8, rgb = { 255, 245, 245 },
-    tlo = { 170, 0, 0 }, zabojstwo = true },
+  { fraza = "z pelna szybkoscia",               stopien = 8, zabojstwo = true },
 }
+-- Barwy dociagane z palety - nie przepisujemy ich tu drugi raz, bo wtedy
+-- podkrecenie "wl kolory jasnosc" rozjechaloby magie z reszta walki.
+for _, w in ipairs(M.stopnie) do
+  w.rgb, w.tlo = zLancy(w.stopien)
+end
 
 -- Leczenie: blekit = TY, turkus = GORZOM; jasnosc = sila. Rozroznisz katem oka,
--- bez czytania, kogo wlasnie uleczyles.
-M.leczenie = {
-  ja      = { ["kilka ran"] = { 210, 248, 255 }, ["jedna z ran"] = { 160, 225, 255 } },
-  gorzom  = { ["kilka ran"] = { 110, 235, 235 }, ["jedna z ran"] = {  80, 200, 210 } },
-}
+-- bez czytania, kogo wlasnie uleczyles. Leczenie NIE jest ciosem, wiec nie
+-- idzie na zadna os - ale mieszka w tej samej palecie.
+M.leczenie = wl.kolory.LECZENIE
 
 -- Rozjasnione 12.09.2026 na prosbe uzytkownika ("kolory magii sa troche
 -- niewidoczne"). Przygotowanie modlitwy zostaje najciemniejsze z calej palety,
 -- bo to najczestsza rodzina linii (428 w dwoch logach) - ale i ono poszlo
 -- w gore na tyle, zeby dalo sie je przeczytac.
-M.inne = {
-  lot        = { 190, 215, 255 },   -- lanca leci do celu
-  wystrzal   = { 170, 200, 245 },   -- "Delikatnym gestem rak posylasz..."
-  unik       = { 200, 200, 215 },   -- mob uskoczyl
-  celZniknal = { 215, 215, 225 },   -- cel padl, zanim lanca doleciala
-  skupienie  = { 160, 185, 220 },   -- przygotowanie modlitwy - przygaszone
-  nieznany   = { 245, 245, 245 },   -- stopien spoza tabeli: bialy
-}
+M.inne = wl.kolory.MAGIA_INNE
 
 M.licznik = {}
 

@@ -127,6 +127,11 @@ local przypadki = {
   { "rogatemu koszmarnemu urukowi", "rogaty koszmarny uruk", "uruk (celownik)" },
   { "Uguluka", "Uguluk", "Uguluka (biernik)" },
   { "dumnego wladczego splugawionego hobgoblina", "dumny wladczy hobgoblin", "wariant splugawiony = ten sam boss" },
+  -- Mroczny Kmaran Sithe (Wyspa Edorral, 26.09.2026) - w lokacji stoi kilka
+  -- kmaranow naraz, wiec sam "kmaran" nie moze wystarczyc.
+  { "dzikiego szalonego kmarana", "dziki szalony kmaran", "kmaran (biernik): 'Zabiles dzikiego szalonego kmarana.'" },
+  { "dzikiemu szalonemu kmaranowi", "dziki szalony kmaran", "kmaran (celownik): 'Przygladasz sie z bliska ...'" },
+  { "Dziki szalony kmaran", "dziki szalony kmaran", "kmaran (mianownik): opis lokacji" },
 }
 for _, p in ipairs(przypadki) do
   local w = B.znajdz(p[1])
@@ -135,7 +140,9 @@ end
 for _, nie in ipairs({ "poteznego niezrownowazonego minotaura", "olbrzymiego smierdzacego minotaura",
                        "wlochatego zwinnego gobora", "zarosnietego zwinnego splugawionego gobora",
                        "grubego niedojrzalego ogra", "tepego spasionego ogra", "starozytna mumie",
-                       "okrutnego chudego hobgoblina", "Gorzoma", "" }) do
+                       "okrutnego chudego hobgoblina", "Gorzoma",
+                       "silnego kedzierzawego kmarana", "muskularnego opanowanego kmarana",
+                       "dobrze zbudowanego kedzierzawego splugawionego kmarana", "" }) do
   ok(B.znajdz(nie) == nil, "NIE boss: " .. string.format("%q", nie))
 end
 
@@ -171,8 +178,8 @@ ok(B.mobPrzydomka("Krol Minotaurow") == nil, "Krol Minotaurow: jeszcze bez moba"
 rowne(B.swiat(B.znajdz("Mastah")), "Orchia", "swiat Mastaha z tabliczki")
 rowne(B.swiat(B.znajdz("Uguluk")), "Srodziemie", "swiat Uguluka z tabliczki")
 rowne(B.swiat(B.znajdz("Eoman")), "", "Eoman bez przydomka - bez swiata")
-rowne(#B.nierozpoznane(), 52, "52 przydomki bez moba (60 - 8 polaczonych)")
-rowne(#B.nierozpoznane("Orchia"), 18, "...w Orchii 18 (25 - 7)")
+rowne(#B.nierozpoznane(), 51, "51 przydomkow bez moba (60 - 9 polaczonych)")
+rowne(#B.nierozpoznane("Orchia"), 17, "...w Orchii 17 (25 - 8)")
 rowne(#B.nierozpoznane("Srodziemie"), 34, "...w Srodziemiu 34 (35 - 1)")
 for _, w in ipairs(B.SPIS) do
   if w.przydomek then ok(B.tabliczka(w.przydomek) ~= nil, "przydomek ze SPISU istnieje na tabliczce: " .. w.przydomek) end
@@ -374,7 +381,7 @@ rowne(#wypisane, 0, "...i nic na ekranie")
 wyczysc()
 B.komenda("orchia")
 ekran = tekstEkranu()
-ok(ekran:find("O R C H I A", 1, true) ~= nil and ekran:find("25 na tabliczce, rozpoznanych 7", 1, true) ~= nil, "tabliczka Orchii: tytul i podpis")
+ok(ekran:find("O R C H I A", 1, true) ~= nil and ekran:find("25 na tabliczce, rozpoznanych 8", 1, true) ~= nil, "tabliczka Orchii: tytul i podpis")
 ok(ekran:find("Mastah, Szef Karlow", 1, true) ~= nil and ekran:find("Harpia Wampirzyca", 1, true) ~= nil, "tabliczka Orchii: pierwszy i ostatni przydomek")
 ok(ekran:find("dumny wladczy hobgoblin (?)", 1, true) ~= nil, "tabliczka: domysl oznaczony (?)")
 wyczysc()
@@ -382,7 +389,7 @@ B.komenda("Srodziemie")
 ok(tekstEkranu():find("35 na tabliczce, rozpoznanych 1", 1, true) ~= nil, "tabliczka Srodziemia: 35, rozpoznany Uguluk")
 wyczysc()
 B.komenda("")
-ok(tekstEkranu():find("do odkrycia: Srodziemie 34, Orchia 18", 1, true) ~= nil, "lista: ilu do odkrycia per swiat")
+ok(tekstEkranu():find("do odkrycia: Srodziemie 34, Orchia 17", 1, true) ~= nil, "lista: ilu do odkrycia per swiat")
 wyczysc()
 B.komenda("dziennik")
 ekran = tekstEkranu()

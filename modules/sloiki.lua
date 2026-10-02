@@ -277,6 +277,85 @@ function S.idZOpisu(opis)
 end
 
 -- ===========================================================================
+-- Ile sloikow naprawde niose
+-- ===========================================================================
+-- 26.09.2026: w bazie stala regula "jemiola -> sloik 23.", a gracz mial przy
+-- sobie JEDEN sloik. Kazde "Bierzesz ... sloik z ... plecaka" przesuwalo
+-- numery o 1 w gore (S.przesunWGore), a w dol schodzily tylko wtedy, gdy gra
+-- powiedziala "Wkladasz ... sloik do ... plecaka" - czyli prawie nigdy, bo
+-- sloik zwykle zostaje w rekach. Po kilkunastu takich wyjeciach numer uciekl
+-- poza skale. Skutek byl CICHY: S.sloik("23") odmawia (numer sloika to 1-8),
+-- a S.komendyDlaKolejki pomijalo wtedy cala grupe - jemiola nie trafialaby do
+-- zadnego sloika i nikt by sie o tym nie dowiedzial.
+--
+-- Lekarstwo jest tam, gdzie prawda: w linii "Masz przy sobie ..." (odpowiedz
+-- na "i"). Ona wylicza to, co niesiesz LUZEM - a wlasnie taka jest numeracja
+-- sloikow w grze ("drugi sloik"). Sloiki lezace w plecaku to zapas i do
+-- numeracji sie nie licza (w rysunku plecaka siedza pod "POJEMNIKI").
+
+S.MAKS_SLOIKOW = #S.PORZADKOWE    -- 8 - tyle nazywa gra ("osmy sloik")
+
+-- Liczebniki gry przy rzeczowniku w liczbie mnogiej.
+local ILE_SLOW = { jeden = 1, dwa = 2, trzy = 3, cztery = 4, piec = 5,
+                   szesc = 6, siedem = 7, osiem = 8, dziewiec = 9, dziesiec = 10 }
+
+-- "Masz przy sobie dwa zamkniete szklane sloiki, bladoniebieski opal i ..."
+-- -> 2. Zwraca liczbe albo nil, gdy linia nie wyglada na wyliczenie.
+function S.policzSloiki(wyliczenie)
+  local tekst = txt.clean(wyliczenie or "")
+  if tekst == "" then return nil end
+  local ile = 0
+  for _, czesc in ipairs(lup.rozdziel(tekst)) do
+    local n = txt.norm(czesc)
+    -- rzeczownik jest ostatni: "sloik" / "sloiki" / "sloikow"
+    local ostatnie = n:match("(%S+)$") or ""
+    if ostatnie == "sloik" or ostatnie == "sloiki" or ostatnie == "sloikow" then
+      local pierwsze = n:match("^(%S+)") or ""
+      ile = ile + (tonumber(pierwsze) or ILE_SLOW[pierwsze] or 1)
+    end
+  end
+  return ile
+end
+
+-- Zapamietuje, ile sloikow niesiemy, i sprowadza numery ponad te liczbe
+-- z powrotem na ziemie. Zwraca liczbe sloikow i opis poprawek.
+function S.ileSloikow(ile)
+  ile = tonumber(ile)
+  if ile == nil then return nil end
+  S.wReku = ile
+  if ile < 1 then return ile, {} end          -- wszystkie w plecaku: nie ma czego przycinac
+  return ile, S.przytnijNumery(ile)
+end
+
+-- Numer wyzszy niz 'maks' nie wskazuje na zaden sloik. Reguly sciagamy do
+-- 'maks' (zamiast kasowac - pomylke widac i cofa sie ja jednym wpisem),
+-- liczniki po prostu znikaja, bo nie ma czego liczyc.
+function S.przytnijNumery(maks)
+  maks = math.max(1, math.min(tonumber(maks) or S.MAKS_SLOIKOW, S.MAKS_SLOIKOW))
+  local zmiany = {}
+  for _, r in ipairs(reguly:wszystko()) do
+    local n = tonumber(r.sloik)
+    if n and n > maks then
+      reguly:zapisz{ gatunek = r.gatunek, sloik = tostring(maks) }
+      zmiany[#zmiany + 1] = (r.gatunek == "*" and "reszta" or S.nazwaGatunku(r.gatunek))
+                            .. ": " .. n .. ". -> " .. maks .. "."
+    end
+  end
+  for _, st in ipairs(stan:wszystko()) do
+    local n = tonumber(st.sloik)
+    if n and n > maks then stan:usun{ sloik = st.sloik } end
+  end
+  local b = tonumber(S.biezacy)
+  if b and b > maks then S.biezacy = tostring(maks); ustaw("biezacy", S.biezacy) end
+  if #zmiany > 0 then
+    blad("regula wskazywala na sloik, ktorego nie masz (niesiesz ich " .. maks
+         .. ") - poprawione: " .. table.concat(zmiany, ", ")
+         .. "  Sprawdz, czy to ten sloik: sloiki regula [gatunek] = [nr]")
+  end
+  return zmiany
+end
+
+-- ===========================================================================
 -- Reguly: gatunek -> sloik
 -- ===========================================================================
 
@@ -362,6 +441,13 @@ function S.komendyDlaKolejki(kolejka)
   for _, id in ipairs(kolejnosc) do
     local poj = S.POJEMNIKI[id]
     local s = (id ~= "sloik" and poj) and nil or S.sloik(id)
+    -- Sloik spoza skali (np. regula sciagnieta z 23. juz po zlozeniu kolejki):
+    -- nie wolno go po cichu pominac - ziolo zostaloby w rekach bez slowa.
+    if not s and not poj then
+      s = S.sloik("1")
+      blad("regula wskazywala sloik " .. tostring(id) .. ", ktorego nie ma - wkladam do 1. sloika"
+           .. " (popraw: sloiki regula [gatunek] = [nr])")
+    end
     if poj and id ~= "sloik" then
       -- woreczek / plecak: jeden pojemnik, bez numeracji
       if poj.otworz then komendy[#komendy + 1] = "otworz " .. id end
@@ -792,8 +878,19 @@ local LICZEBNIKI = { jeden = 1, dwa = 2, trzy = 3, cztery = 4, piec = 5 }
 -- teraz (n+ile)-ty; nowe dostaja pusty licznik NIEPEWNY (nie wiemy, czy
 -- sloik z plecaka byl pusty - "ob sloik" przelicza). Reguly numerowane:
 -- ta na pelny sloik -> 1. (nowy), pozostale +ile. Zwraca opis zmian regul.
+-- SUFIT numeracji. Gra nazywa najwyzej osmy sloik, ale prawdziwa granica
+-- jest nizsza: tyle sloikow, ile naprawde niesiemy (S.wReku z linii "Masz
+-- przy sobie ..."). Bez tego sufitu numery uciekaly w gore bez konca -
+-- 26.09.2026 regula jemioly stala na 23. przy JEDNYM sloiku w rekach.
+local function sufit()
+  local w = tonumber(S.wReku)
+  if w and w >= 1 then return math.min(w, S.MAKS_SLOIKOW) end
+  return S.MAKS_SLOIKOW
+end
+
 function S.przesunWGore(ile, pelnyId)
   ile = ile or 1
+  local gora = sufit()
   local numerowane = {}
   for _, st in ipairs(stan:wszystko()) do
     local n = tonumber(st.sloik)
@@ -802,18 +899,25 @@ function S.przesunWGore(ile, pelnyId)
   local maks = 0
   for n in pairs(numerowane) do if n > maks then maks = n end end
   for n = maks, 1, -1 do
-    local st = numerowane[n]
-    stan:zapisz{ sloik = tostring(n + ile), ile = st.ile, gramy = st.gramy, pelny = st.pelny,
-                 limit = st.limit, pewny = st.pewny, ostatni = teraz() }
+    local st = numerowane[n]           -- w numeracji bywaja dziury (skasowany licznik)
+    if st then
+      if n + ile > gora then
+        stan:usun{ sloik = st.sloik }  -- wypchniety poza skale: nie ma takiego sloika
+      else
+        stan:zapisz{ sloik = tostring(n + ile), ile = st.ile, gramy = st.gramy, pelny = st.pelny,
+                     limit = st.limit, pewny = st.pewny, ostatni = teraz() }
+      end
+    end
   end
-  for n = 1, ile do
+  for n = 1, math.min(ile, gora) do
     stan:zapisz{ sloik = tostring(n), ile = 0, gramy = 0, pelny = 0, limit = 0, pewny = 0, ostatni = teraz() }
   end
   local zmiany = {}
   for _, r in ipairs(reguly:wszystko()) do
     local n = tonumber(r.sloik)
     if n then
-      local nowy = (pelnyId and tostring(n) == tostring(pelnyId)) and "1" or tostring(n + ile)
+      local nowy = (pelnyId and tostring(n) == tostring(pelnyId)) and "1"
+                   or tostring(math.min(n + ile, gora))
       if nowy ~= r.sloik then
         reguly:zapisz{ gatunek = r.gatunek, sloik = nowy }
         zmiany[#zmiany + 1] = (r.gatunek == "*" and "reszta" or S.nazwaGatunku(r.gatunek)) .. " -> " .. nowy .. "."
@@ -822,7 +926,7 @@ function S.przesunWGore(ile, pelnyId)
   end
   local b = tonumber(S.biezacy)
   if b then
-    S.biezacy = (pelnyId and tostring(b) == tostring(pelnyId)) and "1" or tostring(b + ile)
+    S.biezacy = (pelnyId and tostring(b) == tostring(pelnyId)) and "1" or tostring(math.min(b + ile, gora))
     ustaw("biezacy", S.biezacy)
   end
   S.licznik.przesuniec = (S.licznik.przesuniec or 0) + 1
@@ -930,6 +1034,7 @@ end
 -- numeracja sie przesuwa: dawny drugi jest teraz pierwszy itd. Liczniki
 -- numerowane przesuwamy w dol; kolorowe zostaja.
 function S.sloikSchowany()
+  if tonumber(S.wReku) then S.wReku = math.max(0, tonumber(S.wReku) - 1) end
   local numerowane = {}
   for _, s in ipairs(stan:wszystko()) do
     local n = tonumber(s.sloik)
@@ -978,6 +1083,9 @@ function S.sloikiWyjete(opis)
     if n:find("^" .. slowo .. " ") then ile = liczba end
   end
   local w = S.wymiana
+  -- Sloik wyjety z plecaka to sloik WIECEJ w rekach - sufit numeracji musi
+  -- urosnac zanim przesuniemy numery, inaczej nowy 1. wypchnalby stary poza skale.
+  if tonumber(S.wReku) then S.wReku = tonumber(S.wReku) + ile end
   local maks, zmiany = S.przesunWGore(ile, w and w.pelnyId or nil)
   local tekstZmian = #zmiany > 0 and ("; reguly: " .. table.concat(zmiany, ", ")) or ""
   if w and w.faza == "biore" then
@@ -1144,9 +1252,31 @@ end
 -- Rejestracja
 -- ===========================================================================
 
+-- Naprawa przy ladowaniu: to, co w bazie wskazuje na sloik spoza skali gry
+-- (26.09.2026: "jemiola -> 23."), sciagamy do osmego. Dokladna liczba przyjdzie
+-- z pierwszego "i" - wtedy S.ileSloikow przytnie jeszcze raz, juz do prawdy.
+S.przytnijNumery(S.MAKS_SLOIKOW)
+
 local function trigger(spec)
   if wl.checkConflicts(spec) then wl.trigger(spec) end
 end
+
+-- "Masz przy sobie ..." - odpowiedz na "i". Mowi, ile sloikow niesiemy LUZEM,
+-- czyli dokladnie te, ktore gra numeruje ("drugi sloik"). Po "Rozkazujesz
+-- Gorzomowi: inwentarz" ta sama linia jest o NAJEMNIKU - stad bramka.
+trigger{
+  path = "/nowe/sloiki/przy-sobie", name = "sloiki-przy-sobie", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Masz przy sobie (.+)\\.$" } },
+  sample = "Masz przy sobie dwie skorzaste zoltozielone rosliny, otwarta ciemnozielona zdobiona torbe, zamkniety szklany niebieskawy sloik i dwie platynowe monety.",
+  code = function()
+    local n = rawget(wl, "najemnik")
+    if type(n) == "table" and type(n.teraz) == "function" then
+      local ok, czy = pcall(n.teraz)
+      if ok and czy == true then return end
+    end
+    S.ileSloikow(S.policzSloiki(matches[2]))
+  end,
+}
 
 -- Wszystkie trzy tylko czytaja (licznik) - obserwatory. Prompt "> " bywa
 -- przyklejony, a przed "jest zbyt ciezka" gra stawia tabulator.
@@ -1232,6 +1362,8 @@ wl.komenda{
     wl.info(string.format("sloiki: pojemnik %s, auto %s, nowy po pelnym %s, regul %d, sloikow w liczniku %d, limit %d g, biezacy %s, wymian %d (bez sloika %d)%s",
       S.ust.pojemnik, S.ust.auto and "wl" or "wyl", S.ust.nowy and "wl" or "wyl", reguly:ile(), stan:ile(), S.limit(nil), tostring(S.biezacy),
       S.licznik.wymian or 0, S.licznik.brakSloika or 0, S.wymiana and ("  WYMIANA W TOKU: " .. S.wymiana.faza) or ""))
+    cecho("\n    sloikow w rekach: " .. (S.wReku and (tostring(S.wReku) .. " (z linii 'Masz przy sobie ...')")
+          or "nie wiem jeszcze - wpisz 'i'") .. ", sufit numeracji " .. S.MAKS_SLOIKOW .. "\n")
     if S.limitOdrzucony then
       cecho("\n    pojemnosc z bazy " .. S.limitOdrzucony .. " g odrzucona przy ladowaniu (ponad " .. S.LIMIT_G_MAX .. " g = licznik dwoch sloikow) - domyslna " .. S.LIMIT_G_DOMYSLNY .. " g\n")
     end

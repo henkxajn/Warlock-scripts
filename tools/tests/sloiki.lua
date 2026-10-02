@@ -481,7 +481,7 @@ for _, spec in ipairs(zarejestrowane) do
     if not spec.obserwator then wysylajace = wysylajace + 1 end
   end
 end
-rowne(obs, 8, "8 triggerow sloikow")
+rowne(obs, 9, "9 triggerow sloikow")
 rowne(wysylajace, 0, "  ...wszystkie obserwatorami (tylko licza)")
 local wSpisie = 0
 for _, k in ipairs(wl.komendy or {}) do if k.komenda:find("sloiki", 1, true) then wSpisie = wSpisie + 1 end end
@@ -696,6 +696,77 @@ odpalTimery()
 rowne(wyslane[1], "otworz drugi sloik", "  z powrotem: jemiola -> 2. sloik")
 S.usunRegule("jemiola")
 S.komenda("auto wyl")
+
+-- ============================================================================
+print("\n=== 9. ile sloikow naprawde niose (regresja 26.09.2026) ===")
+-- ============================================================================
+-- W bazie gracza stala regula "jemiola -> 23." przy JEDNYM sloiku w rekach:
+-- kazde "Bierzesz ... sloik z ... plecaka" przesuwalo numery w gore, a w dol
+-- szly tylko po "Wkladasz ... sloik do ... plecaka" - czyli prawie nigdy.
+rowne(S.policzSloiki("zakonserwowane cialo waskookiego smuklego czlowieka, otwarta ciemnozielona zdobiona torbe, zamkniety szklany niebieskawy sloik, bladoniebieski opal i dwie platynowe monety"),
+      1, "'Masz przy sobie ...' z jednym sloikiem -> 1")
+rowne(S.policzSloiki("dwa zamkniete szklane sloiki, bladoniebieski opal i dluga srebrna lyzke"),
+      2, "liczebnik 'dwa ... sloiki' -> 2")
+rowne(S.policzSloiki("piec zamknietych szklanych sloikow i opal"), 5, "'piec ... sloikow' -> 5")
+rowne(S.policzSloiki("bladoniebieski opal i dluga srebrna lyzke"), 0, "bez sloikow -> 0")
+rowne(S.policzSloiki(""), nil, "pusta linia -> nic nie wiemy")
+
+-- przyciecie: regula spoza skali wraca na ziemie
+S.ustawRegule("jemiola", "2")
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "23" }      -- stan z bazy gracza
+S.stan:zapisz{ sloik = "9", ile = 11, gramy = 93, pelny = 0, limit = 0, pewny = 1, ostatni = "" }
+wyczysc()
+S.ileSloikow(1)
+rowne(S.regulaDla("jemiola"), "1", "jeden sloik w rekach -> regula 23. sciagnieta na 1.")
+ok(S.stanSloika("9") == nil or (tonumber(S.stanSloika("9").ile) or 0) == 0, "licznik 9. sloika zniknal")
+ok(tekstEkranu():find("regula wskazywala na sloik", 1, true) ~= nil, "...i modul powiedzial o tym glosno")
+
+-- od tej pory przesuniecie nie wyjezdza ponad sufit
+wyczysc()
+S.przesunWGore(1, nil)
+rowne(S.regulaDla("jemiola"), "1", "przy jednym sloiku przesuniecie nie rusza reguly z 1.")
+S.wReku = 3
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "3" }
+S.przesunWGore(1, nil)
+rowne(S.regulaDla("jemiola"), "3", "przy trzech sloikach regula na 3. zostaje na 3. (sufit)")
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "1" }
+S.przesunWGore(1, nil)
+rowne(S.regulaDla("jemiola"), "2", "...a z 1. idzie normalnie na 2.")
+
+-- pelny sloik idzie do plecaka, nowy jest pierwszy - to dalej dziala
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "2" }
+S.przesunWGore(1, "2")
+rowne(S.regulaDla("jemiola"), "1", "regula na sloik PELNY przechodzi na nowy (1.)")
+
+-- sloik spoza skali w kolejce: nic nie ginie po cichu
+S.wReku = 1
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "7" }
+wyczysc()
+local komendy = S.komendyDlaKolejki({ { biernik = "dluga lisciasta rosline", sloikId = "23", gatunek = "Jemiola" } })
+ok(#komendy == 3 and komendy[1] == "otworz sloik", "kolejka do sloika 23.: wklada do 1., zamiast milczec  (" .. table.concat(komendy, " | ") .. ")")
+ok(tekstEkranu():find("ktorego nie ma", 1, true) ~= nil, "...z ostrzezeniem")
+S.usunRegule("jemiola")
+S.wReku = nil
+
+-- sufit rosnie razem z rzeczywistoscia: sloik wyjety z plecaka to sloik wiecej
+S.wReku = 1
+S.stan:zapisz{ sloik = "1", ile = 40, gramy = 400, pelny = 1, limit = 0, pewny = 1, ostatni = "" }
+S.reguly:zapisz{ gatunek = "jemiola", sloik = "1" }
+S.wymiana = nil
+odpalTrigger("sloiki-wyjete", "Bierzesz zamkniety szklany niebieskawy sloik z otwartego skorzanego mocnego plecaka.",
+             { "", "zamkniety szklany niebieskawy sloik", "skorzanego mocnego plecaka" })
+rowne(S.wReku, 2, "po wyjeciu sloika z plecaka niose o jeden wiecej")
+rowne(S.stanSloika("2").ile, 40, "  ...dawny 1. (40 ziol) jest teraz 2., nie zginal pod sufitem")
+rowne(S.regulaDla("jemiola"), "2", "  ...regula poszla za nim na 2.")
+rowne(S.stanSloika("1").ile, 0, "  ...nowy 1. pusty")
+-- a schowanie z powrotem zdejmuje sufit
+odpalTrigger("sloiki-schowany", "Wkladasz zamkniety szklany niebieskawy sloik do otwartego skorzanego mocnego plecaka.", { "" })
+rowne(S.wReku, 1, "po schowaniu sloika niose o jeden mniej")
+rowne(S.regulaDla("jemiola"), "1", "  ...regula wrocila na 1.")
+S.usunRegule("jemiola")
+S.wReku = nil
+
+
 
 print("")
 if #failures > 0 then

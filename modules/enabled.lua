@@ -31,6 +31,7 @@ return {
 
   -- Wiedza o grze (krok 2b planu).
   "wiedza/skale.lua",         -- wl.skale      - slowa Warlocka na liczby (gra NIE podaje liczb)
+  "wiedza/kolory.lua",        -- wl.kolory     - JEDNA paleta: cztery osie walki, zywiolaki, magia
   "wiedza/legendy.lua",       -- wl.legendy    - wiedza z wiki: runy nazw, poswiaty, unikaty, typy broni, warstwy zbroi
   "wiedza/ocen.lua",          -- wl.ocen       - rozbior "ocen" (czyste funkcje, zero triggerow)
   "wiedza/lup.lua",           -- wl.lup        - rozbior komunikatow o lupie
@@ -137,6 +138,18 @@ return {
   -- W grze: lazik exp, lazik exp start, wl exp, wl obiekty.
   "expowisko.lua",
 
+  -- Lowiectwo: oprawianie cial JEDNA komenda na raz ("wytnij X z ciala")
+  -- zamiast serii 25 komend z aliasu /low, i wiedza o tym, co wychodzi
+  -- z ktorego gatunku. Pudlo ("W ciele X nie ma niczego takiego") nie jest
+  -- wieczne: ma znacznik epoki umiejetnosci i wraca do prob po awansie
+  -- ("Czujesz ze twoje umiejetnosci w lowieniu dzikich zwierzat poprawily
+  -- sie") albo po piatym ciele gatunku. Stoi PO wiedza/lup.lua (klucz
+  -- gatunku) i PO wiedza/widok.lua (tablica). Przy ladowaniu usypia dwa
+  -- triggery profilu: "lowca" (wysyla /low) i "w ciele nie ma" (kasuje
+  -- z ekranu linie, z ktorych sie uczymy).
+  -- W grze: lowiectwo, lowiectwo tnij (ctrl+L), wl lowiectwo.
+  "lowiectwo.lua",
+
   -- Skroty klawiszowe do wlasnych aliasow gracza: ctrl+w = /nw (najemnik
   -- wspiera w walce). Klawisz rozwija alias przez expandAlias, wiec robi
   -- dokladnie to, co wpisanie aliasu z reki. W grze: ctrl+w, "wl klawisze".
@@ -146,8 +159,18 @@ return {
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
 
-  -- Kolory czarow i modlitw: gradient czerwieni wg sily uderzenia lancy,
-  -- blekity na leczeniu. Nic nie wysyla do gry. W grze: "wl magia".
+  -- Kolory linii walki: JEDEN malarz na linie. Barwa mowi kto kogo (cztery
+  -- osie), jasnosc - jak mocno (0-9 na wspolnej skali). Przy ladowaniu wygasza
+  -- kolorowanie walki z paczki warlock_scripts (foldery bez_obrazen,
+  -- ciosy_obrazenia, spece + zgony/ataki/opis_walki) i Twoj trigger
+  -- "niewielkie rana" - inaczej dwa zestawy nadpisywalyby sie nawzajem.
+  -- Liczniki /stats def przejmuje po nich. Nic nie wysyla do gry.
+  -- Stoi PO najemnik.lua (imiona naszych) i PO wiedza/kolory.lua (paleta).
+  -- W grze: wl kolory.
+  "walka_kolory.lua",
+  -- Kolory czarow i modlitw: sila uderzenia lancy na tej samej rampie, co
+  -- ciosy bronia (os "ja -> wrog"), blekity na leczeniu. Bierze barwy
+  -- z wl.kolory - nic nie wysyla do gry. W grze: "wl magia".
   "magia.lua",
 
   -- Spis komend. MUSI byc ostatni: czyta wl.komendy, ktore wypelniaja

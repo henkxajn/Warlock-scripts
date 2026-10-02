@@ -1,0 +1,250 @@
+# Material do tools/tests/kolory.lua - linie przepisane DOSLOWNIE z logow
+# profiles/Warlock/log/*.txt po zlozeniu linii logicznych (tools/rozwin_log.py).
+# Zbudowane 27.09.2026 na czterech logach (85 137 linii, z tego 30 358 walki).
+# NIE poprawiac recznie tresci linii - to jest zrodlo prawdy dla wzorcow.
+#
+# Format: linia znacznika, a pod nia linia z gry.
+#   =os|rodzaj|moc|zywiol      oczekiwany rozbior (zywiol "-" = brak ogona)
+#   -                          linia, ktorej rozbior ma NIE ruszac (zwraca nil)
+#   # ...                      komentarz
+#
+# os:      jaWrog | najmWrog | wrogJa | wrogNajm | nil (brak osi)
+# rodzaj:  trafienie | spec | unik | parowanie | tarcza | zbroja | pudlo
+#          | zgon | agonia | atak
+# moc:     0 = cios nie wszedl, 9 = trup
+
+
+# ===========================================================================
+# JA -> WROG   (29% tekstu walki, 8 721 linii w pomiarze)
+# ===========================================================================
+# Poznaje sie po DRUGIEJ OSOBIE czasownika. Sila z drabiny rany, ktora te
+# druga osobe ma wpisana wprost (wl.skale.RANY) - nie odcinamy koncowki "sz",
+# jak robi to paczka.
+
+=jaWrog|trafienie|1|-
+Ledwo powierzchownie nacinasz stara mumie dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata trafiajac w korpus.
+
+=jaWrog|trafienie|3|-
+Z wysilkiem rozcinasz stara mumie dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata trafiajac w lewa dlon.
+
+=jaWrog|trafienie|5|-
+Szczesliwie szeroko kroisz stara mumie dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata trafiajac w lewe ramie.
+
+=jaWrog|trafienie|9|-
+Z trudem na wylot przebijasz umiesnionego krwistookiego minotaura zielonkawym starozytnym mieczem otoczonym nikla brazowa poswiata trafiajac w prawe ramie.
+
+=jaWrog|trafienie|2|lod
+Umiejetnie plytko nacinasz okrutnego dojrzalego hobgoblina lodowatym blyszczacym ostrzem otoczonym wyrazna niebieska poswiata trafiajac w korpus, cialo wokol pokrywa sie cienka warstwa szronu.
+
+=jaWrog|trafienie|4|ziemia
+Ledwo plytko dzgasz jednookiego muskularnego hobgoblina zielonkawym starozytnym mieczem otoczonym nikla brazowa poswiata trafiajac w lewe ramie, cialo lekko sztywnieje wokol rany.
+
+=jaWrog|trafienie|3|iskra
+Szczesliwie rozcinasz przebieglego mlodego hobgoblina azurowym smolistoczarnym ostrzem otoczonym delikatna blekitna poswiata trafiajac w korpus, niebieskie iskry wyladowan skacza po ranie.
+
+=jaWrog|trafienie|1|mrok
+Z latwoscia powierzchownie nacinasz stara mumie dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata trafiajac w lewe udo, ciemna platanina mroku otula rane.
+
+=jaWrog|trafienie|9|ziemia
+Z wysilkiem w pol rozcinasz jednookiego chudego hobgoblina zielonkawym starozytnym mieczem otoczonym nikla brazowa poswiata trafiajac w korpus, cialo przemienia sie w kamien.
+
+=jaWrog|spec|1|-
+Wykorzystujac ped dlugiego widmowego miecza dwurecznego otoczonego delikatna czarna poswiata wyprowadzasz silne ciecie, ktore trafiajac stara mumie w korpus zostawia po sobie nikla ranke.
+
+=jaWrog|spec|7|-
+Wykorzystujac ped zielonkawego starozytnego miecza otoczonego nikla brazowa poswiata wyprowadzasz silne ciecie, ktore trafiajac okrutnego muskularnego hobgoblina w lewe ramie zostawia po sobie paskudna rane.
+
+=jaWrog|unik|0|-
+? Wykorzystujac ped dlugiego widmowego miecza dwurecznego otoczonego delikatna czarna poswiata wyprowadzasz silne ciecie probujac trafic stara mumie lecz ona unika trafienia.
+
+=jaWrog|tarcza|0|-
+Wyprowadzasz pchniecie zielonkawym starozytnym mieczem otoczonym nikla brazowa poswiata, lecz przebiegly dojrzaly hobgoblin zastawia sie drewniana okuta tarcza.
+
+=jaWrog|parowanie|0|-
+Wyprowadzasz ciecie dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata, lecz stara mumia szczesliwie paruje je zdobionym lsniacym mlotem.
+
+=jaWrog|atak|0|-
+Atakujesz przebieglego dojrzalego hobgoblina, jednookiego muskularnego hobgoblina i wytatuowanego doswiadczonego splugawionego hobgoblina.
+
+=jaWrog|zgon|9|-
+Zabiles stara mumie.
+
+# ===========================================================================
+# NAJEMNIK -> WROG   (16% tekstu, 4 765 linii)
+# ===========================================================================
+# Poznaje sie po IMIENIU na poczatku zdania. Imiona zna wl.najemnik; w tescie
+# sa wpisane na sztywno (Gorzom, Brumb) - w grze ucza sie same.
+# W paczce warlock_scripts te linie mialy kolor "kogos obcego", czyli ten sam
+# pomaranczowy gradient, co ciosy wrogow we mnie.
+
+=najmWrog|spec|1|-
+Gorzom wykonujac zmyslny zwod wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, ktorym rani przebieglego doswiadczonego hobgoblina w glowe zostawiajac nikla ranke.
+
+=najmWrog|spec|5|-
+Gorzom wykonujac zmyslny zwod wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, ktorym rani jednookiego muskularnego hobgoblina w korpus zostawiajac spora rane.
+
+=najmWrog|spec|7|-
+Gorzom wykonujac zmyslny zwod wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, ktorym dotkliwie rani mlodego garbatego gobora w lewe ramie zostawiajac paskudna rane.
+
+=najmWrog|trafienie|1|-
+Brumb niezdarnie plytko nakluwa stara mumie grawerowana ozdobna mizerykordia trafiajac w lewe przedramie.
+
+=najmWrog|unik|0|-
+Stara mumia niemrawo unika ciecia grawerowana ozdobna mizerykordia Brumba.
+
+=najmWrog|tarcza|0|-
+Gorzom wyprowadza ciecie polyskujaca blekitna szabla otoczona nikla blekitna poswiata, lecz przebiegly dojrzaly hobgoblin zastawia sie drewniana okuta tarcza.
+
+=najmWrog|parowanie|0|-
+Brumb wyprowadza ciecie grawerowana ozdobna mizerykordia, lecz stara mumia niemrawo paruje je zdobionym lsniacym mlotem.
+
+=najmWrog|zbroja|0|-
+Brumb tnie stara mumie grawerowana ozdobna mizerykordia w prawe ramie nie wyrzadzajac jej zadnej krzywdy.
+
+=najmWrog|atak|0|-
+Gorzom atakuje okrutnego dojrzalego hobgoblina, przebieglego muskularnego hobgoblina i dlugowlosego dojrzalego hobgoblina.
+
+=najmWrog|zgon|9|-
+Gorzom zabil wytatuowanego doswiadczonego splugawionego hobgoblina.
+
+# ===========================================================================
+# WROG -> JA   (5% tekstu, 1 480 linii - ale to o moje zycie)
+# ===========================================================================
+# Poznaje sie po "cie" / "ciebie" / "twoj...". Gracz stoi w drugim szeregu,
+# wiec tych linii jest najmniej - i tylko 227 z nich faktycznie weszlo.
+
+=wrogJa|trafienie|1|-
+Okrutny dojrzaly hobgoblin gladko muska cie krotka bojowa wlocznia trafiajac w lewa golen.
+
+=wrogJa|trafienie|3|-
+Stara mumia umiejetnie uderza cie zdobionym lsniacym mlotem trafiajac w korpus.
+
+=wrogJa|trafienie|5|-
+Czerwonooki muskularny hobgoblin z latwoscia szeroko kroi cie zakrzywionym stalowym mieczem trafiajac w lewe przedramie.
+
+=wrogJa|trafienie|7|-
+Okrutny dojrzaly splugawiony hobgoblin dokladnie rozgniata cie krotka bojowa splugawiona wlocznia otoczona nikla teczowa poswiata trafiajac w korpus.
+
+=wrogJa|unik|0|-
+Plynnie unikasz uderzenia zdobionym lsniacym mlotem starej mumii.
+
+=wrogJa|parowanie|0|-
+Stara mumia wyprowadza uderzenie zdobionym lsniacym mlotem, lecz z mozolem parujesz je dlugim widmowym mieczem dwurecznym otoczonym delikatna czarna poswiata.
+
+=wrogJa|atak|0|-
+Wsciekly krwistooki piekielny ogar atakuje cie!
+
+# ===========================================================================
+# WROG -> NAJEMNIK   (44% tekstu, 13 326 linii - najczestszy widok w grze)
+# ===========================================================================
+# Z tego 11 194 linie to ciosy, ktore NIE weszly (moc 0): tarcza, parowanie,
+# zbroja. Dlatego ta os jest z zalozenia przygaszona.
+
+=wrogNajm|tarcza|0|-
+Przebiegly dojrzaly hobgoblin wyprowadza ciecie zakrzywionym stalowym mieczem, lecz Gorzom zastawia sie lodowa kunsztowna paweza otoczona delikatna szara poswiata.
+
+=wrogNajm|parowanie|0|-
+Przebiegly dojrzaly hobgoblin wyprowadza ciecie zakrzywionym stalowym mieczem, lecz Gorzom z wysilkiem paruje je polyskujaca blekitna szabla otoczona nikla blekitna poswiata.
+
+=wrogNajm|zbroja|0|-
+Jednooki muskularny hobgoblin tnie zakrzywionym stalowym mieczem Gorzoma w korpus, trafiajac go nieszkodliwie w lodowa kunsztowna pawez.
+
+=wrogNajm|pudlo|0|-
+Wscieklemu krwistookiemu piekielnemu ogarowi nie udaje sie trafic Gorzoma lewa lapa.
+
+=wrogNajm|trafienie|1|-
+Jednooki muskularny hobgoblin umiejetnie powierzchownie nacina Gorzoma zakrzywionym stalowym mieczem trafiajac w glowe.
+
+=wrogNajm|trafienie|5|-
+Jednooki muskularny hobgoblin smiertelnie skutecznie szeroko kroi Gorzoma zakrzywionym stalowym mieczem trafiajac w lewa golen.
+
+=wrogNajm|trafienie|9|-
+Jednooki dojrzaly hobgoblin perfekcyjnie na wylot przebija Gorzoma krotka bojowa wlocznia trafiajac w glowe.
+
+=wrogNajm|trafienie|3|lod
+Wielki potezny splugawiony minotaur ledwo uderza Gorzoma lodowym starozytnym mlotem bojowym otoczonym delikatna niebieska poswiata trafiajac w lewa golen, cialo wokol pokrywa sie cienka warstwa szronu.
+
+=wrogNajm|atak|0|-
+Stara mumia atakuje Brumba.
+
+=wrogNajm|zgon|9|-
+Jednooki dojrzaly hobgoblin zabil Gorzoma.
+
+# ===========================================================================
+# BEZ OSI - gra nie mowi, kto zadal ostatni cios
+# ===========================================================================
+
+=nil|agonia|9|-
+Stara mumia osuwa sie na ziemie w agonii.
+
+# ===========================================================================
+# PRZYPADKI, KTORE TRZEBA BYLO WYLUSKAC OSOBNO
+# ===========================================================================
+
+# Spec RAPIERA - rodzina slow, ktorej paczka NIE ZNA (1191 linii w logach,
+# zero koloru). Sila z pomiaru median: "broczaca krwia" = 4.
+=jaWrog|spec|4|-
+Z wypadu wyprowadzasz szybkie pchniecie fible klingi swego dlugiego zdobionego rapiera otoczonego nikla teczowa poswiata, ktore trafiajac garbatego nieduzego goblina w korpus zostawia po sobie broczaca krwia dziure.
+
+# Najslabszy szczebel tej samej drabiny: "lekko krwawiaca" = 1 (mediana 44,5
+# linii do zgonu, czyli slabiej niz "nikla ranke", ktora ma 40).
+=jaWrog|spec|1|-
+Biorac szeroki zamach wyprowadzasz dlugie ciecie forte klingi swego dlugiego zdobionego rapiera otoczonego nikla teczowa poswiata, ktore trafiajac kablakonogiego nieduzego goblina w korpus zostawia po sobie lekko krwawiaca rane.
+
+# Najwyzszy szczebel speca szermierza = zabojstwo. Linia zaczyna sie znaczkiem
+# gry "? " - rozbior musi go zdjac (560 takich linii w logach).
+=jaWrog|spec|9|-
+? Wirujac w zgrabnym piruecie przemykasz obok starej mumii i przekazujac swoj ped dlugiego widmowego miecza dwurecznego otoczonego delikatna czarna poswiata wykonujesz szybkie i niosace ze soba straszliwa sile ciecie, ktore trafiajac stara mumie w korpus zostawia po sobie straszliwie zmasakrowane cialo, ktore pada na ziemie.
+
+# MOJA zbroja zatrzymala cios. W czterech logach sa DWIE takie linie i obie
+# maja ksztalt, ktorego wzorzec paczki zbroja_moja nie lapie: paczka wymaga
+# "zatrzymuje sie na TWOJEJ ...", a gra pisze "zatrzymuje sie na grafitowej
+# skorzanej parze rekawiczek". Cel rozpoznajemy po "cie" w czlonie ataku -
+# czlon obrony nie mowi o mnie ani slowem.
+=wrogJa|zbroja|0|-
+Przebiegly chudy hobgoblin pcha cie krotka bojowa wlocznia w lewa dlon, lecz jego bron przebijajac snieznobiala luskowa pare rekawic otoczona delikatna szara poswiata, zatrzymuje sie na grafitowej skorzanej parze rekawiczek otoczonej nikla szara poswiata.
+
+# Serwer przykleja znak zachety do poczatku linii, gdy komendy ida szybko
+# po sobie (359 linii w jednej sesji). Rozbior musi to znosic.
+=jaWrog|zgon|9|-
+> Zabiles stara mumie.
+
+# Pudlo wroga w MOJA strone. Formy "nie udaje sie trafic ciebie" nie ma
+# w zadnym z czterech logow - stoi tu na wiare wzorca paczki (bez_obrazen/
+# pudlo), nie z pomiaru.
+=wrogJa|pudlo|0|-
+Wscieklemu krwistookiemu piekielnemu ogarowi nie udaje sie trafic ciebie najezona zebami paszcza.
+
+# MOJA zastawa tarcza. Tez nie pada w tych logach - gracz walczy dwoma
+# mieczami, wiec tarczy nie ma. Wzorzec z paczki (tarcza_moja).
+=wrogJa|tarcza|0|-
+Stara mumia wyprowadza uderzenie zdobionym lsniacym mlotem, lecz zastawiasz sie okuta drewniana tarcza.
+
+# Smierc najemnika: ofiara jest naszym imieniem w bierniku.
+=wrogNajm|zgon|9|-
+Jednooki dojrzaly hobgoblin zabil Gorzoma.
+
+# Nazwa moba zawiera slowo z drabiny obrazen ("muskularny" kontra "muska").
+# Granica slowa w wl.skale.rana pilnuje, zeby to nie przeszlo jako trafienie -
+# ta linia jest zastawa tarczy, a nie ciosem, ktory wszedl.
+=wrogNajm|tarcza|0|-
+Jednooki muskularny hobgoblin wyprowadza ciecie zakrzywionym stalowym mieczem, lecz Gorzom zastawia sie lodowa kunsztowna paweza otoczona delikatna szara poswiata.
+
+# ===========================================================================
+# CZEGO ROZBIOR NIE MOZE RUSZYC
+# ===========================================================================
+
+# Lanca i modlitwy naleza do modules/magia.lua. Bez tej bramki 326 linii lancy
+# wchodziloby tu jako "spec", bo konczy je "pozostawiajac po sobie ziejacy
+# pustka otwor" - fraza z tej samej rodziny slow, co rany speca rapiera.
+-
+Spleciona ze swiatla lanca mknie w kierunku jednookiego muskularnego hobgoblina, by z impetem trafic go w korpus. Ostrze wloczni zanurza sie w nim z pelna szybkoscia, po czym przechodzi na wylot, pozostawiajac po sobie ziejacy pustka otwor.
+
+-
+Wyciagasz reke nad zranione miejsce Gorzoma, szepczac slowa zaklecia. Chwile pozniej pojawia sie pulsujace, blekitne swiatlo, ktore wnikajac w cialo, zasklepia i leczy kilka ran.
+
+# Przygotowanie ciosu - w linii nie ma ani rany, ani obrony, wiec nie ma czego
+# malowac (39 linii w logach).
+-
+Jednooki muskularny hobgoblin rozstawia szeroko stopy przygotowujac sie do nastepnego ciosu.
+

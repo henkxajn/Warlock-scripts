@@ -504,6 +504,94 @@ Nieszkodliwe (alternatywa `jego` i tak łapie), ale to martwy wariant.
 trigger nazywa się `umiejętności`. Kosmetyka; w repo nazwa jest zachowana
 poprawnie w UTF-8.
 
+### C5. `tarcza_ja_kogos` — alternatywa bez nawiasu, 10 % linii walki malowane dwa razy
+
+**Gdzie.** `warlock_scripts/warlock_scripts.xml`, trigger
+`/warlock/walka/bez_obrazen/tarcza/tarcza_ja_kogos`:
+
+```
+(Uderzasz|Tniesz|Pchasz|Wyprowadzasz ciecie|pchniecie|uderzenie) (.+), lecz (.+) (zastawia sie) (.+).
+```
+
+**Co jest nie tak.** Brakuje nawiasu wokół `ciecie|pchniecie|uderzenie`, więc
+alternatywa rozpada się na: `Uderzasz` | `Tniesz` | `Pchasz` |
+`Wyprowadzasz ciecie` | **`pchniecie`** | **`uderzenie`**. Samo słowo
+„pchniecie" albo „uderzenie" gdziekolwiek w linii wystarcza, żeby trigger
+uznał ją za swoją — a takich linii jest pełno w zdaniach o **cudzych** ciosach
+(„Hobgoblin wyprowadza **pchniecie** krotka bojowa wlocznia, lecz Gorzom
+zastawia sie…").
+
+**Objaw (zmierzony).** Na losowej próbce 2 500 linii walki z czterech logów
+(27.09.2026) **257 linii** — czyli 10 % — dostawało dwóch malarzy: najpierw
+`tarcza_czyjas` (poprawnie), potem `tarcza_ja_kogos` z **przesuniętymi grupami
+przechwytującymi**, bo wzorzec był pisany dla innego kształtu zdania. Złoto
+i biel lądowały na przypadkowych słowach.
+
+**Nasza reakcja.** Cały folder `bez_obrazen` jest od 27.09.2026 wygaszany —
+kolorowanie walki przejęło `modules/walka_kolory.lua`. Do zgłoszenia
+upstreamowi: wystarczy dodać nawias.
+
+### C6. `[CIOS n/8]` i `[CIOS n/7]` — pięć drabin dzielonych przez własną długość
+
+**Gdzie.** `warlock_scripts/statystyka/opisy_poziomow.lua`, tabela
+`opisy_rany` — to **pięć** osobnych drabin, po jednej na rodzaj obrażeń:
+sieczne (8 szczebli), kłute (7), obuchowe (9), gołe czasowniki (6)
+i ogólne (7). `jakiPoziomOpisu` zwraca `i, #tabelka`, a
+`triggers/walka.lua:trigger_ciosy_moje_func` wypisuje to jako
+`prefix("[CIOS "..ipoz.."/"..max.."] ")`.
+
+**Co jest nie tak.** Każda drabina dzieli się przez własną długość, więc ten
+sam cios pokazuje się raz jako `4/8`, raz jako `4/7`, a ułamki są
+nieporównywalne. Zmierzone w czterech logach: **2 546** linii z „/8" i **627**
+z „/7" na ekranie jednocześnie.
+
+**Nasza reakcja.** `wl.skale.mocRany` przelicza każdy szczebel na wspólną
+skalę 1–9 (0 zarezerwowane dla ciosu, który nie wszedł), a
+`modules/walka_kolory.lua` wypisuje `[CIOS n/9]` z jednym mianownikiem.
+Kolejność szczebli została przepisana **1:1** — dzięki temu liczby zgadzają
+się z tym, co gracz widział dotąd.
+
+### C7. Brak wariantu „ktoś paruje cios kogoś trzeciego" — 2 277 linii bez koloru
+
+**Gdzie.** `/warlock/walka/bez_obrazen/parowanie` ma dokładnie dwa triggery:
+`parowania_moje` (wymaga `parujesz`, czyli mnie) i `parowania_czyjes` (wymaga
+`^Wyprowadzasz`, czyli mojego ciosu). Trzeciego wariantu — „mob wyprowadza
+cios, a **najemnik** go paruje" — nie ma.
+
+**Objaw (zmierzony).** 2 277 sparowań Gorzoma w czterech logach bez żadnego
+koloru. Ta sama dziura dotyczy zbroi osoby trzeciej: zdanie
+`X tnie <bronią> Gorzoma w korpus, trafiajac go nieszkodliwie w <zbroja>`
+(2 620 linii) nie pasuje do żadnego wzorca paczki, bo `zbroja_czyjas` czeka na
+`lecz twoj cios zatrzymuje sie na jego <zbroja>`.
+
+Razem z „osuwa sie na ziemie w agonii" (707 linii) i rodziną ran manewrów
+rapiera (1 191 linii, patrz C8) dawało to **30 % linii walki bez koloru**.
+
+### C8. Manewry rapiera opisują ranę słowami, których paczka nie zna
+
+**Gdzie.** `triggers/spece.lua`, `trigger_szermierze_spec_obrazenia_func`
+rozpoznaje tylko osiem fraz z `szermierz_sila_speca` („nikla ranke" …
+„przedziurawione na wylot cialo") i osiem z `..._zywiolaki`.
+
+**Co jest nie tak.** Manewry rapiera kończą zdanie inną rodziną słów:
+`zostawia po sobie broczaca krwia dziure` / `… krwawiaca szrame` /
+`… mocno krwawiaca ryse` / `… lekko krwawiaca rane`. Żadna z nich nie jest
+w tabeli, więc 1 191 linii w czterech logach nie dostawało ani koloru, ani
+prefiksu `[SZ n/8]`.
+
+**Nasza reakcja.** `wl.skale.RANY.specRapier` — nowa drabina, **kolejność
+i siła zmierzone** metodą z `modules/magia.lua` (mediana liczby linii od ciosu
+do zgonu przeciwnika): „lekko krwawiac" 44,5 → „plytk" 30,5 → „mocno
+krwawiac" 23,0 → „krwawiac" 19,0 → „broczaca krwia" 16,0 → „paskudn" 6,0 →
+„glebok" 4,0.
+
+**Uwaga na marginesie.** Ten sam pomiar mówi, że `gleboka rane` (mediana 4,0
+przy 164 ciosach) jest **mocniejsza** niż `paskudna rane` (6,0 przy 173) —
+odwrotnie niż w drabinie paczki, gdzie głęboka stoi na 5, a paskudna na 6.
+Kolejności paczki **nie zmieniamy**: przepisanie jej 1:1 jest tym, co
+gwarantuje, że nasze liczby zgadzają się z tym, co gracz widzi. Do decyzji,
+gdyby kiedyś przeszkadzało.
+
 ---
 
 ## D. Rzeczy, które sprawdziłem i są OK (żeby nie było wątpliwości)

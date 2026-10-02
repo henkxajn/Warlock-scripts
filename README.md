@@ -35,6 +35,7 @@ Bootstrap wkleja się **raz**. Potem wszystko robisz w plikach + `reload`.
 | `kalendarz` | kalendarz Orchii: zegar gry z czasu realnego, księżyc, pełnia z oknami kwiatu paproci (`modules/kalendarz.lua`); `wl kalendarz` — diagnostyka |
 | `ob plecak`, `/oslo`, `/owor` | zawartość pojemnika jako rysunek plecaka, kategorie obok siebie (`modules/plecak.lua`); `wl plecak` — diagnostyka |
 | `bossowie` | bossowie: spis, `bossowie [imię]` (karta), `bossowie dziennik`; alarm z ramką, gdy boss pojawi się w linii; dziennik zabić (`modules/bossowie.lua`, słownik `wiedza/bossowie.lua`); `wl bossowie` — diagnostyka |
+| `lowiectwo`, `ctrl+L` | oprawianie ciał jedną komendą na raz (`wytnij X z ciala`) zamiast serii 25 komend z `/low`; wiedza „co wychodzi z gatunku” z pudłami ważnymi tylko do najbliższego awansu umiejętności (`modules/lowiectwo.lua`); `wl lowiectwo` — diagnostyka |
 
 > **`reload` to nie to samo co `/reload`.** Ten z ukośnikiem należy do paczki
 > `warlock_scripts` i woła `load_scripts(true)`, czyli przeładowuje **jej** pliki.
@@ -517,10 +518,12 @@ lua5.1 tools/tests/zbrojownia.lua        # log -> baza -> wyszukiwarka
 lua5.1 tools/tests/zielnik.lua           # slownik ziol (51 opisow z gry), obieg znaleziska
 lua5.1 tools/tests/kalendarz.lua         # zegar gry, ksiezyc, okna kwiatu paproci
 lua5.1 tools/tests/sloiki.lua            # sloiki: reguly, auto-chowanie, przesyp, licznik
+lua5.1 tools/tests/lowiectwo.lua         # lowiectwo: kolejnosc prob wg umiejetnosci, obieg na liniach z gry
+lua5.1 tools/tests/kolory.lua            # kolory walki: cztery osie, jedna skala sily, zywiolaki broni
 lua5.1 tools/tests/wzorce.lua            # same wzorce triggerow na liniach z gry
 lua5.1 tools/tests/smoke.lua [katalog]   # pelne zaladowanie x3
 luac5.1 -p init.lua modules/**/*.lua     # sama skladnia
-# pelna lista (17 zestawow) i aktualne liczby asercji: CLAUDE.md, sekcja "Testy"
+# pelna lista (22 zestawy) i aktualne liczby asercji: CLAUDE.md, sekcja "Testy"
 ```
 
 Testy używają zaślepek API Mudleta odwzorowujących kontrakt z wersji 4.19.1

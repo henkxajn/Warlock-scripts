@@ -98,6 +98,7 @@ ok(aliasy["^wl podreczny$"] ~= nil, "komenda 'wl podreczny' zarejestrowana")
 for _, n in ipairs({ "podreczny-brama-zamknieta", "podreczny-brama-otworz", "podreczny-brama-dlon",
                      "podreczny-brama-stukanie", "podreczny-brama-lomot", "podreczny-brama-zostala-otwarta",
                      "podreczny-balon-laduje", "podreczny-balon-odlatuje", "podreczny-przylot",
+                     "podreczny-balon-stoi", "podreczny-statek-przystan", "podreczny-statek-przybil",
                      "podreczny-picie" }) do
   ok(znajdz(n) ~= nil, "trigger " .. n)
 end
@@ -243,6 +244,29 @@ linia("Czerpiesz troche wody ze studni i zaspokajasz swoje pragnienie.")
 rowne(P.znane("woda"), "ze studni", "'Czerpiesz troche wody ze studni' -> 'ze studni'")
 rowne(ostatnie(), "narozkaz napij sie ze studni", "rozkaz po czerpaniu: napij sie ze studni")
 
+-- oczko wodne w Jasnej dzungli (log 2026-09-26#20-35-49, fiz. 14714): czwarte
+-- brzmienie i jedyne bez slowa "Pijesz" na poczatku. Klawisz mowil tam
+-- "pijesz (f); najemnik, gdy poznam zrodlo" siedem razy pod rzad.
+P.lokacjaZ({ id = "dzungla-1", nazwa = "Jasna dzungla.", wyjscia = { "wschod", "zachod", "polnoc", "poludnie" }, drzwi = {}, usluga = 6 })
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f", "Jasna dzungla: klawisz wysyla f")
+linia("Ostroznie schodzisz do oczka wodnego i pijesz wode o dziwnym smaku i zapachu, ale raczej nie jest ona trujaca.")
+rowne(P.znane("woda"), "z oczka wodnego", "oczko wodne -> 'z oczka wodnego' (przyimek dorobiony)")
+rowne(ostatnie(), "narozkaz napij sie z oczka wodnego", "rozkaz: napij sie z oczka wodnego")
+
+-- druga lokacja o tej samej nazwie: woda jest pewna z GMCP, a zrodlo bierzemy
+-- z sasiadki o tej samej nazwie - najemnik pije od pierwszego nacisniecia
+P.lokacjaZ({ id = "dzungla-2", nazwa = "Jasna dzungla.", wyjscia = { "wschod", "polnoc" }, drzwi = {}, usluga = 6 })
+a = P.akcja()
+ok(a and a.co == "woda" and a.zrodlo == "z oczka wodnego" and a.zNazwy == true,
+   "druga 'Jasna dzungla': zrodlo z lokacji o tej samej nazwie")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "f;narozkaz napij sie z oczka wodnego", "...i oboje pija od razu")
+
+-- ale NAZWA nie robi wody tam, gdzie jej nie ma: "Trakt Krolewski" bez uslugi
+P.lokacjaZ({ id = "trakt-bez-wody", nazwa = "Jasna dzungla.", wyjscia = { "wschod" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "ta sama nazwa, ale bez uslugi wody z GMCP = nie ma wody")
+
 -- buklak jest w plecaku, nie w lokacji
 P.lokacjaZ({ id = "las", nazwa = "Las.", wyjscia = { "polnoc" }, drzwi = {}, usluga = 6 })
 wyczysc(); P.nacisnij()
@@ -308,6 +332,58 @@ ok(P.akcja() and P.akcja().co == "wysiadka", "w Koszu bez pamieci pojazdu 'Dolec
 -- wysiadamy recznie: zmiana lokacji gasi przylot
 P.lokacjaZ({ id = "ziemia", nazwa = "Rozdroza.", wyjscia = { "wschod" }, drzwi = {}, usluga = 0 })
 ok(P.stan.przylot == nil, "reczne wyjscie (nowa lokacja) gasi przylot")
+
+-- ===========================================================================
+print("\n-- statek: wsiadanie i schodzenie --")
+-- ===========================================================================
+-- Log 2026-09-26#20-35-49: trzy rejsy, za kazdym razem klawisz mowil "nic
+-- podrecznego", a gracz robil wszystko z reki. Linie przepisane doslownie.
+P.stan.pojazd, P.stan.przylot, P.stan.balon = nil, nil, nil
+P.lokacjaZ({ id = "nabrzeze", nazwa = "Na nabrzezu portowym.", wyjscia = { "wschod", "poludniowy-zachod" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "pusta przystan: nic")
+linia("Niewielki statek wplywa do przystani.")
+a = P.akcja()
+ok(a and a.co == "balon" and a.rodzaj == "statek", "statek wplynal -> akcja pojazdu")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "zz;wmzp;kup bilet;wejdz na statek;nawezwij;wmdp", "sekwencja z 'wejdz na statek' (nie 'wejdz na balon')")
+ok(P.stan.pojazd and P.stan.pojazd.rodzaj == "statek", "po wsiadaniu klawiszem pamietamy statek")
+P.lokacjaZ({ id = "poklad", nazwa = "Poklad.", wyjscia = {}, drzwi = {}, usluga = 0 })
+ok(P.stan.pojazd ~= nil, "lokacja 'Poklad.' nie gasi pojazdu")
+ok(P.naPokladzie(), "'Poklad.' to poklad")
+rowne(P.pojazdTeraz(), "statek", "pojazd = statek")
+ok(P.akcja() == nil, "w rejsie, przed przybiciem, klawisz nie ma co robic")
+linia("Statek sunie szybko po wodzie.")
+ok(P.akcja() == nil, "fale i kolysanie niczego nie wlaczaja")
+linia("Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg.")
+a = P.akcja()
+ok(a and a.co == "wysiadka", "po wyrzuceniu kotwicy akcja = wysiadka")
+rowne(a and a.komendy[1], "zejdz ze statku", "ze statku schodzi sie 'zejdz ze statku', nie /y")
+wyczysc(); P.nacisnij()
+rowne(ostatnie(), "zejdz ze statku", "wyslane 'zejdz ze statku'")
+ok(P.stan.przylot == nil and P.stan.pojazd == nil, "po zejsciu przylot i pojazd wygaszone")
+
+-- Wsiadl RECZNIE (tak bylo we wszystkich trzech rejsach) - poznajemy po nazwie lokacji.
+P.lokacjaZ({ id = "poklad2", nazwa = "Poklad.", wyjscia = {}, drzwi = {}, usluga = 0 })
+linia("Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg.")
+a = P.akcja()
+ok(a and a.co == "wysiadka" and a.komendy[1] == "zejdz ze statku", "na pokladzie bez pamieci pojazdu tez 'zejdz ze statku'")
+-- ...a z kosza balonu nadal /y
+P.lokacjaZ({ id = "kosz3", nazwa = "Kosz.", wyjscia = {}, drzwi = {}, usluga = 0 })
+linia("Jednooki niezrownowazony karzel krzyczy: Dolecielismy do Orchii. Ziemie te sa mi obce, zatem czas wracac.")
+a = P.akcja()
+ok(a and a.co == "wysiadka" and a.komendy[1] == "/y", "z kosza balonu nadal /y")
+P.stan.pojazd, P.stan.przylot, P.stan.balon = nil, nil, nil
+
+-- statek stojacy przy pomoscie (opis lokacji)
+P.lokacjaZ({ id = "przystan-wiez", nazwa = "Przystan na Wyspie Wiez.", wyjscia = { "polnocny-wschod" }, drzwi = {}, usluga = 0 })
+ok(P.akcja() == nil, "przed opisem: nic")
+linia("Niewielki statek.")
+a = P.akcja()
+ok(a and a.co == "balon" and a.rodzaj == "statek", "'Niewielki statek.' w opisie -> akcja pojazdu")
+ok(P.balonStoi("Stary ork zsiada z statku.") == nil, "'zsiada z statku' to nie statek w opisie")
+ok(P.balonStoi("Niewielki statek wplywa do przystani.") == nil, "'wplywa do przystani' obsluguje osobny trigger")
+ok(P.balonStoi("Przedziwny smukly okret.") == nil, "okret NIE jest pojazdem klawisza (nigdy na niego nie wchodzilismy)")
+P.stan.balon = nil
 
 -- ===========================================================================
 print("\n-- priorytety i zmiana lokacji --")
@@ -476,11 +552,22 @@ ok(not lapie("podreczny-balon-laduje", "Balon wlatuje w chmure. Momentalnie prze
    "'Balon wlatuje w chmure' NIE lapie")
 ok(not lapie("podreczny-balon-laduje", "Czujesz jak silny podmuch wiatru uderza w balon. Wszystko zaczyna sie trzasc."),
    "'uderza w balon' NIE lapie")
+ok(lapie("podreczny-statek-przystan", "Niewielki statek wplywa do przystani."), "statek wplywa do przystani")
+ok(lapie("podreczny-statek-przystan", "Niezwykly statek wplywa do przystani."), "niezwykly statek tez")
+ok(not lapie("podreczny-statek-przystan", "Statek sunie szybko po wodzie."), "'Statek sunie' NIE lapie")
+ok(lapie("podreczny-statek-przybil", "Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg."), "kotwica i trap = przybilismy")
+ok(not lapie("podreczny-statek-przybil", "Zaloga statku pracuje preznie i szybko."), "inne zdanie o zalodze NIE lapie")
+ok(lapie("podreczny-balon-stoi", "Niewielki statek."), "statek w opisie lokacji")
+ok(lapie("podreczny-balon-stoi", "Niezwykly statek."), "niezwykly statek w opisie lokacji")
+ok(not lapie("podreczny-balon-stoi", "Stary ork zsiada z statku."), "'zsiada z statku' NIE lapie")
 ok(lapie("podreczny-picie", "Pijesz wode z jeziorka."), "pijesz z jeziorka")
 ok(lapie("podreczny-picie", "Pijesz wode ze zrodelka."), "pijesz ZE zrodelka (log 16.09)")
 ok(lapie("podreczny-picie", "> Pijesz wode ze zrodelka."), "pijesz ze zrodelka z przyklejonym promptem")
 ok(lapie("podreczny-picie", "Czerpiesz troche wody ze studni i zaspokajasz swoje pragnienie."), "czerpiesz ze studni (plac Impur-kir)")
 ok(not lapie("podreczny-picie", "Czerpiesz troche wody ze studni, ale jest metna."), "inne zdanie o czerpaniu NIE lapie (nie zgadujemy brzmienia)")
+ok(lapie("podreczny-picie", "Ostroznie schodzisz do oczka wodnego i pijesz wode o dziwnym smaku i zapachu, ale raczej nie jest ona trujaca."),
+   "oczko wodne w Jasnej dzungli (log 26.09)")
+ok(not lapie("podreczny-picie", "Ostroznie schodzisz do jaskini i rozgladasz sie."), "'schodzisz do' bez picia NIE lapie")
 ok(lapie("podreczny-picie", "Pijesz troche wody z niewielkiego buklaka, oprozniajac go zupelnie."), "pijesz z buklaka (lapie, odsiew w kodzie)")
 ok(not lapie("podreczny-picie", "Wypiles juz tak duzo, ze nie masz ochoty ani na krople wiecej!"), "'Wypiles juz' NIE lapie")
 ok(not lapie("podreczny-picie", "Nie chce ci sie pic i jestes najedzony."), "'Nie chce ci sie pic' NIE lapie")

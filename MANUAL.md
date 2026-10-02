@@ -289,6 +289,91 @@ komendą, np. `wl alarmy agro`. Najczęstszy jest właśnie `agro` (66 razy
 w sesji z 11.09); reszta odzywa się od raz do kilkudziesięciu razy.
 Wyłączenie obowiązuje do najbliższego `reload`.
 
+### Kolory walki — kto kogo i jak mocno
+
+Od 27.09.2026 linie walki koloruje **jeden** skrypt, a nie cztery naraz.
+Zasada jest prosta:
+
+> **Barwa** mówi, **kto kogo** uderzył. **Jasność** mówi, **jak mocno**.
+
+Zimne barwy = cios wychodzi od nas. Ciepłe = cios przychodzi do nas.
+
+| barwa | co to jest | ile tego jest na ekranie |
+|---|---|---|
+| 🟦 **lodowaty błękit** | Twoje ciosy na wrogach | 29 % |
+| 🟪 **fiolet** | ciosy Twojego najemnika na wrogach | 16 % |
+| 🟥 **czerwień** | ciosy wrogów **na Tobie** | 5 % |
+| 🟫 **piasek** | ciosy wrogów na Twoim najemniku | 44 % |
+
+Te procenty to nie ozdoba — z nich wynika cała reszta. Stoisz w drugim
+szeregu, więc ciosy w Ciebie to zaledwie 5 % tekstu walki (i tylko 227 z nich
+faktycznie weszło w czterech logach). Dlatego **czerwień jest zarezerwowana
+wyłącznie dla nich** i tylko ona dostaje tło, gdy cios jest zabójczy.
+A ciosy w najemnika, czyli 44 % wszystkiego, co się przewija, są z założenia
+**przygaszone** — bo 11 194 z tych 13 326 linii to ciosy, które w ogóle nie
+weszły (tarcza, parowanie, zbroja). Nie ma po co ich czytać.
+
+Jasność idzie od 0 do 9, a przed linią stoi **jedna cyfra** w barwie osi — dwa znaki zamiast dawnych
+jedenastu (`[CIOS 4/8] `). Skala jest jedna dla wszystkich rodzajów ciosu:
+wcześniej ten sam cios pokazywał się raz jako `4/8`, a raz jako `4/7`, bo gra
+ma pięć osobnych drabin opisów ran o różnej długości i każdy skrypt dzielił
+przez inną liczbę. Zero znaczy „cios **nie wszedł**" — unik, parowanie,
+zastawa tarczą, zbroja; dziewiątka to trup i tylko ona dostaje tło.
+
+Co znaczy która cyfra — wypisuje `wl kolory`, a dla pamięci tutaj:
+
+```
+0  cios nie wszedl        5  spora rana
+1  nikla ranka            6  gleboka rana
+2  niewielka rana         7  paskudna rana
+3  zauwazalna rana        8  prawie smiertelna
+4  dotkliwa rana          9  trup
+```
+
+Słowa poza „dotkliwą" są **własne gry** — to drabina ran manewru szermierza,
+przeliczona na wspólną skalę. Opis jest orientacyjny: jedna skala niesie
+siedem drabin gry, więc „5" z miecza i „5" z obucha to nie musi być dokładnie
+to samo. Chodzi o to, żeby dały się porównać dwa ciosy.
+
+Osobną barwę dostaje **ogon linii o żywiołaku Twojej broni** („zmrozone cialo
+peka", „cialo wokol rany kamienieje", „niebieskie iskry wyladowan skacza po
+ranie"). To cecha broni, nie ciosu — i dotąd nie miał koloru w ogóle, choć
+w czterech logach jest tego 2 667 linii.
+
+| komenda | co robi |
+|---|---|
+| `wl kolory` | cała paleta na ekranie: cztery osie, dziesięć szczebli, żywiołaki, liczniki sesji |
+| `wl kolory jasnosc 1` | cała paleta o szczebel jaśniej (zakres −3…3; zapamiętuje się na stałe) |
+| `wl kolory znaczniki wyl` | zdejmuje cyfrę z przodu linii |
+| `wl kolory surowe` | co skrypt zobaczył w ostatnich liniach — do zgłaszania błędów |
+
+**Jeśli któryś odcień Ci nie leży** — nie trzeba grzebać w kodzie. Zacznij od
+`wl kolory jasnosc 1` albo `-1`; jeśli to nie wystarczy, powiedz mi, która oś
+i w którą stronę, a przestawię rampę.
+
+**Co zostało wygaszone.** Żeby po linii szedł jeden malarz, a nie kilku,
+zestaw przy każdym `reload` wyłącza kolorowanie walki z paczki
+`warlock_scripts` (foldery `bez_obrazen`, `ciosy_obrazenia`, `spece` oraz
+triggery `zgony`, `ataki`, `opis_walki`) i Twój trigger `niewielkie rana`,
+który malował **całą** linię na jeden zielony 635 razy, bez względu na to, kto
+kogo uderzył. Nie ruszamy niczego, co wysyła komendy: `gonienie` (pogoń za
+uciekającym), `kosztownosci` (zbieranie łupu), `Magia rzucanie`, kondycja,
+GMCP, mapper.
+
+> **Statystyki `/stats def`** (chybione, uniki, parowanie, tarcza, zbroja,
+> trafienia) liczyły właśnie te wygaszone triggery. Teraz liczy je nasz
+> moduł i dopisuje do tej samej tabelki, więc `/stats def` ma działać dalej —
+> ale to jedyna rzecz w tej zmianie, której nie umiem sprawdzić poza grą.
+> Jak wpiszesz `/stats def` po pierwszej walce i liczby będą rosnąć, to jest
+> dobrze; jak staną na zerach — powiedz.
+
+> Wygaszanie robi **kod**, przy każdym `reload`, a nie jednorazowa flaga
+> w profilu. Tak musi być, bo paczka ma własny auto-updater
+> (`/aktualizuj_skrypty`) i po aktualizacji flaga w profilu wróciłaby na
+> swoje miejsce. Flagę można dołożyć dodatkowo, przy **zamkniętym** Mudlecie
+> (`tools/profil_wylacz_przejete.py`) — wtedy stare kolory nie wrócą nawet
+> wtedy, gdy zestaw się nie załaduje.
+
 ### Zbrojownia — co z kogo wypada, zanim to wypadnie
 
 Zestaw uczy się sam, gdy grasz. Do bazy trafia:
@@ -441,6 +526,16 @@ rzeczy:
    2.; reguła na pełny słoik przechodzi na nowy 1., inne +1 — moduł wypisuje,
    co zmienił). Licznik nowego jest „niepewny" (nie wiem, czy słoik z plecaka
    był pusty) — `ob sloik` przelicza.
+   **Numeracja ma sufit** (poprawione 26.09.2026): numery szły w górę po
+   każdym `wez sloik z plecaka`, a w dół schodziły tylko wtedy, gdy słoik
+   naprawdę wracał do plecaka — a zwykle zostaje w rękach. Przez to
+   w bazie stała reguła `Jemiola → 23.` przy **jednym** słoiku, a taki numer
+   nie istnieje: zestaw po cichu pomijał całą wysyłkę i zioło zostawało
+   w rękach bez słowa. Teraz prawdę mówi `i`: linia „Masz przy sobie …"
+   wylicza słoiki, które niesiesz luzem (te w plecaku to zapas i nie mają
+   numerów), a reguły i liczniki wyżej niż ta liczba wracają na ziemię —
+   z głośnym komunikatem, żebyś mógł je ustawić na nowo
+   (`sloiki regula jemiola = 1`).
 4. **Nowy słoik po pełnym** (od 21.09). Gdy gra odpowie „X jest zbyt
    ciezki i nie wejdzie do sloika", moduł sam wysyła `wez sloik z plecaka`
    (tak jak Ty), a po „Bierzesz zamkniety … sloik z … plecaka" —
@@ -545,8 +640,10 @@ linijkę `[ctrl+\] …` mówiącą, co zrobi. Kolejność, gdy pasuje kilka rzec
 | gra mówi „Brama prowadzaca na … jest zamknieta" (albo GMCP widzi zamknięte drzwi) | otwiera bramę. Za pierwszym razem w danym miejscu **serią** jak Twój `/brama`; gdy któryś sposób zadziała, **zapamiętuje go dla tej lokacji** — potem jedna komenda (Erebor: `przyloz dlon do bramy`, Impur-kir: `zastukaj w brame`) |
 | brama właśnie się otworzyła, kierunek znany | idzie przez nią |
 | „…balon laduje" / „…zeppelin nadlatuje" **albo balon już stoi, gdy wchodzisz** („Czerwony ogromny balon." w opisie lokacji — jak pod Ereborem) | `zz;wmzp;kup bilet;wejdz na [to, co tam jest];nawezwij;wmdp` — bez strzelania w nie tę maszynę |
-| na pokładzie, kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
-| woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy" (albo „ze zrodelka", „z jeziorka"), najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu |
+| na pokładzie balonu (lokacja „Kosz."), kapitan krzyczy „Dolecielismy…" | `/y` (Twój alias wysiadania). Na ziemi ten sam krzyk nic nie robi — kapitan krzyczy tak samo, gdy balon przylatuje do Ciebie |
+| **statek**: „Niewielki statek wplywa do przystani." albo statek już stoi przy pomoście („Niewielki statek." w opisie lokacji) | `zz;wmzp;kup bilet;wejdz na statek;nawezwij;wmdp`. Twój `/t` jest o balonie — przy statku `wejdz na zeppelin` i `wejdz na balon` dostawały „Wejdz gdzie ?", a `wejdz na statek` trzeba było dopisywać z ręki |
+| **na pokładzie statku** (lokacja „Poklad."), gra pisze „Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg." | `zejdz ze statku`. Nie `/y` — ten alias zna tylko zeppelin i balon. Zaczepiamy się o zdanie gry, bo krzyk kapitana każda rasa przekręca po swojemu („Doplunelismu du purtu wh Ungir-garze!", „Doplynelismmy do mrrr, prrrzystani na Wyspie Edorrral!") |
+| woda (GMCP, nazwa „Przy studni" albo miejsce już znane) | Ty: `f` (Twoja seria picia). Gdy gra odpowie „Pijesz wode z misy" (albo „ze zrodelka", „z jeziorka", „Ostroznie schodzisz do oczka wodnego i pijesz wode…" — tak mówi Jasna dżungla na Wyspie Edorral), najemnik dostaje `narozkaz napij sie z misy`, a źródło zostaje zapamiętane dla tego miejsca — następnym razem oba pijecie od razu. W nowym miejscu, gdzie woda jest pewna (GMCP), a źródła jeszcze nie znamy, zestaw bierze je z **lokacji o tej samej nazwie** — każda „Jasna dzungla" ma to samo oczko wodne. Gdyby trafił źle, pierwsze „Pijesz wode z…" poprawi to samo |
 | kowal / płatnerz (GMCP) | `wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp` — monety z plecaka, oddanie hurtowo (tak jak radzi wiki), monety z powrotem. Kowal każe płacić od razu przy oddaniu („Placisz…" w tej samej odpowiedzi), więc całość idzie jednym naciśnięciem. **Drugie** naciśnięcie w tej samej kuźni (do 15 minut): `odbierz zbroje;odbierz bronie;/dob` — odbiór i od razu Twój alias dobycia broni (kowal bierze ją z ręki; najemnikowi na razie nie rozkazuje). Forma „wszystkie" pochodzi z wiki, w Twoich logach jest tylko `naostrz szable` — jeśli gra jej nie przyjmie, napisz |
 | tablica ogłoszeń w lokacji | `przejrzyj` |
 | sklep, karczma, gospoda (GMCP: usługa sklep/karczma; bez GMCP — słowo „sklep", „skup", „karczma", „gospoda", „tawerna", „oberża", „zajazd" w nazwie lokacji, ale nie „Przed sklepami") | `/tab` — Twój alias (`ob tablice;ob tabliczke;przeczytaj tablice;przeczytaj tabliczke;przejrzyj`): tabliczka z cennikiem lub wskazówkami i towar. **Drugie** naciśnięcie w tym samym miejscu wychodzi wyjściem nazwanym (w sklepach zwykle `wyjscie`); gdy go nie ma — nic. Po powrocie do sklepu znów `/tab` |
@@ -632,6 +729,177 @@ przepada najwyżej pół minuty walki.
 
 Wszystko to **czyta**, nic nie wysyła. `wl zbrojmistrz` pokazuje, co pamięta.
 
+### Łowiectwo — oprawianie ciał i wiedza o gatunkach
+
+Do tej pory oprawiał to alias `/low`: 24 komendy `wytnij X z ciala` plus
+`przeszukaj cialo`, a trigger `lowca` (na słowie „Wycinasz") wysyłał całą serię
+od nowa po każdym udanym cięciu. Kłopot jest w tym, że **wycinanie to czynność
+czasowa** — z 25 komend wykonuje się zawsze jedna: pierwsza, która ma co ciąć.
+Reszta dostaje „W ciele X nie ma niczego takiego." albo „W tej chwili wykonujesz
+inna czynnosc". W logu z 26.09 wyszło z tego ~1100 komend do serwera na 35
+wycięć. Dwa dalsze triggery profilu („w ciele nie ma", „wykonujesz inna
+czynnosc") istniały tylko po to, żeby ten zgiełk zniknął z ekranu.
+
+Teraz robi to moduł: **jedna komenda i czekanie na odpowiedź**. Dzięki temu wie,
+co z czego wyszło — a to jedyna rzecz, której nie widać, gdy seria leci na oślep.
+
+**`ctrl+L`** (albo `lowiectwo tnij`) — oprawia **wszystkie ciała leżące tutaj**,
+po kolei. Drugie naciśnięcie przerywa.
+
+**Dlaczego „wszystkie" (29.09.2026).** Zgłoszenie: *„mogę ciąć z jednego ciała
+tylko, tego które zabiłem jako ostatnie"*. Tak właśnie działa gra: gołe
+`wytnij … z ciala` trafia w **ostatnio zabitego** — świeże ciało staje na
+początku stosu, dokładnie jak świeżo wzięty przedmiot. Zmierzone na logu
+`2026-09-29#20-20-36`: przy trzech trupach w lokacji wszystkie cięcia poszły
+w zabitego najpóźniej, a **49 z 60 ciał wyszło z lokacji nietkniętych**.
+
+Do pozostałych gra pozwala sięgnąć liczebnikiem — `wez miecz z drugiego ciala`
+odpowiedziało `Bierzesz wysluzony masywny miecz z ciala prostonosego
+zielonowlosego orka.`, więc forma jest potwierdzona odpowiedzią gry.
+
+Koniec wyznacza **gra**, nie licznik zabić: gdy kolejnego ciała nie ma, mówi
+`Nie ma tu niczego takiego.` Licznik zabić i tak by się rozjechał — pogrzeb
+(Twój alias `/zsk zskpogrzeb cialo` udał się 622 razy w logach) i rozkład
+zabierają ciała spod ręki. Dlatego moduł czyta nazwę ciała z **każdej**
+odpowiedzi (`Wycinasz … z ciala X`, `W ciele X nie ma niczego takiego`) i gdy
+trafi na ciało, które już obrobił, przeskakuje na następne. Wejście do nowej
+lokacji zeruje rejestr; `wl lowiectwo` pokazuje, co leży pod nogami.
+
+Jak to leci (od 2.10.2026 — **najpierw przeszukanie**):
+
+1. `przeszukaj cialo` (dla kolejnych ciał `przeszukaj drugie cialo`,
+   `trzecie`… — ta sama forma, co Twoje `ob drugie cialo`). Gra mówi, co
+   **jeszcze** jest w ciele:
+   ```
+   Zaczynasz przeszukiwac cialo krzywozebego pobliznionego hobgoblina.
+   Po dokladnym przeszukaniu ciala stwierdzasz, ze moglbys sprobowac wyrwac
+   lub wyciac dwie rzepki oraz upuscic troche krwi.
+   ```
+2. Z tej listy **zawsze `wytnij`, nigdy `wyrwij`** (Twoja decyzja — na
+   `wyrwij lopatke` gra odpowiada „Uzyj noza") i zawsze w **pojedynczej**:
+   `wytnij rzepke z ciala`, nie `rzepki` — 29.09 `wytnij kosci` dostało „nie ma",
+   a `wytnij kosc` zadziałało. Tyle razy, ile gra podała („dwie rzepki" = dwa
+   cięcia, „piec paznokci" = pięć).
+3. „Nie udalo ci sie znalezc niczego interesujacego." znaczy **pusto** —
+   od razu następne ciało, bez jednej próby. W logach 64 razy i ani razu
+   potem nic z takiego ciała nie wyszło.
+4. Części, które ten gatunek już kiedyś oddał, a o których przeszukanie
+   **jeszcze nigdy** nie wspomniało (np. oko, serce, mięso, skóra), moduł po
+   liście sprawdza jedną krótką próbą — nie wiemy jeszcze, czy przeszukanie je
+   w ogóle zgłasza. Gdy któraś wyjdzie, choć listy w niej nie było, powie to:
+   `przeszukanie nie wymienilo 'oko', a wyszlo`. Każda lista z gry (także z
+   Twojego ręcznego przeszukania) uczy go, którym częściom przeszukanie można
+   ufać — wtedy przestaje je sprawdzać.
+5. Krwi („upuscic troche krwi") nie ruszamy — to nie cięcie.
+6. Na koniec jedna linia: co wyszło i ile. Mięsa i skóry schowasz swoim `ctrl+M`.
+
+Dlaczego tak: w logach z 29.09 jest **12 takich list** i **każda** wymieniała
+części, których moduł nie próbował — miał je za „pudło" po innych ciałach tego
+gatunku, a co jest w ciele, różni się od ciała do ciała. Wycinałeś je potem
+ręcznie (`wytnij rzepke z ciala` → „NOWE: hobgoblina oddaje rzepke").
+
+Dawny sposób — próby część po części, bez przeszukania — zostaje pod
+`lowiectwo przeszukuj wyl`, a moduł sam wraca do niego, gdy gra nie odpowie
+na `przeszukaj`. Opis prób niżej („Pudło nie jest wieczne") dotyczy właśnie
+jego.
+
+#### Pudło nie jest wieczne
+
+To, co da się wyciąć, zależy od umiejętności łowiectwa — więc „w tym ciele tego
+nie ma" może znaczyć „jeszcze nie potrafisz". Dlatego każde pudło zapisuje się
+ze **znacznikiem umiejętności**, a nie na zawsze. Moduł liczy awanse sam, po
+komunikacie „Czujesz ze twoje umiejetnosci w lowieniu dzikich zwierzat poprawily
+sie." — `umiejetnosci` podaje tylko słowo („lowiectwo: poprawnie"), a ono nie
+drgnęło ani razu przy trzech awansach, więc jest bezużyteczne jako miara.
+
+Kolejność prób przy każdym nowym ciele:
+
+| kolejność | powód | co to znaczy |
+|---|---|---|
+| 1 | `pewne` | ta część już z tego gatunku wychodziła (najwięcej wycięć pierwsze) |
+| 2 | `nowe` | nigdy tu nie próbowana — najpierw te, które oddaje najwięcej innych gatunków |
+| 3 | `awans` | próbowałem, nie wyszło, ale od tamtej pory umiejętność poszła w górę |
+| 4 | `ponowka` | nie wyszło, lecz minęło 5 ciał tego gatunku — umiejętność rośnie też bez komunikatu |
+| — | pomijane | nie wyszło niedawno, przy tej samej umiejetności |
+
+Czyli: **jedno ciało na gatunek niczego nie zamyka.** Cisza gry też nie jest
+pudłem (mógł ją zjeść inny skrypt), a „nie ma niczego takiego" *po* udanym
+cięciu tej samej części znaczy tylko „więcej tu nie ma" — nie trafia do wiedzy
+o gatunku.
+
+#### Co wiem i gdzie jeszcze można odkrywać
+
+`lowiectwo` — spis gatunków: ile ciał oprawiłem, ile części znam, ile jeszcze
+**nieznanych**, i co z nich wychodzi. Ta kolumna „nieznan" jest tu po to, żeby
+było widać, gdzie umiejętność może jeszcze podskoczyć: najwięcej do zyskania
+tam, gdzie „cial" mało, a „nieznan" dużo.
+
+`lowiectwo jaguar` — karta gatunku: każda część, ile razy wyszła, ile razy nie,
+co moduł zrobi następnym razem i jak nazywa się rzecz, która z niej wypada
+(skóra nosi przymiotniki moba: „czerwonozolta ogromna skora", ząb nie:
+„zab jaguara").
+
+Start nie jest od zera — z Twoich 41 logów wyczytałem 33 pary gatunek–część,
+które gra już potwierdziła wycięciem: jaguar (8 części), lampart (5), puma (4),
+ocelot (3), strzyga (4), ghoul (3), zombie (2), kościej, pajęczyca, pająk,
+jaszczur.
+
+| komenda | co robi |
+|---|---|
+| `ctrl+L`, `lowiectwo tnij` | oprawia **wszystkie** ciała tutaj, od ostatnio zabitego; drugie naciśnięcie przerywa |
+| `lowiectwo tnij 2` | tylko drugie ciało na stosie (`1` = ostatnio zabite, czyli zachowanie sprzed 29.09) |
+| `lowiectwo stop` | przerywa |
+| `lowiectwo` | spis gatunków |
+| `lowiectwo [gatunek]` | karta jednego gatunku (wystarczy fragment nazwy) |
+| `lowiectwo auto wl` | zaczyna sam po „Rytual ten podziala tylko na ciala humanoidow" — gra mówi tym zdaniem, że przed Tobą zwierzę. Domyślnie **wyłączone**. Od 2.10.2026: **w walce nie tnie** — czeka, aż nikt Cię nie bije (wycinanie blokuje leczenie Gorzoma), a łazik czeka z ruchem, aż oprawianie się skończy |
+| `lowiectwo przeszukuj wl` / `wyl` | `wl` (**domyślnie**, od 2.10.2026): najpierw `przeszukaj cialo`, potem `wytnij` tylko tego, co gra wymieni. `wyl`: dawne próby część po części |
+| `lowiectwo czesc +grzywe` / `-grzywe` | dołóż albo zdejmij część z listy prób (lista jest Twoja z `/low`, bez wariantu `wyrwij` — na niego gra odpowiada „Uzyj noza") |
+| `/om` | **odłóż z siebie wszystkie części ciała** wycięte z ciał (komenda gry `odloz`) |
+| `lowiectwo mnoga` | tabela liczby mnogiej części (to ona buduje `/om`) |
+| `lowiectwo mnoga ucho = uszy` | naucz formy dla nowej części |
+| `wl lowiectwo` | epoka umiejętności, co oprawiam teraz, liczniki sesji |
+
+
+**`/om` — odłóż części ciała (29.09.2026).** Jedna komenda wykłada z Ciebie
+**wszystko, co wycięto z ciał** — komendą gry `odloz`, bez chowania czegokolwiek
+do pojemnika:
+
+```
+odloz skory; odloz miesa; odloz nerki; odloz uszy; … ; odloz pancerze
+```
+
+22 rodzaje, po jednym na komendę. Czego akurat nie masz przy sobie, gra kwituje
+niegroźnym `Odloz co?`.
+
+Lista **nie jest przepisana na sztywno** — liczy się z tej samej listy części,
+według której moduł tnie. Gdy dołożysz część (`lowiectwo czesc +grzywe`),
+wejdzie do `/om` sama.
+
+Jest jeden haczyk: wycinasz w liczbie **pojedynczej** (`wytnij ucho z ciala`),
+a odkładasz w **mnogiej** (`odloz uszy`), a polskie formy są nieregularne —
+`ucho→uszy`, `oko→oczy`, `kieł→kły`, `ząb→zęby`. Żadna reguła tego nie wyliczy,
+więc formy są wypisane wprost: nazwy wzięte z Twojego wpisu `/sak` (stąd komplet
+22 rodzajów), a potwierdzone Twoimi własnymi komendami z logów — `odloz czaszki`,
+`odloz kly`, `odloz uszy`, `odloz zeby`, `odloz miesa`. Dla **nowej** części
+moduł powie głośno, że formy nie zna, i użyje pojedynczej — wtedy:
+
+```
+lowiectwo mnoga grzywe = grzywy
+```
+
+Zapamięta ją na stałe. `lowiectwo mnoga` bez argumentów pokazuje całą tabelę
+i od razu wypisuje, czego brakuje.
+
+> Dwa triggery Twojego profilu zostały **wyłączone** (nie skasowane):
+> `lowca`, bo wysyłał `/low` i biłby się z modułem o to samo ciało, oraz
+> `w ciele nie ma`, bo kasował z ekranu (`deleteLine`) właśnie te linie, z
+> których moduł się uczy. `wykonujesz inna czynnosc` **został** — pierwsze
+> wystąpienie zawsze przepuszcza, a tylko ono jest potrzebne. Sam alias `/low`
+> działa dalej, gdybyś chciał wrócić do starego sposobu — i **moduł i tak się
+> wtedy uczy**: linia „Zaczynasz sprawnie wycinac skore z ciala…" mówi mu
+> wszystko, czego potrzebuje, więc Twoje własne cięcia też dopisują się do
+> wiedzy o gatunku (bez zliczania ciał).
+
 ### Bossowie — kto jest bossem, co nosi, kiedy ostatnio padł
 
 Zbrojownia zbiera, co nosi i zostawia każdy mob — bossowie też. Ten moduł
@@ -644,17 +912,27 @@ Słownik (`modules/wiedza/bossowie.lua`) ma dwie warstwy:
   gry po **przydomkach** — Śródziemie 35, Orchia 25 („Krol Minotaurow",
   „Mastah, Szef Karlow"). Gra nigdy nie wypisuje przydomka przy zabiciu,
   więc sam przydomek nie mówi, jak mob nazywa się w walce.
-- **Rozpoznane moby** — 14 wyczytanych z Twojej bazy (rytuały i oceny,
-  rzeczy w poświacie, imiona własne). Osiem z nich ma dopasowany przydomek
+- **Rozpoznane moby** — 15 wyczytanych z Twojej bazy (rytuały i oceny,
+  rzeczy w poświacie, imiona własne). Dziewięć z nich ma dopasowany przydomek
   (Mastah, Uguluk = Przywódca Goblinów spod Samotnej Góry, okrutny kobold =
   Herszt Koboldów, stara mumia = Mumia w kurhanie, gobor = Przywódca Goborów,
   troll z Jaskini2 = Ogromny Troll z Jaskini za Wodospadem, ożywieniec
-  = Ożywieniec na pustyni, dumny władczy hobgoblin = Władca Hobgoblinów
-  z Zamku — ten ostatni to domysł, „(?)"). Sześciu na tabliczkach **nie ma**
+  = Ożywieniec na pustyni, **dziki szalony kmaran = Mroczny Kmaran Sithe**,
+  dumny władczy hobgoblin = Władca Hobgoblinów z Zamku — ten ostatni to
+  domysł, „(?)"). Sześciu na tabliczkach **nie ma**
   (minotaur i rycerz z Ruin, Eoman, hobgobor, uruk, ogr) — karta mówi wtedy
   „brak na tabliczce".
 
-**52 przydomki są jeszcze bez twarzy.** Gdy zabijesz bossa, którego zestaw
+**Mroczny Kmaran Sithe** (dopisany 26.09.2026) to „dziki szalony kmaran"
+z Wyspy Edorral (obszar „Sithe, lokacje"). Poznać go po broni: **azurowe
+smolistoczarne ostrze otoczone delikatna blekitna poswiata** — wiki wymienia
+je wśród unikatów jako broń Przywódcy Sithe (magia powietrza, +uniki), i był
+jedynym kmaranem z rzeczą w poświacie na całej wyspie. Nosi komplet
+drewniany posrebrzany (pancerz, naramienniki, nagolenniki, karwasze),
+w ciele była morska turkusowa książka. Bije magią powietrza („Bezsilny
+podmuch wiatru otacza trafione miejsce") i dobrze unika.
+
+**51 przydomków jest jeszcze bez twarzy.** Gdy zabijesz bossa, którego zestaw
 nie zna, powiedz mi, jak nazywał się w walce i który to przydomek — dopiszę.
 
 **Alarm.** Gdy boss ze słownika pojawi się w linii z gry (wejdziesz do
@@ -725,7 +1003,7 @@ nie wysyła**.
 | `kalendarz okna` | **okna kwiatu paproci** w tej (albo najbliższej) pełni: które minęło, które trwa, za ile następne |
 | `kalendarz ksiezyc` | wszystkie obserwacje księżyca (z logów i z gry) i modele, które do nich pasują |
 | `kalendarz sync` | wysyła `data`, `czas`, `ob ksiezyc` — zegar i księżyc sprawdzają się z grą |
-| `kalendarz ustaw 12:00` | **tylko po restarcie serwera**: ustawia godzinę gry ręcznie (dzień zostaje). **Nie ustawiaj z odpowiedzi na `czas`** — jest rozmyta: tuż po wschodzie gra mówi „między piątą a siódmą", a jest ok. 06:00. 21.09 `kalendarz ustaw 07:00` przesunął dobry zegar o godzinę gry do przodu — moduł ogłosił pełnię 5 min za wcześnie i uznał, że żaden model nie pasuje. Zegar stroi się sam: z wschodów/zachodów i z **przeskoku fazy księżyca** (dwa `ob ksiezyc` po obu stronach północy gry — faza zmienia się dokładnie o 00:00, więc to pomiar co do minuty) |
+| `kalendarz ustaw 12:00` | **tylko po restarcie serwera**: ustawia godzinę gry ręcznie (dzień zostaje). **Weź godzinę ze słońca, nie z `czas`** — przy rozjeździe zegara linia o wschodzie/zachodzie podaje teraz gotową komendę („zachod slonca o 18:08 czasu gry zamiast o 17:00 … albo od razu: kalendarz ustaw **17:00**"). 26.09 tej podpowiedzi jeszcze nie było: gra napisała tylko „zamiast o 17:00", a wpisane z rozmytego `czas` `kalendarz ustaw 19:00` odsunęło zegar o dwie godziny w drugą stronę. **Nie ustawiaj z odpowiedzi na `czas`** — jest rozmyta: tuż po wschodzie gra mówi „między piątą a siódmą", a jest ok. 06:00. 21.09 `kalendarz ustaw 07:00` przesunął dobry zegar o godzinę gry do przodu — moduł ogłosił pełnię 5 min za wcześnie i uznał, że żaden model nie pasuje. Zegar stroi się sam: z wschodów/zachodów i z **przeskoku fazy księżyca** (dwa `ob ksiezyc` po obu stronach północy gry — faza zmienia się dokładnie o 00:00, więc to pomiar co do minuty) |
 | `kalendarz auto 10` | co 10 min wysyła `ob ksiezyc` (odpowiedź znika z ekranu); `kalendarz auto wyl` wyłącza. Gdy księżyc jest pod horyzontem albo jesteś w budynku, gra nic nie mówi — to normalne |
 | `kalendarz pasek wl` / `wyl` | jednolinijkowy pasek na dole okna: data, godzina, słońce, księżyc, termin pełni |
 | `wl kalendarz` | diagnostyka: kotwica zegara, pomiary z wschodów/zachodów, liczniki; `wl kalendarz reset` przywraca domyślną kotwicę |
@@ -832,14 +1110,64 @@ i wpisujesz `lazik start`. Łazik:
    wejdzie (bo kierunek prowadził w nieznane), nie szuka tam i od razu
    wychodzi tą samą drogą.
 
-**Kiedy staje sam.** Ktoś Cię zaatakował („X atakuje cie!", „przebija sie
-przez twoja obrone", „Koncentrujesz sie na walce"), wpadłeś w panikę,
-**ruszyłeś się sam** (nowa lokacja bez jego komendy — łazik nie przechwytuje
-Twoich kierunków, więc każdy Twój ruch go zatrzymuje), mało zdrowia (GMCP).
-Gdy zgubisz najemnika („Gdzies po drodze zagubiles Gorzoma."), czeka do
-30 s, aż dobiegnie („Gorzom wbiega lekko zdyszany."). Gdy jesteś zmęczony
-(GMCP, próg „nieco wyczerpany"), robi pauzę i sprawdza co 20 s. Pełny słoik
-— ostrzega raz (zioło zostaje w rękach; `sloiki regula … = 2`).
+**Walka nie zatrzymuje łazika — czeka.** (Zmiana z 27.09.2026; wcześniej
+stawał na dobre i trzeba było wpisywać `lazik start`.) Gdy ktoś Cię zaatakuje
+(„X atakuje cie!", „przebija sie przez twoja obrone", „Koncentrujesz sie na
+walce"), łazik **zamiera**: nie wysyła do gry ani jednej komendy, bo postać
+bije się sama. Wraca do szukania po 4 sekundach ciszy od chwili, gdy gra
+powie, że walka się skończyła:
+
+- `Zabiles <mob>.` — Ty dobiłeś,
+- `Gorzom zabil <mob>.` — najemnik dobił (sprawdza, że to **Twój** najemnik),
+- `Uspokajasz sie.` — najpewniejszy znak: pada po **ostatnim** przeciwniku
+  (w 48 logach 505 razy, a trupów było 2327 — jeden na walkę, nie na trupa),
+- `Uciekles <mob>.` / `Udalo ci sie gdzies uciec!` / `Twoja trwoga mija.` —
+  wyszedłeś z walki, także po panice.
+
+Gdy zaraz po trupie gra weźmie następnego przeciwnika, powrót się odkłada —
+i tak aż do końca. Jeśli GMCP mówi, że ktoś nadal Cię bije, czeka dalej
+(najwyżej ~30 s ponad to). Po `Wpadasz w panike!` gra sama wyrzuca Cię
+z lokacji — łazik o tym wie, więc nie uzna tego za Twój ręczny ruch; po
+wylądowaniu szuka tam, gdzie wypadł. Nie chcesz tego? `lazik po-walce wyl`
+przywraca dawne zachowanie (walka = stop).
+
+**Kiedy staje sam.** Mało zdrowia (GMCP), **śmierć najemnika**
+(„… zabil Gorzoma." — wtedy trzeba wynająć nowego, więc łazik nie idzie
+dalej sam), **ruszyłeś się sam** (nowa lokacja bez jego komendy — łazik nie
+przechwytuje Twoich kierunków, więc każdy Twój ruch go zatrzymuje) i walka,
+która trwa dłużej niż 5 minut. Gdy zgubisz najemnika („Gdzies po drodze
+zagubiles Gorzoma."), czeka do 30 s, aż dobiegnie („Gorzom wbiega lekko
+zdyszany."). Gdy jesteś zmęczony (GMCP, próg „nieco wyczerpany"), robi pauzę
+i sprawdza co 20 s. Pełny słoik — ostrzega raz (zioło zostaje w rękach;
+`sloiki regula … = 2`).
+
+**Wpadnięcie do wody.** Na Martwych Bagnach ziemia usuwa się pod nogami:
+„Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu
+z metna, czarna woda!" — i stoisz w wodzie, z której jedyne wyjście nazywa się
+`brzeg`. To jest groźne: po kilku turach na powierzchni postać tonie
+(„Jestes pod woda.") i zaczyna się topić („Dlawisz sie woda, a twoje pluca nie
+maja czym oddychac." — w Twoim logu z 27.09 jedenaście razy pod rząd).
+
+Łazik reaguje **od razu**, w 0,2 s po tej linii: wysyła `brzeg`, a jeśli nic
+się nie zmieni — ponawia (najwyżej 6 razy, potem staje i mówi, żebyś wyszedł
+ręcznie). Po „Przeplywasz na brzeg." wraca do roboty w tej samej lokacji.
+Zioło, które gra znalazła już w wodzie (szukanie zaczęte przed wpadnięciem
+kończy się normalnie), jest policzone.
+
+W praktyce (trzy wpadnięcia 27.09, za każdym razem tak samo) **dwa pierwsze
+`brzeg` gra odbija**: wpadasz w trakcie `szukaj ziol`, a szukanie to czynność
+czasowa — „W tej chwili wykonujesz inna czynnosc". Przechodzi to trzecie,
+po wyniku szukania. Odbite próby nie liczą się do tych sześciu (inaczej dłuższa
+czynność zjadłaby cały limit), a ponowienie po odbiciu idzie szybciej — 1,5 s.
+Całe wyjście zajmuje więc ok. 6 sekund i postać **nie zaczyna nawet tonąć**
+(w logu z 13:12 ani razu nie było „Jestes pod woda.").
+
+Dlaczego po tekście, a nie po mapie: **gra nie mówi GMCP, że jesteś w wodzie**.
+Sprawdziłem to na Twoich danych — zioło znalezione w wodzie zapisało się
+w bazie na lokacji bagna, w mapie łazika (1768 lokacji) nie ma ani jednej
+oznaczonej jako woda, a wyjście `brzeg` nie pojawiło się w żadnym zestawie
+wyjść z GMCP. Dla wody, która **jest** osobną lokacją (jeziora, rzeki), łazik
+ma drugą drogę: wyjście nazwane `brzeg` w wyjściach z GMCP.
 
 **Pełnia.** W oknie kwiatu paproci (kalendarz) zamiast `szukaj ziol` wysyła
 `szukaj paprotki` — wyłączasz przez `lazik paprotka wyl`.
@@ -847,7 +1175,7 @@ Gdy zgubisz najemnika („Gdzies po drodze zagubiles Gorzoma."), czeka do
 | komenda | co robi |
 |---|---|
 | `lazik` | karta: gdzie jest, co zrobi, które wyjścia jeszcze do sprawdzenia, liczniki przebiegu, ustawienia |
-| `lazik start` | rusza stąd (najpierw szuka tu). Po `lazik stop` albo zatrzymaniu przez walkę — **wznawia** ten sam przebieg (pamięta, co przeszukał), jeśli stoisz tam, gdzie stanął, albo w lokacji już przeszukanej; z obcego miejsca zaczyna nowy |
+| `lazik start` | rusza stąd (najpierw szuka tu). Po `lazik stop` albo po zatrzymaniu (mało zdrowia, śmierć najemnika, Twój ruch) — **wznawia** ten sam przebieg (pamięta, co przeszukał), jeśli stoisz tam, gdzie stanął, albo w lokacji już przeszukanej; z obcego miejsca zaczyna nowy |
 | `lazik start [kierunek]` | jak wyżej, ale pierwszy krok w podanym kierunku (np. `lazik start n`) |
 | `lazik stop` / **F9** | zatrzymuje. Jeśli gra jeszcze szuka, wynik i tak przyjdzie — łazik już na niego nie zareaguje |
 | `lazik wroc` | najkrótsza znana droga na miejsce startu (bez szukania po drodze) |
@@ -861,6 +1189,7 @@ Gdy zgubisz najemnika („Gdzies po drodze zagubiles Gorzoma."), czeka do
 | `lazik obszar wl\|wyl` | trzymaj się obszaru startu z GMCP (domyślnie **wyl** — trakt i las bywają osobnymi obszarami) |
 | `lazik teren wl\|wyl` | filtr terenu (domyślnie **wl**); `wyl` = wchodzi wszędzie, także do wioski |
 | `lazik paprotka wl\|wyl` | w oknie kwiatu paproci szukaj paprotki (domyślnie **wl**) |
+| `lazik po-walce wl\|wyl` | co robić, gdy zaczyna się walka: **wl** (domyślnie) = czekaj i po walce wróć do szukania; **wyl** = zatrzymaj się, jak przed 27.09.2026 |
 | `lazik odstep [min]` | pomijaj lokacje przeszukane w ostatnich [min] minutach — także z poprzednich przebiegów (domyślnie `0` = tylko ten przebieg). Zioła odrastają (jedno miejsce dało 55 znalezisk na 77 szukań w jednej sesji), więc po pętli warto wracać |
 | `wl lazik` | diagnostyka: faza, lokacja z GMCP (**rodzaj terenu** — sprawdź, czy gra go podaje), ostatnie zdarzenia. Gdy łazik zrobi coś dziwnego, wklej to razem z linią gry |
 
@@ -885,6 +1214,14 @@ pokaże `rodzaj 8 (las)` albo `brak`), skala zdrowia i zmęczenia w GMCP
 (`Hp` 0–13, `Fatigue` 0–9 — z kodu paczki), oraz co gra odpowie na
 `szukaj ziol` w mieście (w logach nigdy tam nie szukałeś). Pierwszy
 przebieg zrób krótki, w znanym terenie, i zerknij na `wl lazik`.
+
+**Sprawdzone w grze 27.09.2026** (log `2026-09-27#13-12-10`: 65 lokacji,
+322 znaleziska): **30 walk → 30 powrotów** do szukania (14 po „Uspokajasz sie.",
+16 po „Zabiles"), **3 wpadnięcia do wody → 3 wyjścia** na brzeg, ani razu
+„ruszyles sam", jeden stop — i to ten dobry: „przeszukalem wszystko
+w zasiegu: lokacji 65, znalezisk 157". Jeśli kiedyś coś nie zagra, wklej mi
+kawałek logu razem z `wl lazik` — wiersz `walka` pokazuje, na co czeka, a wiersz
+`woda`, ile prób `brzeg` poszło, ile gra odbiła i kiedy była ostatnia linia z wody.
 
 ### Łazik po expowiskach — sam chodzi i bije
 
@@ -950,9 +1287,10 @@ zna bramka najemnika.
 - w lokacji jest **gracz** (żadnego PK, żadnego bicia komuś pod nosem);
 - w lokacji jest **boss** (rozpoznaje go słownik `bossowie`) — `lazik exp boss wyl`, gdy chcesz go bić;
 - atakuje Cię coś, **czego nie ma na liście celów** — wtedy mówi wprost: dopuść (`lazik exp cele +…`) albo uciekaj sam;
-- `Wpadasz w panike!` — gra wyrzuca Cię z lokacji, więc nie ma sensu udawać, że nic się nie stało;
 - **najemnik wpada w panikę** albo ucieka (w trybie zasłony to koniec zasłony);
-- Twoja kondycja spadła do progu (domyślnie 5/13);
+- **najemnik ginie** — wtedy staje natychmiast i się nie rusza (dalej biłby się sam);
+- Twoja kondycja spadła do progu `hpStop` (5/13) **przy wyłączonym odwrocie** — z włączonym (domyślnie) robi wtedy odwrót, nie stop;
+- odwrót się nie udał: wszystkie wyjścia zablokowane, trzy lokacje bez chwili spokoju, albo drugi odwrót z tej samej lokacji w niecałe dwie minuty;
 - walka trwa dłużej niż 10 minut albo w grze zapadła cisza na 45 s przy żywym wrogu;
 - brak `gmcp.Objects` (czyli nie wie, kto stoi w lokacji).
 
@@ -960,11 +1298,12 @@ zna bramka najemnika.
 w miejscu**, aż się wylizesz (sprawdza co 20 s), i dopiero wtedy atakuje.
 Zmęczenie pauzuje tak samo, jak w trybie zielarskim.
 
-**Leczy najemnika.** Gdy jego kondycja spadnie do 7/13 lub niżej, wysyła
-`/mlekn` — Twój własny alias. Zna oba cooldowny z logów („W twym umysle
-pobrzmiewaja jeszcze slowa poprzednich modlitw, ochlon" i „Czujesz, ze Graam
-nie wyslucha jeszcze tej modlitwy"), więc nie strzela w kółko. Wyłączasz
-przez `lazik exp lecz 0`; siebie leczy dopiero po `lazik exp leczmnie 6`.
+**Leczy najemnika.** Gdy jego kondycja spadnie o **dwie kreski** (11/13 lub
+niżej), wysyła `/mlekn` — Twój własny alias. Zna oba cooldowny z logów
+(„W twym umysle pobrzmiewaja jeszcze slowa poprzednich modlitw, ochlon"
+i „Czujesz, ze Graam nie wyslucha jeszcze tej modlitwy"), więc nie strzela
+w kółko. Szczegóły — razem z maną i odwrotem — niżej. Wyłączasz przez
+`lazik exp lecz 0`.
 
 **Kółko po odrodzeniu.** Po obejściu całego expowiska wraca do lokacji
 wyczyszczonych ponad 8 minut temu i zaczyna nową rundę — bez końca, dopóki
@@ -973,7 +1312,9 @@ nie wciśniesz F9. `lazik exp odstep 0` = jedno przejście i koniec.
 **Łupu nie zbiera** — robi to Twój własny trigger z profilu („kosztownosci":
 `wez kosztownosci z ciala;wloz monety do plecaka;…;/zsk`, 1084 razy w logach).
 Łazik tylko **czeka**, aż ta paczka komend i rytuał pogrzebowy ucichną, i
-dopiero wtedy rusza dalej.
+dopiero wtedy rusza dalej. Od 2.10.2026 czeka też, aż skończy się **oprawianie
+ciał** (`lowiectwo`) i **Twoja modlitwa** — ruch w ich trakcie gra odbija albo
+przerywa czar.
 
 | komenda | co robi |
 |---|---|
@@ -981,9 +1322,11 @@ dopiero wtedy rusza dalej.
 | `lazik exp start [kierunek]` / **F10** | rusza stąd. F10 drugi raz = stop |
 | `lazik exp stop` / **F9** | zatrzymuje |
 | `lazik exp tryb sam` \| `zaslona` | dwa tryby (wyżej) |
+| `lazik exp magia wl\|wyl\|auto\|nie` | czary: `wyl` = **nic nie czaruje** (ani lancy, ani leczenia), `auto` = lanca wg many (**domyślne**), `wl` = lanca zawsze, `nie` = listy `mustaw` nie ruszam |
+| `lazik exp czekaj [s]` / `lazik exp czekaj tu wl\|wyl` | zasadzki: ile sekund czekać w pustej lokacji — **tylko w regionach, gdzie gra je zapowiada** (Moria i te, których się nauczy); `lazik exp czekaj` = karta |
 | `lazik exp cele` | lista dopuszczonych gatunków w tym obszarze, skąd się wzięła, i co stoi w lokacji poza listą |
 | `lazik exp cele +gobor` | dopuść gatunek w tym obszarze; `-gobor` = zabroń (Twój wpis wygrywa z historią) |
-| `lazik exp lecz [0..13]` | kondycja najemnika, przy której leczysz go `/mlekn` (domyślnie 7, `0` = nie lecz) |
+| `lazik exp lecz [0..13]` | kondycja najemnika, przy której leczysz go `/mlekn` (domyślnie **11** = dwie kreski, `0` = nie lecz) |
 | `lazik exp leczmnie [0..13]` | to samo dla siebie (`/mlek`; domyślnie wyłączone) |
 | `lazik exp wsparcie wl\|wyl` | po każdym nowym celu wysyłaj `/nw` (`narozkaz wesprzyj`), żeby najemnik bił to samo. Domyślnie **wyl** |
 | `lazik exp progi [walka] [stop]` | kondycja, od której zaczynasz walkę, i ta, przy której stop (domyślnie `10 5`) |
@@ -1018,13 +1361,399 @@ celów wychodziła pusta, choć masz tam 62 okazy goblina. Też naprawione.
 Wpisuj `wl obiekty`, kiedy bot zachowa się dziwnie — pokazuje surowo, co mówi
 serwer i jak ja to rozumiem.
 
-**Czego nie robi:** nie rzuca lancy ani innych czarów (gra bije sama, runda
-po rundzie), nie oskórowuje (`/low` i tak kłóci się z Twoim rytuałem `/zsk`
-— ciało znika), **nie ucieka** przy niskim zdrowiu (wpadnięcie w nieznaną
-lokację w trakcie walki bywa gorsze niż stanie w niej), nie wzywa nowego
-najemnika (kosztuje 30 złotych), nie celuje pojedynczo (`zabij ob_…`) —
+**Czego nie robi:** nie rzuca lancy ani innych czarów poza leczeniem (gra bije
+sama, runda po rundzie), nie oskórowuje (to teraz osobny moduł — `ctrl+L`),
+nie wzywa nowego najemnika (kosztuje 30 złotych), nie celuje pojedynczo
+(`zabij ob_…`) —
 lokacja z mieszanką „wolno / nie wolno" jest pomijana, nie rozbierana na
 cele.
+
+#### Leczenie Gorzoma, mana i odwrót (od 27.09.2026)
+
+Wcześniej moduł czekał z leczeniem do **7/13**, czyli aż Gorzomowi zejdzie sześć
+kresek — trzy razy za późno. Twoja reguła to dwie kreski, więc próg to teraz
+**11/13**. Nie jest to zgadywanie: jedno `/mlekn` leczy „kilka ran" (w Twoich
+45 logach 246 razy) i tyle właśnie wraca. Rzucone o kreskę za wcześnie gra
+kwituje „**jedna z ran**" — 59 razy na 305 leczeń Gorzoma, czyli co piąte
+rzucenie było w połowie zmarnowane. `wl exp` pokazuje oba liczniki, więc widzisz,
+czy próg trzyma się rzeczywistości.
+
+**Moduł leczy tylko z drugiego szeregu.** Powiedziałeś: „z pierwszej linii staram
+się nie leczyć, bo często czary wtedy nie wchodzą" — więc gdy leczenie jest
+potrzebne, a stoimy z przodu, moduł najpierw wysyła `przejdz za najemnika` i leczy
+dopiero po schowaniu się. Wyłącznik: `lazik exp ztylu wyl`.
+
+**Siebie w walce nie leczy.** Jeden cooldown, dwóch pacjentów, a w logach stosunek
+to 583 : 62 na rzecz Gorzoma. Poobijanego siebie załatwia odwrót (niżej).
+
+**Mana zamiast leczenia.** „Czasami wybieram wejście przed niego, jak mam mało
+many" — moduł robi teraz to samo: przy manie **2/11 i mniej**, gdy Gorzom jest
+ranny, wysyła `przejdz do przodu` + `narozkaz przejdz do tylu` i zbiera ciosy na
+siebie. Z pierwszego szeregu nie czaruje wcale (i tak nie ma czym). Gdy mana
+wróci do **5/11**, chowa się za niego i znów leczy — albo wcześniej, **gdy Gorzom
+wyzdrowieje**: nie ma już kogo leczyć, więc nie ma po co stać z przodu. Ten drugi
+powód dołożyłem 29.09, bo bez niego się zakleszczało: w trzech logach „idę przed
+Gorzoma" padło dwa razy, a „wracam za najemnika" **ani razu** — mana nie
+dochodziła do 5/11, dopóki lanca siedziała na liście, więc moduł zostawał
+w pierwszym szeregu na stałe i tankował bez leczenia. Mana pochodzi z tego samego
+źródła, co Twoje okienko kondycji (`Char.Vitals`, 12 stopni).
+Progi: `lazik exp mana [przód] [tył]`, `lazik exp mana 0 0` wyłącza.
+
+#### Odwrót — ucieczka na leczenie i powrót
+
+Do tej pory przy **5/13** moduł robił STOP. To nie ratunek: w logu z 26.09 po
+komunikacie `(lazik) STOP - malo zdrowia (5/13)` siedem hobgoblinów biło dalej
+przez 25 linii, a potem musiałeś uciekać cztery razy, bo każda kolejna lokacja
+też była pełna — dopiero piąta („Przy zwodzonym moście") była cicha.
+
+Teraz przy **7/13** moduł wychodzi z walki sam:
+
+1. **Wyjście.** Wysyła kierunek — a to jest ucieczka, więc gra może odmówić:
+   `X blokuje ci drogę ucieczki na Y` (7 razy w logach; raz potrzebowałeś
+   czterech prób przy pięciu minotaurach). Wtedy próbuje innego wyjścia, a tej
+   blokady **nie** zapisuje na całą sesję.
+2. **Gdzie.** Najpierw drogą, którą przyszedł — tę lokację sam sprzątnął minutę
+   temu. Potem wyjściami do lokacji, które sam wyczyścił (najświeższe pierwsze).
+   Na końcu czymkolwiek, byle wyjść. **Nigdy** tam, skąd właśnie ucieka, ani tam,
+   gdzie w tym odwrocie już był. Najwyżej trzy lokacje (`lazik exp odwrotkrokow`).
+3. **Leczenie.** W cichej lokacji leczy siebie i Gorzoma do **11/13**, kogo
+   bardziej brakuje — tego pierwszego. **Nie rusza się w tym czasie**: w ruchu
+   czary nie wchodzą (`Nie możesz opanować otaczającej cię energii i ruchu
+   jednocześnie` — 46 razy w logach). Jeśli ktoś w trakcie wejdzie i zaatakuje,
+   ucieka dalej. Jeśli mana spadnie do zera, a kondycja wciąż niska — staje
+   i mówi.
+4. **Powrót.** Wraca po mapie tam, skąd uciekł, i bije dalej.
+
+`Wpadasz w panike!` też tu należy: gra wyrzuca Cię sama, więc moduł tylko
+uprzedza łazika (inaczej wziąłby to za ruch ręczny i stanął) i leczy się tam,
+gdzie wylądujesz. Wcześniej panika była stopem.
+
+**Kiedy jednak staje:** drugi odwrót z tej samej lokacji w niecałe dwie minuty
+(„to expowisko jest na nas za mocne"), zablokowane wszystkie wyjścia, trzy
+lokacje bez chwili spokoju, leczenie dłuższe niż pięć minut bez poprawy.
+
+| komenda | co robi |
+|---|---|
+| `lazik exp lecz 11` | próg leczenia Gorzoma (11/13 = dwie kreski) |
+| `lazik exp ztylu wl\|wyl` | czy czarować tylko z 2. szeregu (domyślnie **wł**) |
+| `lazik exp mana 2 5` | przy 2/11 idę przed niego, przy 5/11 wracam; `0 0` wyłącza |
+| `lazik exp odwrot wl\|wyl` | odwrót zamiast stopu (domyślnie **wł**) |
+| `lazik exp odwrot 7 11` | przy 7/13 wychodzę, leczę się do 11/13, wracam |
+| `lazik exp odwrotkrokow 3` | ile lokacji najwyżej na szukanie spokoju |
+| `lazik exp leczmaks 300` | sekundy na leczenie, potem alarm |
+| `wl exp` | faza (`walka` / `odwrot` / `leczenie` / `powrot`), kondycja i mana, liczniki odwrotów i „za wcześnie" |
+
+> Tak było do 29.09.2026. Od tamtej pory listą `mustaw` zarządza moduł
+> (`lazik exp magia`, niżej w „Magia w walce") — a `lazik exp magia nie`
+> przywraca dawne zachowanie: lista zostaje Twoja.
+
+
+#### Dlaczego zginął Gorzom i co się zmieniło (27.09.2026)
+
+Stało się to na pierwszym przebiegu po tamtej przebudowie i był to **mój błąd**,
+nie Twój. Log pokazuje go linia po linii:
+
+```
+(exp) 12 celow: dlugowlosy chudy hobgoblin, jednooki mlody hobgoblin, ...i 8 wiecej
+gzabij wszystkich
+przejdz do przodu
+narozkaz przejdz do tylu
+(exp) mana 0/11 - nie mam czym leczyc, ide przed Gorzom i zbieram ciosy na siebie
+Alez jestes juz w pierwszym szeregu.
+przejdz za najemnika            <-- to cofnęło mnie za niego
+...około 600 linii ciosów...
+Gorzom osuwa sie na ziemie w agonii.
+Jednooki dojrzaly hobgoblin zabil Gorzoma.
+```
+
+Cztery rzeczy zawiodły jednocześnie:
+
+1. **Nie było limitu celów.** Moduł wszedł w lokację z **dwunastoma**
+   hobgoblinami i zaatakował wszystkich. W tym samym logu siedmiu dało się
+   wyczyścić w 4:39, a przy trzynastu musiałeś uciekać sam.
+2. **Nie było bramki many.** Mana była już **0/11**, czyli nie było czym leczyć
+   Gorzoma — a to on stoi z przodu. Wejście w taką walkę to był wyrok.
+3. **Zasłona kasowała świadome wyjście przed niego.** `gzabij wszystkich` planuje
+   zasłonę na 1,5 s później; mana w tym czasie kazała mi wyjść przed Gorzoma,
+   a ta zaplanowana zasłona cofnęła mnie za niego. Skończyło się tym, że Gorzom
+   tankował, a ja stałem schowany bez many.
+4. **Kondycja Gorzoma w ogóle nie była powodem odwrotu.** Moduł pilnował tylko
+   **mojego** zdrowia — a mnie nic nie było, bo byłem schowany. Odwrót włączył
+   się dopiero po jego śmierci, kiedy mnie zaczęli tłuc.
+
+#### Co teraz pilnuje jego życia
+
+**Nie wchodzi w lokację z więcej niż ośmioma celami.** Mówi wtedy głośno, ile
+ich było, i idzie dalej. Jeśli celów **przybędzie** ponad limit w trakcie walki —
+odwrót.
+
+**Limit jest osobny dla każdego expowiska** (Twoja prośba z 28.09: „sa expowiska
+gdzie mozemy bic 8 wrogow i jest OK, a sa takie gdzie 1 czy 2 to max").
+Ustaw go nisko tam, gdzie jest ciężko, a w reszcie świata nic się nie zmieni:
+
+| komenda | co robi |
+|---|---|
+| `lazik exp makscelow 2` | **w tym obszarze** (tym, w którym stoisz) najwyżej 2 cele; więcej — mija lokację |
+| `lazik exp makscelow` | karta: ile obowiązuje tutaj, skąd to się wzięło, i spis obszarów z własnym limitem |
+| `lazik exp makscelow wszedzie 8` | limit tam, gdzie obszar nie ma swojego (to jest ten stary, ogólny) |
+| `lazik exp makscelow usun` | skasuj limit tego obszaru — z powrotem jak wszędzie |
+| `lazik exp makscelow 0` | tutaj bez limitu |
+
+Wpis dla **regionu** (pierwszy człon nazwy obszaru, np. `Moria`) obejmuje
+wszystkie jego podobszary — tak samo jak biała lista celów. Wpis dla konkretnego
+obszaru jest ważniejszy od wpisu regionu, a ten od ogólnego. Limity leżą
+w `Database_wlexp.db`, więc zostają między sesjami. Liczą się tylko cele
+z białej listy (`lazik exp cele`) — mob, którego i tak nie bijesz, limitu nie zjada.
+
+**Bramka many jest od 29.09.2026 wyłączona.** Wcześniej moduł nie zaczynał walki
+przy manie 3/11 i mniej — i to była najczęstsza przyczyna tego, że „nie bije".
+Trzy logi z 28–29.09 rozstrzygnęły sprawę: 26 razy napisał „czekam, bo bez many
+nie wylecze najemnika", a w **25 z tych 26** walka i tak trwała (moby atakują
+same) i padło w nich **49 trupów**. Dwa razy doszło do „mana 3/11 nie wraca od
+10 min" → STOP, raz dokładnie w chwili, gdy dobijałeś trolla. Czekanie niczego
+nie chroniło — zabierało tylko `gzabij wszystkich`, czyli skupienie ognia całej
+drużyny. Gdybyś kiedyś chciał ją z powrotem: `lazik exp manawalka 3`.
+
+#### Moria — lokacja wygląda pusto, a po chwili ktoś nadchodzi
+
+Zgłoszenie: *„jak wchodzimy na lokację, wydaje się pusta, ale wystarczy chwilę
+poczekać i pojawiają się wrogowie"*.
+
+Log `2026-09-29#20-20-36` to potwierdza i pokazuje mechanizm. Na 123 wejścia do
+lokacji **104 wyglądały pusto** — a mimo to **11 razy** przyszła zasadzka.
+Mob **nie wchodzi piechotą**: w całym logu nie ma ani jednej linii o wejściu
+potwora do lokacji, więc jedynym źródłem prawdy jest GMCP, a ono pokazuje go
+dopiero, gdy już stoi. Dlatego łazik, który zaglądał raz i wychodził, tych
+mobów po prostu nie widział.
+
+Gra jednak **uprzedza**, i to zawsze tym samym zdaniem:
+
+```
+Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki tupot stop.
+0 Czarny masywny ork atakuje cie!
+```
+
+11 wystąpień, **11 razy zakończone atakiem** — ani jednego fałszywego alarmu.
+Drugą formą jest troll: `Z cienia wylania sie wielka, barczysta postac…`.
+
+Co robi teraz łazik:
+
+- w lokacji, która wygląda pusto, **stoi 6 sekund** i zagląda do GMCP jeszcze
+  raz (zamiast wyjść od razu);
+- gdy usłyszy zapowiedź zasadzki — zostaje dłużej, licząc od niej na nowo;
+- gdy naprawdę nikt nie przyszedł — idzie dalej, jak dotąd.
+
+| komenda | co robi |
+|---|---|
+| `lazik exp czekaj 6` | ile sekund stać w pozornie pustej lokacji (**domyślnie 6**) |
+| `lazik exp czekaj 0` | wyłącz — pusta lokacja znaczy „idę dalej", jak przed 29.09 |
+
+Licznik złapanych zasadzek jest w `lazik exp` (wiersz „zasadzki"). **Czasu
+czekania nie dało się zmierzyć z logu** — prawie nie stałeś w miejscu — więc
+6 s to punkt wyjścia, nie wynik pomiaru. Jeśli w Morii nadal będzie Ci uciekać
+za dużo mobów, podnieś; jeśli chodzenie po pustych korytarzach za bardzo
+zwolni, obniż.
+
+> **Od 2.10.2026 czeka tylko tam, gdzie gra zasadzki zapowiada** (Moria i każdy
+> region, w którym usłyszy zapowiedź) — wcześniej stał 6 s w każdej pustej
+> lokacji każdego expowiska. I zna już **pięć** brzmień zapowiedzi, nie dwa.
+> Szczegóły w „Zgłoszenie z 2.10.2026" niżej.
+
+#### Gdy walka już trwa — dwie odpowiedzi gry, których moduł nie znał
+
+Zgłoszenie: *„w Morii coś się psuje, nie widzi że wróg atakuje sam, próbuje
+atakować mojego najemnika, a potem się wyłącza"*.
+
+Log `2026-09-29#21-23-42` pokazał dokładnie to. Po naprawie zasadzek moduł
+zostaje w lokacji i widzi moby — ale mob zdążył zaatakować pierwszy, więc
+`gzabij wszystkich` leci **w trwającą już walkę**. A wtedy gra odpowiada inaczej:
+
+```
+gzabij wszystkich
+Chcesz zaatakowac Gorzoma?!?! Przeciez jestescie razem w jednej druzynie.
+```
+
+Korelacja jest jednoznaczna — na 35 wysłań w tym logu:
+
+| kiedy | odpowiedź gry |
+|---|---|
+| walka **nie** trwała | 11× `Atakujesz …`, odmów **zero** |
+| walka **już** trwała | 12× „Chcesz zaatakowac Gorzoma", 2× „Spokojnie…", 9× normalnie |
+
+Czyli „Chcesz zaatakowac Gorzoma" nie znaczy, że moduł celuje w Gorzoma —
+znaczy, że **wszystko wrogie jest już zaatakowane** i `wszystkich` nie ma już
+kogo dołożyć poza Twoim najemnikiem. Moduł tego zdania nie znał, więc wyglądało
+jak cisza: ponawiał komendę, a to właśnie ponowienia robiły serię prób, i po
+trzech stawał z alarmem „gra nie odpowiada na `gzabij wszystkich`" — **cztery
+razy w jednym przebiegu**.
+
+Teraz oba zdania są rozpoznawane:
+
+- **„Chcesz zaatakowac …"** → potwierdzenie, że walka idzie. Moduł przechodzi
+  do fazy walki i **nie ponawia** komendy, dopóki nie padnie trup albo nie
+  dojdzie nowy cel.
+- **„Spokojnie… walka dopiero sie zaczela"** (712× w logach) → to cierpliwość,
+  nie porażka: ponawia po 2,5 s i **nie liczy** tego do limitu prób.
+
+#### Magia w walce — kto naprawdę zjadał manę
+
+To jest odpowiedź na „czasami chciałbym, żeby chodził i bił bez magii, a on nie
+bije, bo mam za mało many".
+
+Gra ma **własną listę czarów rzucanych automatycznie**: `mustaw swietlista lanca`
+dokłada czar, `mustaw czysc` czyści listę. W trzech sesjach z 28–29.09
+przełączałeś ją **ręcznie 115 razy** (59 × „czysc", 56 × „lanca") — zdejmowałeś
+lancę, gdy mana była potrzebna, i wracałeś, gdy była.
+
+Miałeś rację, że to konieczne, i logi pokazują dlaczego lepiej, niż się
+spodziewałem:
+
+| co się działo | ile razy |
+|---|---|
+| lanca rzucona z listy automatycznej | **988** |
+| leczenie Gorzoma rzucone | 88 |
+| leczenie odbite przez „W twym umysle pobrzmiewaja jeszcze slowa poprzednich modlitw, ochlon." | **48** |
+| czar odbity **z braku many** | **0** |
+
+Czyli: mana nie zablokowała ani jednego czaru. Blokował **wspólny cooldown
+modlitw**, który zajmowała lanca — to ona kradła leczenie, nie mana. A skoro
+lanca szła za każdym razem, gdy tylko odpadł cooldown, mana stała na 2–3/11
+i próg 3/11 był dla Twojej postaci **nieosiągalny** — stąd te dziesięciominutowe
+czekania, które nie mogły się skończyć.
+
+Teraz robi to moduł:
+
+| komenda | co robi |
+|---|---|
+| `lazik exp magia auto` | **domyślne.** To, co robiłeś ręcznie: mana ≤ 4/11 **albo** ranny Gorzom → `mustaw czysc`; mana ≥ 8/11 i Gorzom zdrowy → przywraca czary |
+| `lazik exp magia wyl` | walka **bez magii**: na starcie `mustaw czysc`, lista zostaje pusta i **nie ma żadnego leczenia** (ani Gorzoma, ani Ciebie). Bijesz stalą |
+| `lazik exp magia wl` | lanca ma być na liście (moduł ją dokłada na starcie) |
+| `lazik exp magia nie` | moduł nie rusza listy — ustawiasz ją sam, jak dotąd |
+| `lazik exp magia progi 4 8` | progi many dla `auto` |
+| `lazik exp magia` | karta: tryb, co jest na liście, ile masz many teraz |
+
+**Leczenie Gorzoma działa w trybach `auto`, `wl` i `nie`.** Od 2.10.2026
+`magia wyl` znaczy **„nic nie czaruj"** — także nie lecz (Twoja decyzja; więcej
+niżej, w „Zgłoszenie z 2.10.2026").
+
+**`mustaw czysc` jest odwracalne.** Moduł uczy się zawartości listy z odpowiedzi
+gry na `mustaw` (`Aktualna liste czarow do automatycznego rzucania:` i wiersze
+` -- …`), więc przywraca dokładnie to, co miałeś — także wtedy, gdy ustawisz tam
+coś innego niż lanca.
+
+**Pierwszy szereg jest teraz ostatecznością.** Gdy mana siada, a Gorzom jest
+ranny, moduł najpierw **zdejmuje czary** (to oddaje i manę, i cooldown) i dopiero
+gdy przez 30 s nic to nie da — idzie przed niego zbierać ciosy.
+
+**Kondycja Gorzoma jest teraz drugim powodem odwrotu, na równych prawach
+z moją.** Drabinka:
+
+| Gorzom | co robię |
+|---|---|
+| 11/13 (dwie kreski) | leczę `/mlekn` |
+| 10–9/13, a mana pusta | idę przed niego i zbieram ciosy na siebie |
+| 8/13, a mana pusta | **odwrót** — leczenie i tak nie pomoże |
+| 6/13, zawsze | **odwrót** — jeśli spadł tak nisko *przy* leczeniu, przegrywamy tę walkę |
+
+Ucieczka ratuje też jego: w Twoich logach „Za toba przybywa Gorzom" pada
+w 193 z 219 ucieczek, czyli najemnik idzie za Tobą.
+
+**Zasłona nie cofa mnie już za niego, kiedy świadomie stoję z przodu.**
+
+**Jego śmierć = natychmiastowy stop** z ramką. Wcześniej moduł tego nawet nie
+zauważał: wzorzec wymagał jednowyrazowego zabójcy, a „Jednooki dojrzaly
+hobgoblin zabil Gorzoma." ma trzy słowa.
+
+| komenda | co robi |
+|---|---|
+| `lazik exp makscelow 8` | ile celów w lokacji najwyżej — **dla tego obszaru** (`0` = bez limitu; `wszedzie 8` = ogólnie, `usun` = skasuj wpis) |
+| `lazik exp manawalka 3` | poniżej tej many nie zaczynam walki (`0` = wyłącz) |
+| `lazik exp odwrotnajm 6` | kondycja Gorzoma, przy której uciekam (`0` = wyłącz) |
+| `wl exp` | wiersz „nie wchodzę" i liczniki: lokacji za tłumnych, zgonów najemnika |
+
+
+#### Zgłoszenie z 2.10.2026 — pięć poprawek naraz
+
+Twoja lista: *„1. lazik exp z włączonym łowiectwem auto nie przewiduje czasu na
+łowiectwo, 2. brakuje opcji włączenia/wyłączenia magii, 3. nie przewiduje
+chodzenia solo bez najemnika, 4. każde expowisko traktuje jak Morię i czeka
+5 sekund, 5. w Morii omija lokacje, na których są wrogowie do zabicia"*.
+Każdą rzecz sprawdziłem najpierw w logach — oto, co się działo i co jest teraz.
+
+**1. Łowiectwo ma czas.** Log z 29.09: ogar padł, łowiectwo zaczęło wycinać
+mięso, a łazik po 2,5 s ciszy wysłał `nw` — gra sześć razy odpowiedziała
+„W tej chwili wykonujesz inna czynnosc" i łazik **stanął**. Teraz:
+
+- przed **każdym** ruchem łazik pyta, czy coś nie trwa: oprawianie ciał albo
+  Twoja modlitwa (2.10 łazik ruszył w środku Twojego leczenia i czar przepadł:
+  „Nie mozesz opanowac otaczajacej cie energii i ruchu jednoczesnie"). Jeśli
+  tak — mówi `(lazik) oprawiam ciala - czekam z nastepnym krokiem` i czeka;
+- `lowiectwo auto` **nie tnie w środku walki**. Sygnał („Rytual ten podziala
+  tylko na ciala humanoidow") przychodzi po *pierwszym* trupie, gdy reszta stada
+  jeszcze bije — a wycinanie blokuje leczenie Gorzoma. Teraz czeka, aż nikt Cię
+  nie bije, i dopiero wtedy bierze się za **wszystkie** ciała;
+- gdy w trakcie oprawiania ktoś zaatakuje — oprawianie się wstrzymuje, łazik
+  walczy, a po walce wraca do ciał (pomija te, które już obrobił);
+- gdy gra odbije ruch z powodu, którego łazik nie zna (np. rytuał pogrzebowy),
+  ponawia cierpliwiej: po 3, 6, 12, 24 s — stop dopiero po minucie (dawniej
+  po 15 s).
+
+**2. Magia: `lazik exp magia wyl` = nic nie czaruje.** Opcja istniała od
+29.09, ale `indra-pomoc` pokazywał tylko gołe „lazik exp" — teraz pod nim stoją
+najważniejsze podkomendy, z `lazik exp magia wl|wyl|auto` na czele. Zgodnie
+z Twoją decyzją `wyl` znaczy teraz: **ani lancy, ani leczenia** — ani Gorzoma,
+ani Ciebie. Odwrót przy niskiej kondycji zostaje, ale w cichej lokacji
+**odpoczywa**, aż kondycja wróci sama (ma na to 10 minut), i dopiero wtedy
+wraca. Gorzoma wyprowadza z walki wcześniej (przy 8/13), tak jak bez many — bo
+leczenia nie będzie. `lazik exp magia auto` przywraca wszystko jak było.
+
+**3. Solo.** Gdy najemnika nie ma przy Tobie (GMCP), łazik to **sam wykrywa**:
+linia startu mówi `SOLO - bez najemnika`, nie wysyła `przejdz za najemnika`
+(gra odpowiadała „Alez nie masz zadnej druzyny!"), nie ostrzega co lokację.
+Zgodnie z Twoją decyzją **w walce Cię nie leczy**, a **po walce dolecza** —
+`/mlek` przy 11/13 i niżej (ta sama reguła dwóch kresek co dla Gorzoma), zanim
+pójdzie dalej. Jedno wejście bez najemnika to jeszcze nie solo (GMCP bywa
+o chwilę za „Za toba przybywa Gorzom") — dwa pod rząd już tak; najemnik wraca
+— koniec solo, łazik o tym mówi. Przy okazji: gdy po ciężkiej walce kondycja
+spadnie nisko, a nikt Cię już nie bije, łazik **leczy się na miejscu** zamiast
+stawać na „malo zdrowia".
+
+**4. Czeka tylko tam, gdzie są zasadzki.** Policzyłem zapowiedzi we wszystkich
+64 logach: **274**, wszystkie w Morii, i **256** z nich skończyło się atakiem
+(z pozostałych 18 w 16 zdążyłeś wyjść z lokacji). Gra mówi to pięcioma
+zdaniami — moduł znał tylko dwa, a najczęstsze („gluchy tupot", 128 razy)
+przechodziło bez echa:
+
+```
+Z ciemnych korytarzy Khazad-Dum dobywa sie gluchy tupot stop.          128
+Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki tupot stop.           78
+W ciemnosci rozlega sie metaliczny chrzest i glosny, narastajacy ...    37
+Z cienia wylania sie wielka, barczysta postac, stawiajaca ...           22
+Slyszysz glosny tupot i skrzeki, a po chwili z ciemnosci wylania ...     9
+```
+
+Teraz czeka 6 s w pustej lokacji **tylko w Morii** (wpisana z góry) i w każdym
+regionie, w którym usłyszy zapowiedź — **uczy się sam**, raz mówi:
+„w regionie X gra zapowiada zasadzki". Gdzie indziej pusta lokacja = od razu
+dalej. Zapowiedź zatrzymuje go w lokacji zawsze — także po walce i tuż po
+„ide dalej".
+
+| komenda | co robi |
+|---|---|
+| `lazik exp czekaj` | karta: czy czekam tutaj, w jakich regionach, ile zapowiedzi w tej sesji |
+| `lazik exp czekaj tu wyl` / `wl` | ten region: nie czekaj / czekaj (Twój wpis wygrywa, także z Morią) |
+| `lazik exp czekaj 6` | ile sekund (0 = nigdzie) |
+
+**5. Bije to, co stoi po drodze.** Log z 2.10: `(lazik) nic tu wiecej - wracam
+10 kroki do: Wielka sala w podziemiach Morii` — i osiem lokacji z hobgoblinami
+(4, 2, 5, 3, 2, 4, 2, 3) minął bez jednego ciosu, bo w drodze powrotnej
+„przechodzi przez znane lokacje bez szukania". Teraz w każdej lokacji, przez
+którą tylko przechodzi (trasa, lokacja już odwiedzona, świeżo wyczyszczona),
+patrzy w GMCP: są cele z białej listy i nie więcej niż limit — **przerywa trasę
+i bije** (`(exp) po drodze: 4 celow - zostaje i bije`), a potem planuje drogę od
+nowa. Tak samo, gdy ktoś stanie w lokacji w czasie zbierania łupu albo tuż przed
+ruchem — zostaje i bije, zamiast wychodzić spod ciosów. A gdy ktoś Cię
+zaatakuje, kiedy łazik czeka na zdrowie — bije się, bo walka i tak trwa.
 
 **Pierwszy przebieg zrób krótko i przy klawiaturze.** Najlepiej w obozie
 goborów: `lazik exp odstep 0` (jedno przejście), `lazik exp zasieg 3`

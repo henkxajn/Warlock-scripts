@@ -22,6 +22,8 @@
 --     "Brama prowadzaca do wioski jest zamknieta."      -> brama, kierunek nieznany
 --     "Czerwony ogromny balon laduje nieopodal."        -> balon
 --     "Kolorowy zeppelin nadlatuje i zgrabnie laduje"   -> zeppelin
+--     "Niewielki statek wplywa do przystani."           -> statek u pomostu
+--     "Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg." -> przybilismy
 --     "Pijesz wode z misy." / "Pijesz wode ze zrodelka." / "...wyciagasz ze
 --     studni" / "Czerpiesz troche wody ze studni"      -> nazwa zrodla wody
 --   Wszystkie brzmienia przepisane z logow 11-16.09.2026; liczby w kodzie.
@@ -42,8 +44,18 @@
 --                              niezrownowazony karzel krzyczy: Dolecielismy do
 --                              Orchii. Ziemie te sa mi obce, zatem czas wracac."
 --   3. balon / zeppelin      -> zz;wmzp;kup bilet;wejdz na <to, co przylecialo>;
---                              nawezwij;wmdp  (bez "wejdz na zeppelin" przy
+--      / STATEK                nawezwij;wmdp  (bez "wejdz na zeppelin" przy
 --                              balonie - to dawalo "Wejdz gdzie ?")
+--                              Statek dolozony 26.09.2026: w logu z tego dnia
+--                              gracz trzy razy wsiadal i wysiadal recznie, a
+--                              klawisz mowil "nic podrecznego w tej lokacji".
+--                              Jego alias /t jest o balonie - przy statku
+--                              "wejdz na zeppelin" i "wejdz na balon" dostaly
+--                              dwa razy "Wejdz gdzie ?", a "wejdz na statek"
+--                              trzeba bylo dopisac z reki.
+--                              WYSIADANIE zalezy od pojazdu: z balonu "/y"
+--                              (alias gracza: wyjdz z zeppelina;zejdz z balonu),
+--                              ze statku "zejdz ze statku" - /y statku nie zna.
 --   4. woda                  -> "f" (Twoja seria picia) dla Ciebie; gdy gra
 --                              odpowie "Pijesz wode z X", najemnik dostaje
 --                              "narozkaz napij sie z X". Zrodlo zapamietane dla
@@ -140,8 +152,11 @@ P.BALON_LASKA_S = 2
 P.BRAMA_PAMIEC_S = 180
 -- Ile sekund po "Dolecielismy" klawisz jeszcze znaczy "wysiadamy".
 P.PRZYLOT_S = 120
--- Komenda wysiadania - alias gracza ("wyjdz z zeppelina;zejdz z balonu;").
+-- Komenda wysiadania z BALONU - alias gracza ("wyjdz z zeppelina;zejdz
+-- z balonu;"). Statku ten alias nie zna, wiec ma wlasna komende - dokladnie
+-- ta, ktora gracz wpisywal z reki (3x w logu 26.09.2026).
 P.WYSIADKA = "/y"
+P.WYSIADKA_STATEK = "zejdz ze statku"
 -- Kowal / platnerz (GMCP usluga = 2). Komendy z wiki Warlocka (wiedza/
 -- sprzet-wiki.md, "Starzenie i zuzywanie sie"): "napraw wszystkie zbroje"
 -- i "naostrz wszystkie bronie" oddaja hurtowo, "odbierz zbroje" / "odbierz
@@ -164,8 +179,21 @@ P.KOWAL_ODDANIE = { "wmzp", "napraw wszystkie zbroje", "naostrz wszystkie bronie
 -- Uzytkownik (17.09.2026): "chce /dob dla siebie, dla najemnika jeszcze nie".
 P.KOWAL_ODBIOR = { "odbierz zbroje", "odbierz bronie", "/dob" }
 P.KOWAL_ODBIOR_S = 15 * 60
--- Nazwa lokacji na pokladzie balonu (log 15.09: "Kosz."); zeppelina nie znamy.
-P.NA_POKLADZIE = { "kosz" }
+-- Nazwa lokacji na pokladzie: balon "Kosz." (log 15.09), statek "Poklad."
+-- (log 26.09, 3x); zeppelina nie znamy.
+P.NA_POKLADZIE = { "kosz", "poklad" }
+
+-- Pojazdy, na ktore klawisz kupuje bilet i wsiada. Wartosc = komenda
+-- wysiadania. "okret" NIE jest tu celowo: "Przedziwny smukly okret." stal
+-- w porcie w Ongir-garze, ale gracz nigdy na niego nie wchodzil - nie wiemy,
+-- czy "wejdz na okret" cokolwiek robi.
+P.POJAZDY = {
+  balon    = P.WYSIADKA,
+  zeppelin = P.WYSIADKA,
+  statek   = P.WYSIADKA_STATEK,
+}
+-- Nazwa lokacji pokladu -> pojazd (gdy wsiadl z reki, a nie klawiszem).
+P.POKLAD_POJAZD = { kosz = "balon", poklad = "statek" }
 -- Sklep / karczma: alias PROFILU uzytkownika (conflicts.lua: "^/tab$",
 -- aktywny; snapshot 2026-09-20#11-02-36: isActive="yes"), rozwija sie w
 -- "ob tablice;ob tabliczke;przeczytaj tablice;przeczytaj tabliczke;przejrzyj".
@@ -233,6 +261,23 @@ function P.znane(rodzaj)
   if id == "" then return nil end
   local w = pamiec:jeden{ idLokacji = id, rodzaj = rodzaj }
   return w and w.wartosc ~= "" and w.wartosc or nil
+end
+
+-- To samo, ale po NAZWIE lokacji - dla miejsca, w ktorym jeszcze nie pilismy.
+-- Uzywane WYLACZNIE do podpowiedzenia zrodla tam, gdzie woda juz jest pewna
+-- (GMCP usluga = 6 albo slowo w nazwie): "Przy studni" to zawsze "ze studni",
+-- "Lesne zrodelko" zawsze "ze zrodelka". O tym, CZY tu jest woda, nadal
+-- decyduje id - inaczej jedna studnia przy trakcie zrobilaby wode z kazdego
+-- "Traktu Krolewskiego" (w logach 26.09.2026 jest ich kilkanascie).
+-- Domysl sam sie poprawia: nasze "f" i tak wywola "Pijesz wode z X",
+-- a P.napiles zapisze prawdziwe zrodlo pod ID tej lokacji.
+function P.zNazwy(rodzaj)
+  local n = wl.txt.norm(P.stan.lokacja.nazwa)
+  if n == "" then return nil end
+  for _, w in ipairs(pamiec:wszystko()) do
+    if w.rodzaj == rodzaj and w.wartosc ~= "" and wl.txt.norm(w.nazwa) == n then return w.wartosc end
+  end
+  return nil
 end
 
 -- ===========================================================================
@@ -323,7 +368,7 @@ function P.tabliczkaPrzeczytana()
   return tb ~= nil and tb.idLokacji == P.stan.lokacja.id
 end
 
--- Czy ta nazwa lokacji to poklad ("Kosz.").
+-- Czy ta nazwa lokacji to poklad ("Kosz.", "Poklad.").
 function P.koszNazwa(nazwa)
   local n = wl.txt.norm(nazwa)
   for _, s in ipairs(P.NA_POKLADZIE) do
@@ -332,7 +377,24 @@ function P.koszNazwa(nazwa)
   return false
 end
 
--- Czy jestesmy na pokladzie: wsiedlismy klawiszem albo lokacja to kosz balonu.
+-- Pojazd, na ktorego pokladzie stoimy: z zapamietanego wsiadania, a gdy
+-- gracz wsiadl z reki - z nazwy lokacji ("Poklad." = statek).
+function P.pojazdTeraz()
+  if P.stan.pojazd and P.stan.pojazd.rodzaj then return P.stan.pojazd.rodzaj end
+  local n = wl.txt.norm(P.stan.lokacja.nazwa)
+  for nazwa, rodzaj in pairs(P.POKLAD_POJAZD) do
+    if n == nazwa or n:find("^" .. nazwa .. "%f[%W]") then return rodzaj end
+  end
+  return nil
+end
+
+-- Czym sie wysiada z tego, na czym stoimy. Domyslnie "/y" (balon) - tak
+-- bylo, zanim doszedl statek.
+function P.komendaWysiadki()
+  return P.POJAZDY[P.pojazdTeraz() or ""] or P.WYSIADKA
+end
+
+-- Czy jestesmy na pokladzie: wsiedlismy klawiszem albo lokacja to poklad.
 function P.naPokladzie()
   return P.stan.pojazd ~= nil or P.koszNazwa(P.stan.lokacja.nazwa)
 end
@@ -357,8 +419,9 @@ function P.akcja()
   -- 0. dolecielismy - wysiadamy (tylko gdy jestesmy na pokladzie; kapitan
   --    krzyczy tak samo, gdy balon przylatuje do nas z zewnatrz)
   if S.przylot and P.naPokladzie() then
-    return { co = "wysiadka", komendy = { P.WYSIADKA },
-             opis = "wysiadamy (" .. P.WYSIADKA .. ")" }
+    local k = P.komendaWysiadki()
+    return { co = "wysiadka", komendy = { k }, rodzaj = P.pojazdTeraz(),
+             opis = "wysiadamy (" .. k .. ")" }
   end
 
   -- 1. brama zamknieta (komunikat gry albo GMCP)
@@ -386,7 +449,7 @@ function P.akcja()
              opis = "idz przez brame na " .. k }
   end
 
-  -- 3. balon / zeppelin
+  -- 3. balon / zeppelin / statek
   if S.balon and (t - S.balon.czas) <= P.BALON_STOI_S then
     return { co = "balon", rodzaj = S.balon.rodzaj,
              komendy = { "zz", "wmzp", "kup bilet", "wejdz na " .. S.balon.rodzaj, "nawezwij", "wmdp" },
@@ -395,11 +458,13 @@ function P.akcja()
 
   -- 4. woda
   if P.wodaTutaj() then
-    local zrodlo = P.znane("woda")
+    local zrodlo, zNazwy = P.znane("woda"), nil
+    if not zrodlo then zrodlo = P.zNazwy("woda"); zNazwy = zrodlo ~= nil end
     local komendy = { "f" }
     if zrodlo then komendy[#komendy + 1] = "narozkaz napij sie " .. zrodlo end
-    return { co = "woda", zrodlo = zrodlo, komendy = komendy,
-             opis = zrodlo and ("pijecie oboje " .. zrodlo) or "pijesz (f); najemnik, gdy poznam zrodlo" }
+    return { co = "woda", zrodlo = zrodlo, zNazwy = zNazwy, komendy = komendy,
+             opis = zrodlo and ("pijecie oboje " .. zrodlo .. (zNazwy and " (zrodlo z lokacji o tej samej nazwie)" or ""))
+                    or "pijesz (f); najemnik, gdy poznam zrodlo" }
   end
 
   -- 5. kowal / platnerz: oddaj do naprawy, a drugim nacisnieciem odbierz.
@@ -558,9 +623,10 @@ function P.bramaOtwarta(komenda, kierunek)
 end
 
 -- "Czerwony ogromny balon laduje nieopodal." / "Kolorowy zeppelin nadlatuje..."
+-- / "Niewielki statek wplywa do przystani."
 function P.balonPrzylecial(rodzaj)
   rodzaj = wl.txt.norm(rodzaj or "")
-  if rodzaj ~= "balon" and rodzaj ~= "zeppelin" then return nil end
+  if not P.POJAZDY[rodzaj] then return nil end
   P.stan.balon = { rodzaj = rodzaj, czas = teraz() }
   return P.stan.balon
 end
@@ -572,9 +638,10 @@ end
 -- wyladowaniu.
 function P.balonStoi(linia)
   local l = wl.txt.norm(linia or "")
-  if l:find(" wsiada ", 1, true) or l:find(" laduje", 1, true) or l:find(" odlatuje", 1, true) then return nil end
+  if l:find(" wsiada ", 1, true) or l:find(" laduje", 1, true) or l:find(" odlatuje", 1, true)
+     or l:find(" zsiada ", 1, true) or l:find(" wplywa", 1, true) or l:find(" odplywa", 1, true) then return nil end
   local rodzaj = l:match("(%a+)%.?$")
-  if rodzaj ~= "balon" and rodzaj ~= "zeppelin" then return nil end
+  if not P.POJAZDY[rodzaj or ""] then return nil end
   local b = P.balonPrzylecial(rodzaj)
   if b then b.zOpisu = true end     -- tylko taki przezywa zmiane lokacji tuz po
   return b
@@ -737,6 +804,10 @@ trigger{
     { "regex", "^[> ]*[A-Z][a-z]+ balon\\.$" },
     { "regex", "^[> ]*[A-Z][a-z]+ [a-z]+ zeppelin\\.$" },
     { "regex", "^[> ]*[A-Z][a-z]+ zeppelin\\.$" },
+    -- statek u pomostu: "Niewielki statek." / "Niezwykly statek."
+    -- (log 26.09.2026, 4x - w przystani i po przybiciu do brzegu)
+    { "regex", "^[> ]*[A-Z][a-z]+ [a-z]+ statek\\.$" },
+    { "regex", "^[> ]*[A-Z][a-z]+ statek\\.$" },
   },
   sample = "Czerwony ogromny balon.",
   code = function()
@@ -750,6 +821,38 @@ trigger{
   sample = "Czerwony ogromny balon odlatuje.",
   code = function()
     P.balonOdlecial()
+    P.odswiezPodpowiedz()
+  end,
+}
+
+-- Statek przy pomoscie. Kapitan zaraz potem wola "Wszyscy na poklad! Bilety
+-- za ..." - ale kazda rasa mowi to po swojemu ("Wszuscu na puklad! Biletu za
+-- joedune 90 miedziakuw!" stary ork, "Mmrrau! Wszyscy mrrr, na poklad! mrrr,
+-- Bilety mrrr, za mrrr, jedyne mrrr, 200 mmiedziakow!" rudy kmaran), wiec
+-- zaczepiamy sie na zdaniu GRY, nie na mowie kapitana.
+trigger{
+  path = "/nowe/podreczny/statek-przystan", name = "podreczny-statek-przystan", active = true,
+  obserwator = true,
+  patterns = { { "regex", "^[> ]*[A-Z].* statek wplywa do przystani" } },
+  sample = "Niewielki statek wplywa do przystani.",
+  code = function()
+    P.balonPrzylecial("statek")
+    P.odswiezPodpowiedz()
+  end,
+}
+
+-- Przybilismy do brzegu. To JEDYNE czyste zdanie w calym rejsie: krzyk
+-- kapitana jest przekrecany ("Doplunelismu du purtu wh Ungir-garze! Mozna
+-- wusiadac!", "Wrrrau! Doplynelismmy do mrrr, prrrzystani na Wyspie
+-- Edorrral! MMozna wysiadac!"), a ta linia wyszla w logu 26.09.2026 trzy
+-- razy na trzy rejsy, slowo w slowo.
+trigger{
+  path = "/nowe/podreczny/statek-przybil", name = "podreczny-statek-przybil", active = true,
+  obserwator = true,
+  patterns = { { "regex", "^[> ]*Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg\\.$" } },
+  sample = "Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg.",
+  code = function()
+    P.przylecielismy()
     P.odswiezPodpowiedz()
   end,
 }
@@ -792,11 +895,24 @@ trigger{
     { "regex", "^[> ]*Nachylasz sie i za pomoca liny wyciagasz (ze studni) wiadro" },
     { "regex", "^[> ]*Czerpiesz troche wody (z .+) i zaspokajasz swoje pragnienie\\.$" },
     { "regex", "^[> ]*Czerpiesz troche wody (ze .+) i zaspokajasz swoje pragnienie\\.$" },
+    -- Jasna dzungla na Wyspie Edorral (log 26.09.2026): gra ma tu wlasne
+    -- zdanie, bez slowa "Pijesz" na poczatku - "Ostroznie schodzisz do
+    -- oczka wodnego i pijesz wode o dziwnym smaku i zapachu, ale raczej
+    -- nie jest ona trujaca." Rzeczownik lapiemy z linii ("oczka wodnego"),
+    -- a przyimek do rozkazu robimy z "z" - tak jak w kazdej innej formie
+    -- ("z misy", "z jeziorka"). Sam ROZKAZ dla najemnika jest tu
+    -- NIESPRAWDZONY w grze; gdy gra go nie przyjmie, najgorsze, co sie
+    -- stanie, to jedno "Erm... Slucham?" - a lokacja i tak zostanie
+    -- zapamietana jako miejsce z woda.
+    { "regex", "^[> ]*Ostroznie schodzisz do (.+) i pijesz wode" },
   },
   sample = "Pijesz wode z misy.",
   code = function()
     if toNajemnik() then return end
-    local komendy = P.napiles(matches[2])
+    local zrodlo = matches[2]
+    -- forma "schodzisz DO oczka wodnego" - dopelniacz juz jest, brakuje przyimka
+    if type(zrodlo) == "string" and not zrodlo:find("^ze? ") then zrodlo = "z " .. zrodlo end
+    local komendy = P.napiles(zrodlo)
     if komendy then wyslij(komendy) end
     P.odswiezPodpowiedz()
   end,
@@ -818,7 +934,7 @@ if wl.checkConflicts(klawisz) then wl.key(klawisz) end
 wl.komenda{
   komenda = "wl podreczny", regex = "^wl podreczny$", sample = "wl podreczny",
   grupa = "diagnostyka",
-  opis = "co zrobi ctrl+\\ tutaj: lokacja z GMCP, brama/woda/balon/kowal/sklep, nauczone miejsca",
+  opis = "co zrobi ctrl+\\ tutaj: lokacja z GMCP, brama/woda/balon/statek/kowal/sklep, nauczone miejsca",
   code = function()
     local W = wl.widok
     local L, S = P.stan.lokacja, P.stan

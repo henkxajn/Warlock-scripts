@@ -291,7 +291,8 @@ gramatyczne muszą łapać wzorce.
 | `indra-pomoc` | **spis wszystkich komend**; `indra-pomoc stare` — Twoje sprzed migracji; `indra-pomoc [słowo]` — szuka |
 | `wl bloki` | co nasłuchuje na wieloliniowe bloki |
 | `wl alarmy` | kolorowanie linii, które nie powinny umknąć; `wl alarmy <nazwa>` wyłącza pojedynczy |
-| `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`) |
+| `wl magia` | drabina siły lancy i licznik pokolorowanych linii (`modules/magia.lua`); barwy bierze z `wl.kolory`, os `jaWrog` — lanca to **mój** cios |
+| `wl kolory` | **kolory walki**: cztery osie (`ja→wróg` lodowaty błękit, `najemnik→wróg` fiolet, `wróg→ja` czerwień z tłem na dziewiątce, `wróg→najemnik` piasek, z założenia przygaszony), po dziesięć szczebli jasności (0 = cios nie wszedł, 9 = trup), żywiołak broni osobną barwą; `wl kolory jasnosc [-3..3]`, `wl kolory znaczniki wl|wyl`, `wl kolory surowe` (`modules/walka_kolory.lua`, paleta w `modules/wiedza/kolory.lua`) |
 | `wl najemnik` | bramka „to nie ja, to najemnik": imię, stan okna, histogram rozkazów; **imiona najemników i towarzyszy** uczone z `Wzywasz X, placac`, `X dolacza do twojej druzyny`, `Za toba przybywa X` i tabeli `nalista`, trwałe (`Database_wlnajemnik.db`) — `walka.lua` nie zapisze ich jako mobów nawet przed pierwszym rozkazem (`modules/najemnik.lua`) |
 | `wl walka` | czym bije który mob: rozpoznane pary (mob, broń), odsiew, 10 ostatnich (`modules/walka.lua`) |
 | `zielnik` | **zielnik**: `zielnik`, `zielnik [słowo]`, `zielnik ? [nr]`, `zielnik gdzie [nr]`, `zielnik nazwa [nr] = [X]` (skrót `zielnik [nr] = [X]`), `zielnik notka …`, `zielnik auto zawsze/nowe/nie`, `zielnik usun [nr] tak`, `zielnik import` (`modules/zielnik.lua`). Łapie trzy formy znaleziska: `Znajdujesz X.`, `Nie znajdujesz tego co chciales, lecz udaje ci sie znalezc X.` i linię kwiatu paproci (`Po dokladnym przygladnieciu sie … czerwonozloty pozwijany kwiat, o ktorym mowa glownie w legendach.`). Jedna nazwa może mieć **dwa gatunki** (poduszkowaty pękaty grzyb = Borowik szatański albo szlachetny) — kolumna `takze`; liczba mnoga nazwy (`mnoga`) z gry albo z reguły (`Z.formaMnoga`) |
@@ -300,18 +301,21 @@ gramatyczne muszą łapać wzorce.
 | `wl zielnik` | stan zielnika: baza, liczniki sesji, tryb auto, czy stary skrypt „Zielnik nowy" śpi |
 | `ob plecak` / `ctrl+p` | **rysunek plecaka**: kategorie obok siebie, szerokość z okna (`getColumnCount`), gatunki ziół z zielnika, Suma/ochrona ze zbrojowni (`modules/plecak.lua`); `/oslo`, `/owor`. Pojemnik w kilku liniach zbierany do jednego rysunku po 400 ms ciszy (`P.OKNO_MS`, `tempTimer`); `wl plecak dokoncz`. Gra **składa** wstęp kolejnych linii z części (Dodatkowo / Oprocz tego / Ponadto / We wnetrzu × w srodku / wewnatrz / polozone / na wierzchu / na niej × widzisz / zauwazasz / spostrzegasz / dostrzegasz [tez]) — rozpoznaje je `P.rozbierzKontynuacje` po **czasowniku przed `<kategoria>:`**, nie po dosłownej frazie (20.09.2026: „Ponadto dostrzegasz przedmioty:" zostawiało 20 rzeczy pod rysunkiem). Pierwsza linia: `X zawiera A, B i C.` (rzeczownik z `P.POJEMNIKI`) **albo** `X zawiera(ja) nastepujace K: …` (dowolny pojemnik posiadłości/gildii: regał, sejf, kufer, stojak, słój) **albo** blat `Na X leza nastepujace K: …` (huba; rysunek bez pokrywy) |
 | `wl plecak` | rysunek pojemnika: szerokość, liczniki, nierozpoznane rzeczy; `wl plecak surowe` zostawia linię gry; `wl plecak test` |
-| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik) / balon (po „laduje" **i** gdy stoi w opisie lokacji „Czerwony ogromny balon."; wsiadanie i `/y` po „Dolecielismy") / **kowal** (`wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp` — monety z plecaka i z powrotem, kowal kasuje przy oddaniu; drugi raz `odbierz zbroje;odbierz bronie;/dob` — „napraw/naostrz wszystkie" z wiki, niesprawdzone w grze; `/dob` to alias profilu gracza) / tablica / **sklep, karczma, gospoda** (`/tab` — alias profilu gracza: tabliczka + `przejrzyj`; usługa GMCP 3/7 albo słowo w nazwie lokacji, nie „Przed sklepami"; drugie naciśnięcie w tej samej lokacji = wyjście nazwane, `P.stan.tabliczka` gaśnie ze zmianą lokacji) / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
+| **`ctrl+\`** | klawisz kontekstowy: brama / woda (ty + najemnik; źródło nieznane w tej lokacji bierze się z innej **o tej samej nazwie**) / balon (po „laduje" **i** gdy stoi w opisie lokacji „Czerwony ogromny balon."; wsiadanie i `/y` po „Dolecielismy") / **statek** („Niewielki statek wplywa do przystani." albo „Niewielki statek." w opisie → `zz;wmzp;kup bilet;wejdz na statek;nawezwij;wmdp`; na pokładzie — lokacja „Poklad." — po „Zaloga sprawnie wyrzuca kotwice i wysuwa trap na brzeg." schodzi `zejdz ze statku`, bo `/y` zna tylko balon) / **kowal** (`wmzp;napraw wszystkie zbroje;naostrz wszystkie bronie;wmdp` — monety z plecaka i z powrotem, kowal kasuje przy oddaniu; drugi raz `odbierz zbroje;odbierz bronie;/dob` — „napraw/naostrz wszystkie" z wiki, niesprawdzone w grze; `/dob` to alias profilu gracza) / tablica / **sklep, karczma, gospoda** (`/tab` — alias profilu gracza: tabliczka + `przejrzyj`; usługa GMCP 3/7 albo słowo w nazwie lokacji, nie „Przed sklepami"; drugie naciśnięcie w tej samej lokacji = wyjście nazwane, `P.stan.tabliczka` gaśnie ze zmianą lokacji) / wyjście nazwane — wg lokacji z GMCP (`modules/podreczny.lua`) |
 | `wl podreczny` | co zrobi `ctrl+\` tutaj: lokacja z GMCP (`drzwi`, `usluga`, `wyjscia`), stan bramy/balonu/wody, nauczone miejsca |
-| `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 14 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 8 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
+| `bossowie` | **bossowie**: spis rozpoznanych (`wiedza/bossowie.lua`: 15 mobów z bazy + **60 przydomków z tabliczek kapitana**, Śródziemie 35 / Orchia 25, 9 połączonych), `bossowie [imię]` — karta (co nosi z oceną, czym bije, zabicia, przydomek), `bossowie dziennik`, `bossowie orchia` / `bossowie srodziemie` — tabliczka z „?" przy nierozpoznanych; **alarm z ramką**, gdy boss pojawi się w linii (raz na 10 min na bossa); **dziennik zabić** po `Zabiles [boss]` (`modules/bossowie.lua`, `Database_wlbossowie.db`) |
 | `wl bossowie` | stan: słownik, dziennik, alarmy w tej sesji |
 | `manekin` / `manekin najemnik` / `manekin najemnicy` / `manekin [imię]` | **manekin zbrojmistrza**: co masz na sobie (z `i`: `Masz na sobie…`, `Trzymasz…`) slot po slocie i warstwa po warstwie, dziury, propozycje z katalogu, uwagi. **Każdy najemnik ma własny manekin**; bieżący przełącza się po imieniu z gry (`Wzywasz X, placac`, `X dolacza…`, `Za toba przybywa X`, `Rozkazujesz X:`, `ocen najemnika`) — zaczep na odpowiedzi serwera, nie na `nawezwij` (komendy trigger nie widzi, alias by ją zablokował) (`modules/zbrojmistrz.lua`) |
 | `kalendarz` / `kalendarz ksiezyc` / `kalendarz sync` / `kalendarz auto [min\|wyl]` / `kalendarz pasek wl\|wyl` | **kalendarz Orchii** (`modules/kalendarz.lua`): zegar gry liczony z czasu realnego (doba = 7200 s, kotwica DOY 81/273 = 16.09.2026 19:20:30 CEST), miesiące 9×40+6, wschód/zachód latem 04:00/20:00; księżyc: 8 faz po okres/8 z **całych dni roku** (faza zależy od DOY: nów DOY 14+k·28 co roku — dwie pełnie ze stycznia 2026 + nów 15.09.2026), model 28 dni jedyny zgodny (`K.modele` trzyma wszystkie zgodne i wskazuje dzień rozstrzygający, gdyby znów było ich kilka); po restarcie serwera zegar gry staje — dwa zgodne wschody/zachody przestawiają kotwicę, `data` poprawia dzień **o najmniej, ile trzeba** (do krawędzi podanego dnia — nie o całe doby: 19.09.2026 kaskada −1/+2 doby przez 5 min różnicy), `kalendarz ustaw HH:MM` ręcznie (**tylko po restarcie**; 21.09 `ustaw 07:00` z rozmytego `czas` przesunął dobry zegar o 1 h gry — moduł ostrzega); **przeskok fazy księżyca** = pomiar północy (`K.poPrzeskokuFazy`: dwa `ob ksiezyc` o różnych fazach ≤ 15 min realnie → północ w środku, kotwica przesuwana, obserwacje z ostatniej godziny przepisane; przy ładowaniu ostatni przeskok z bazy nowszy niż `kotwica_zapis` naprawia kotwicę); obserwacja księżyca < 2 h gry od północy pasuje też do dnia obok (`K.zgodny`, `granicaKsiezycaH`); leśny zachód „Slonce, polyskujac czerwienia, zachodzi." nie ma słowa „horyzont" (`K.rozbiorSlonca`); alarm pełni (ramka pół godziny przed i na starcie okna) z **oknami kwiatu paproci** w czasie realnym (**21:00–02:45 gry** każdej nocy pełni, z 3 nocy 19.09; kwiat poza oknem poszerza granice, „paprotka bez kwiatu" tylko zapisywana — `K.graniceKwiatu`); po `ob ksiezyc` w pełnię podpowiedź „SZUKAJ PAPROTKI" / „kwiat dopiero ok. 21:00" raz na okno; **`kalendarz okna`** (lista: minęło / TERAZ / za ile), alarm okna z tyku (`K.alarmOkna`: ramka 5 min przed i na start, linia przy zamknięciu; noc 0 pomijana — ma ramkę pełni), segment `kwiat: …` w pasku (`K.tekstOkna`); pasek na dole; obserwacje w `Database_wlkalendarz.db`; usypia stary skrypt „Kalendarz najnowszy" (WARLOCK_KAL) |
 | `wl kalendarz` / `wl kalendarz reset` | diagnostyka kalendarza: kotwica, pomiary fazy doby z wschodów/zachodów, liczniki, zachód księżyca (z obserwacji); reset kotwicy |
 | `ctrl+w` | `/nw` (najemnik wspiera w walce) — `modules/klawisze.lua`, spis: `wl klawisze` |
-| `lazik` / `lazik start [kierunek]` / `lazik stop` (**F9**) / `lazik wroc` / `lazik pomin` / `lazik mapa` / `lazik zapomnij` / `lazik szukaj [co]` / `lazik pojemnik sloik\|woreczek\|plecak` / `lazik progi [z] [p]` / `lazik zasieg [n]` / `lazik obszar\|teren\|paprotka wl\|wyl` / `lazik odstep [min]` | **łazik zielarski** (`modules/lazik.lua`, następca „Lazik zielarz 2B" — usypiany przy ładowaniu, MIGRACJA-UWAGI B19): maszyna stanów sterowana odpowiedziami gry — `szukaj ziol` → `Rozgladasz sie…` → wynik (szukanie to **czynność czasowa**: ruch/`ocen`/słoik w jej trakcie → „W tej chwili wykonujesz inna czynnosc", reszta paczki ginie); po znalezisku czeka na ciszę (zielnik `ocen` 0,1 s, słoiki 0,5 s); reguła **3 znaleziska → idź / 2 pudła pod rząd → idź**; lokacja = `gmcp.Room.Info.id`, wyjścia z `Room.Glance` (w terenie gra nie pisze linii wyjść), teren z `Room.Info.rodzaj` (8 las, 12 trakt, 9 równina, 7 wzgórza, 11 bagno, 5/6 góry; 13/14/0/10 = miasto/wioska/budynek/jaskinia → „poza", wraca); tylko kierunki, nigdy nazwane; na rozstajach prosto; ślepa uliczka → BFS do **najbliższej lokacji z niezbadanym wyjściem** (nie stos); mapa trwała `Database_wllazik.db`; stop: `atakuje cie!`, ręczny ruch (nowe id bez komendy), HP z `Char.Vitals`; pauza: zgubiony najemnik, zmęczenie; w oknie kwiatu paproci `szukaj paprotki`. Znaleziska z zaczepu `Z.znaleziono` → `wl.lazik.poZnalezieniu` |
+| `lazik` / `lazik start [kierunek]` / `lazik stop` (**F9**) / `lazik wroc` / `lazik pomin` / `lazik mapa` / `lazik zapomnij` / `lazik szukaj [co]` / `lazik pojemnik sloik\|woreczek\|plecak` / `lazik progi [z] [p]` / `lazik zasieg [n]` / `lazik obszar\|teren\|paprotka wl\|wyl` / **`lazik po-walce wl\|wyl`** / `lazik odstep [min]` | **łazik zielarski** (`modules/lazik.lua`, następca „Lazik zielarz 2B" — usypiany przy ładowaniu, MIGRACJA-UWAGI B19): maszyna stanów sterowana odpowiedziami gry — `szukaj ziol` → `Rozgladasz sie…` → wynik (szukanie to **czynność czasowa**: ruch/`ocen`/słoik w jej trakcie → „W tej chwili wykonujesz inna czynnosc", reszta paczki ginie); po znalezisku czeka na ciszę (zielnik `ocen` 0,1 s, słoiki 0,5 s); reguła **3 znaleziska → idź / 2 pudła pod rząd → idź**; lokacja = `gmcp.Room.Info.id`, wyjścia z `Room.Glance` (w terenie gra nie pisze linii wyjść), teren z `Room.Info.rodzaj` (8 las, 12 trakt, 9 równina, 7 wzgórza, 11 bagno, 5/6 góry; 13/14/0/10 = miasto/wioska/budynek/jaskinia → „poza", wraca); tylko kierunki, nigdy nazwane; na rozstajach prosto; ślepa uliczka → BFS do **najbliższej lokacji z niezbadanym wyjściem** (nie stos); mapa trwała `Database_wllazik.db`; **walka = PAUZA, nie stop** (27.09.2026 — „jak szukanie ziol przerwie walka, lazik sam nie wraca do szukania i chodzenia"): linia walki wstrzymuje maszynę (nic nie idzie do gry — postać bije się sama), a `Zabiles X.` / `<Najemnik> zabil X.` / `Uspokajasz sie.` (505×) / `Uciekles X.` (228×) wracają do szukania po 4 s ciszy; kolejna linia walki odkłada powrót, a `gmcp.Objects` (czyj `attack_num` wskazuje na nas) odkłada go najwyżej 8×; po `Wpadasz w panike!` uprzedza maszynę `L.oczekujRuchu` (gra sama wyrzuca z lokacji) — dawne zachowanie: `lazik po-walce wyl`. **WODA — z TEKSTU, nie z GMCP** (zmierzone na logu `2026-09-27#09-59-24`, trzy wpadnięcia na Martwych Bagnach): `Muliste podloze pod twoimi stopami obsuwa sie, wciagajac cie do padolu z metna, czarna woda!` → `W czarnej, cuchnacej wodzie.` + `Jedyne widoczne wyjscie to: brzeg.`. **GMCP o wodzie milczy** — to nie osobna lokacja: znalezisko z wody zapisało się w bazie na lokacji bagna, w mapie łazika (1768 lokacji) nie ma **ani jednej** rodzaju 1/2, a `brzeg` nie pojawił się w żadnym `Glance`. Więc trigger `lazik-woda` (**nie** obserwator — to on uruchamia komendę; w starym zestawie nic tych linii nie łapie) na pięciu liniach z wody → `L.woda` → `brzeg` po 0,2 s, ponawiane co 3 s (6 prób, potem stop), `Przeplywasz na brzeg.` (≠ `Przeplywasz na zachod.`) → `L.naBrzegu` → `naMiejscu` i dalsza robota; 8 s ciszy w wodzie = chyba już ląd (linia mogła umknąć). **Dwa pierwsze `brzeg` gra odbija** („W tej chwili wykonujesz inna czynnosc" — wpadamy w trakcie `szukaj ziol`, a szukanie trzeba dokończyć; tak było we wszystkich trzech wpadnięciach): odbita próba **nie liczy się do limitu** (`L.zajety` w fazie `woda`) i ponawia po 1,5 s, więc wyjście zajmuje ~6 s i postać nie zaczyna nawet tonąć. Reakcja musi być natychmiastowa: po kilku turach na powierzchni postać tonie (`Jestes pod woda.` 20×) i się topi (`Dlawisz sie woda…` 11× w jednym wpadnięciu). Droga zapasowa dla wody, która JEST osobną lokacją (jeziora): wyjście nazwane z `L.RATUNEK` w wyjściach z GMCP. **Zmierzone w grze** (log `2026-09-27#13-12-10`, 65 lokacji, 322 znaleziska): 30 walk → 30 powrotów (14 po `Uspokajasz sie.`, 16 po `Zabiles`), 3 wpadnięcia do wody → 3 wyjścia, zero `ruszyles sam`, jeden stop i to zdrowy („przeszukalem wszystko w zasiegu"). Stop: HP z `Char.Vitals`, **śmierć najemnika** (`… zabil Gorzoma.`), ręczny ruch (nowe id bez komendy — decyzja dopiero po `Glance`, bo wyjścia znamy stamtąd), walka dłuższa niż 5 min; pauza: zgubiony najemnik, zmęczenie; w oknie kwiatu paproci `szukaj paprotki`. Znaleziska z zaczepu `Z.znaleziono` → `wl.lazik.poZnalezieniu` |
 | `wl lazik` | diagnostyka łazika: faza, lokacja z GMCP (**rodzaj** — do potwierdzenia w grze), szukanie, timery, ostatnie zdarzenia |
-| `lazik exp` / `lazik exp start [kierunek]` (**F10**) / `lazik exp stop` (**F9**) / `lazik exp tryb sam\|zaslona` / `lazik exp cele [+/-gatunek]` / `lazik exp lecz [n]` / `lazik exp leczmnie [n]` / `lazik exp wsparcie wl\|wyl` / `lazik exp progi [walka] [stop]` / `lazik exp odstep [min]` / `lazik exp zasieg [n]` / `lazik exp obszar\|boss wl\|wyl` / `lazik exp maks [s]` / `lazik exp okazy [n]` / `lazik exp mapa` | **łazik po expowiskach** (`modules/expowisko.lua`): drugi TRYB łazika — chodzenie to ten sam silnik (`L.tryb`, patrz niżej), nowa jest walka. W lokacji **jedna** komenda `gzabij wszystkich` (atakuje wszystkich naraz; po każdym trupie gra SAMA bierze następnego: `Koncentrujesz sie na walce z…` 828× w 7 logach), w trybie `zaslona` jeszcze `przejdz za najemnika` (= ctrl+1 gracza; **działa bez imienia** — 2× w logach, te same odpowiedzi co `przejdz za gorzoma`). Kto stoi w lokacji — z `gmcp.Objects` (patrz „Środowisko"), nie z tekstu (ta linia miesza moby z rzeczami i trupami). **Biała lista celów NA OBSZAR**, zasiana z katalogu znalezisk (`skad` walka/rozklad/cialo, ≥ `okazy` 3 RÓŻNYCH okazów) plus wpisy gracza w `Database_wlexp.db`: stąd „na Orchii nie bijemy orków" wychodzi samo (nigdy ich tam nie zabijał), a `Bagna, MartweBagna` (elf 4, mezczyzn 3) zostają bez celów. Stała lista `E.NIGDY` (elf, czlowiek, krasnolud, straznik, kupiec…) i imiona najemników (`wl.najemnik.czyZnany`) wygrywają zawsze. STOP z ramką: gracz w lokacji, boss (`wl.bossowie.znajdz`), atak kogoś spoza listy, `Wpadasz w panike!`, panika/ucieczka najemnika, HP ≤ próg, walka dłuższa niż `maks`, cisza 45 s przy żywym wrogu. Leczy najemnika `/mlekn` (zna oba cooldowny modlitw z logów). **Łupu NIE zbiera** — robi to aktywny trigger profilu `kosztownosci` (1084× w logach); moduł tylko czeka, aż ucichnie |
+| `lazik exp` / `lazik exp start [kierunek]` (**F10**) / `lazik exp stop` (**F9**) / `lazik exp tryb sam\|zaslona` / **`lazik exp magia wl\|wyl\|auto\|nie`** / **`lazik exp czekaj [s]`** / **`lazik exp czekaj tu wl\|wyl`** / `lazik exp cele [+/-gatunek]` / `lazik exp lecz [n]` / `lazik exp leczmnie [n]` / **`lazik exp odwrot wl\|wyl`** / **`lazik exp odwrot [prog] [do]`** / **`lazik exp mana [przod] [tyl]`** / **`lazik exp ztylu wl\|wyl`** / **`lazik exp makscelow [n]`** (limit celow NA OBSZAR; `wszedzie [n]`, `usun`) / **`lazik exp manawalka [n]`** / **`lazik exp odwrotnajm [n]`** / `lazik exp wsparcie wl\|wyl` / `lazik exp progi [walka] [stop]` / `lazik exp odstep [min]` / `lazik exp zasieg [n]` / `lazik exp obszar\|boss wl\|wyl` / `lazik exp maks [s]` / `lazik exp okazy [n]` / `lazik exp mapa` | **łazik po expowiskach** (`modules/expowisko.lua`): drugi TRYB łazika — chodzenie to ten sam silnik (`L.tryb`, patrz niżej), nowa jest walka. W lokacji **jedna** komenda `gzabij wszystkich` (atakuje wszystkich naraz; po każdym trupie gra SAMA bierze następnego: `Koncentrujesz sie na walce z…` 828× w 7 logach), w trybie `zaslona` jeszcze `przejdz za najemnika` (= ctrl+1 gracza; **działa bez imienia** — 2× w logach, te same odpowiedzi co `przejdz za gorzoma`). Kto stoi w lokacji — z `gmcp.Objects` (patrz „Środowisko"), nie z tekstu (ta linia miesza moby z rzeczami i trupami). **Biała lista celów NA OBSZAR**, zasiana z katalogu znalezisk (`skad` walka/rozklad/cialo, ≥ `okazy` 3 RÓŻNYCH okazów) plus wpisy gracza w `Database_wlexp.db`: stąd „na Orchii nie bijemy orków" wychodzi samo (nigdy ich tam nie zabijał), a `Bagna, MartweBagna` (elf 4, mezczyzn 3) zostają bez celów. Stała lista `E.NIGDY` (elf, czlowiek, krasnolud, straznik, kupiec…) i imiona najemników (`wl.najemnik.czyZnany`) wygrywają zawsze. STOP z ramką: gracz w lokacji, boss (`wl.bossowie.znajdz`), atak kogoś spoza listy, `Wpadasz w panike!`, panika/ucieczka najemnika, HP ≤ próg, walka dłuższa niż `maks`, cisza 45 s przy żywym wrogu. **Leczenie najemnika wg reguły gracza (27.09.2026): „jak gorzomowi HP spadnie o 2 kreski wtedy ja musze go wyleczyc" → próg 11/13, nie 7** (jedno `/mlekn` leczy „kilka ran" i tyle właśnie wraca; rzucone o kreskę za wcześnie daje „jedna z ran" — 59 razy na 305 leczeń Gorzoma, licznik w `wl exp`). **Rzuca tylko z 2. szeregu** — „z pierwszej lini staram sie nie leczyc bo czesto czary wtedy nie wchodza"; gdy leczenie jest potrzebne, a stoimy z przodu, najpierw `przejdz za najemnika`. Siebie w walce **nie** leczy (jeden cooldown, dwóch pacjentów; w logach 583 : 62 na rzecz najemnika) — poobijanego siebie załatwia **odwrót**. **Mana zamiast leczenia**: przy manie ≤ `manaPrzod` (2/11) i rannym najemniku idzie **przed** niego (`przejdz do przodu` + `narozkaz przejdz do tylu`) i zbiera ciosy na siebie — „czasami wybieram wejscie przed niego, jak mam malo many"; z przodu nie czaruje wcale, wraca przy `manaTyl` (5/11) **albo gdy najemnik wyzdrowiał** (29.09.2026 — bez tego drugiego powodu zostawał z przodu na stałe). Od 29.09 przód jest **ostatecznością**: najpierw `mustaw czysc` (patrz niżej). Mana z `gmcp.Char.Vitals.Mana` (**0..11**, okienko paczki pokazuje `Mana+1 /12`). **ODWRÓT zamiast stopu** przy kondycji ≤ `hpOdwrot` (7/13): wychodzi z lokacji kierunkiem (to jest ucieczka — mob może zablokować drogę: `X blokuje ci droge ucieczki na Y`, wtedy próbuje innego wyjścia), szuka cichego miejsca (**nie wraca tam, skąd uciekał**), leczy siebie i najemnika do `hpWrot` (11/13) **bez ruchu** (w ruchu czary nie wchodzą: `Nie mozesz opanowac otaczajacej cie energii i ruchu jednoczesnie`, 46×) i **wraca** tam, skąd uciekł (`L.zaprowadz`). `Wpadasz w panike!` też tu wpada — gra wyrzuca sama, więc moduł tylko uprzedza łazika (`L.oczekujRuchu`) i leczy się po wylądowaniu. Drugi odwrót z tej samej lokacji w 120 s = stop („to expowisko jest na nas za mocne"). **27.09.2026 — ZGINĄŁ GORZOM, cztery błędy naraz** (log `2026-09-27#07-22-55`, linie logiczne 26211–26823). Moduł wszedł w lokację z **dwunastoma** hobgoblinami przy manie **0/11**, mana→przód wysłała `przejdz do przodu`, a zaplanowana przez `E.atak` zasłona (`+1,5 s`) cofnęła nas za najemnika — więc Gorzom stał z przodu, ja schowany i bez many, i po ~600 liniach padł. Naprawione: (1) **`E.zaslon()` nie cofa, gdy `przodZBrakuMany`** — to jedno miejsce, przez które idą wszystkie trzy ścieżki zasłony; (2) **`maksCelow` = 8** — w tym samym logu 7 celów dało się wyczyścić w 4:39, przy 13 gracz uciekał sam, 12 zabiło najemnika; ponad limit → lokacja pomijana (`w.kiedy = 0`, nie udajemy wyczyszczonej), a gdy celów **przybędzie** ponad limit w trakcie walki → odwrót. **Limit jest NA OBSZAR** (zgłoszenie 28.09.2026: „sa expowiska gdzie mozemy bic 8 wrogow i jest OK, a sa takie gdzie 1 czy 2 to max") — tabela `limity` w `Database_wlexp.db`, `E.maksCelow(obszar)` czyta po kolei: wpis obszaru → wpis **regionu** (pierwszy czlon nazwy, jak biała lista) → `E.ust.maksCelow`; `lazik exp makscelow 2` zapisuje obszar, w którym stoję, `... wszedzie 2` ogólny, `... usun` kasuje wpis, bez liczby — karta `E.pokazLimity`. Wynik jest cache'owany (`E.cacheLimit`, kasowany razem z `E.cache`), bo puls pyta o limit co `PULS_S`; (3) **`manaWalka` = 3/11** — wtedy domysł, **cofnięty 29.09.2026 do 0 (wyłączone)**: pomiar na trzech logach pokazał, że mana nie zablokowała ani jednego czaru, a bramka kosztowała 26 pauz i dwa 10-minutowe stopy (szczegóły niżej); (4) **kondycja NAJEMNIKA jest drugim powodem odwrotu** (`E.odwrotDlaNajemnika`, `hpOdwrotNajm` = 6/13, a bez many +`hpOdwrotNajmBezMany` = 8/13) — tego brakowało najbardziej: moduł patrzył **tylko na moje** HP, a ja stałem schowany i nic mi nie było. Drabinka na najemniku: 11/13 → leczę, 10–9/13 bez many → idę przed niego, 8/13 bez many → odwrót, 6/13 zawsze → odwrót. Plus **śmierć najemnika = natychmiastowy STOP** (`exp-najemnik-zginal` na `(.+) zabil ([A-Z][a-z]+)\.` i `exp-najemnik-agonia` na `([A-Z][a-z]+) osuwa sie na ziemie w agonii\.`, ofiara sprawdzana przez `wl.najemnik.czyZnany` + zdjęcie biernikowego „-a"): stary `exp-zabity-druzyna` wymagał **jednowyrazowego** zabójcy (`^([A-Z][a-z]+) zabil`), więc „Jednooki dojrzaly hobgoblin zabil Gorzoma." nie pasowało i moduł nie wiedział nawet, że najemnik padł. **Łupu NIE zbiera** — robi to aktywny trigger profilu `kosztownosci` (1084× w logach); moduł tylko czeka, aż ucichnie. **02.10.2026 (pięć spraw z jednego zgłoszenia):** `magia wyl` = **nic** nie czaruje (ani lancy, ani leczenia; odwrót odpoczywa do `hpWrot` bez czarów, `leczMaks` × 2; najemnik ucieka przy progu „bez many"); **SOLO** wykrywane z GMCP (brak drużyny dwa wejścia pod rząd albo „Alez nie masz zadnej druzyny!") — bez zasłony, w walce bez leczenia, **po walce** `/mlek` przy ≤ `lecz` (decyzja gracza); czekanie na zasadzki **tylko w regionach, gdzie gra je zapowiada** (`E.ZASADZKI_ZNANE` = Moria + tabela `zasadzki` uczona z pięciu brzmień zapowiedzi: 274 w 64 logach, 256 z atakiem); moby w lokacjach, przez które łazik **przechodzi**, są bite (zaczepy `wartoZostac` / `przedRuchem`, log 02.10: „wracam 10 kroki" przez 8 lokacji z hobgoblinami); atak w fazie czekania/ciszy/doleczania/pauzy wraca do walki; HP ≤ `hpOdwrot` poza walką bez atakujących = leczenie na miejscu zamiast stopu |
 | `wl exp` / `wl obiekty` | diagnostyka expowiska (faza walki, cała lista obecnych z GMCP, timery, liczniki) i **surowe `gmcp.Objects`** — to ona pokazała, że `Data` jest paczką zmian, a nie stanem lokacji (26.09.2026) |
+| `lowiectwo` / `lowiectwo [gatunek]` / `lowiectwo tnij` (**ctrl+L**, wszystkie ciala) / `lowiectwo tnij [nr]` / `lowiectwo stop` / `lowiectwo auto\|przeszukuj wl\|wyl` / `lowiectwo czesc +[co]\|-[co]` | **oprawianie ciał jedną komendą na raz** (`modules/lowiectwo.lua`): `wytnij [część] z ciala`, po każdym `Wycinasz` **ta sama** część znów (jedna strzyga dała 3 zęby i 2 łopatki), dopiero `W ciele X nie ma niczego takiego.` przenosi do następnej. Zamiast aliasu `/low` (25 komend na jedno cięcie — wycinanie to czynność czasowa) i jego triggera `lowca`, który po każdym `Wycinasz` wysyłał serię od nowa. **Co wychodzi z gatunku zależy od umiejętności**, więc pudło NIE jest wieczne: ma znacznik *epoki* (licznik `Czujesz ze twoje umiejetnosci w lowieniu dzikich zwierzat poprawily sie.` — `umiejetnosci` podaje tylko słowo „poprawnie", które nie drgnęło przy trzech awansach) i wraca do prób po awansie albo po `L.PONOW_CIAL` = 5 ciałach gatunku. Kolejność prób: **pewne → nowe → awans → ponowka**, pomijane tylko świeże pudło z tej epoki. Wiedza z 41 logów zasiana raz (`L.ZNANE`, 33 pary; leniwie — każdy wiersz to commit bazy), klucz gatunku z `wl.lup.gatunek` („jaguara" → `jaguar`, „zombiego" → `zombieg`). Kolumna **`nieznan`** w spisie mówi, gdzie jeszcze można odkrywać — tam rośnie umiejętność. `przeszukaj cialo` domyślnie **wyłączone** (20 przeszukań w logach, 20× nic). Usypia triggery profilu `lowca` i `w ciele nie ma` (`deleteLine` na liniach, z których się uczymy); `wykonujesz inna czynnosc` zostaje — pierwsze wystąpienie zawsze puszcza. **NAJPIERW PRZESZUKANIE** (02.10.2026, `lowiectwo przeszukuj wl` — domyślnie): `przeszukaj cialo` / `przeszukaj drugie cialo` (forma z `ob drugie cialo` w logu), z listy „moglbys sprobowac wyrwac lub wyciac X, Y i Z oraz upuscic troche krwi" **zawsze `wytnij`** (decyzja gracza; `wyrwij` → „Uzyj noza") w pojedynczej (`wytnij kosci` → „nie ma"), tyle razy, ile podała gra; „Nie udalo ci sie znalezc niczego interesujacego" = puste ciało (64× w logach, nigdy potem nic). 12 list w logach 29.09 wymieniało części, które moduł miał za „pudło" — dlatego po przeszukaniu pudeł się nie zapisuje. **W walce nie tnie** (02.10.2026): `auto` w walce (faza expowiska albo `E.wrogowie()` z GMCP) tylko odkłada (`L.czeka`, `L.poKoncuWalki`), walka wybuchła w trakcie → `L.wstrzymaj` i wznowienie po walce z zachowanym `zrobione`; `L.zajete()` mówi łazikowi „oprawiam / czekam z oprawianiem" (wycinanie blokuje leczenie i ruch) |
+| `/om` / `lowiectwo mnoga [czesc] = [forma]` | **odkładanie części ciała** (`modules/lowiectwo.lua`): komenda gry `odloz` na każdy rodzaj, **bez chowania do pojemnika** (zgłoszenie 29.09.2026 — pierwsza wersja robiła `wloz … do sakwy` i była błędem; wklejony alias `/sak` był tylko źródłem NAZW). Lista liczona z `L.CZESCI`, więc nowa część wchodzi sama; formy mnogie w `L.MNOGA` — **reguły nie ma**: `ucho→uszy`, `oko→oczy`, `kiel→kly`, `zab→zeby`, potwierdzone własnymi komendami gracza z logów (`odloz czaszki`, `odloz kly`, `odloz miesa`). Brak znanej formy = głośne ostrzeżenie, nie ciche pudło |
+| `wl lowiectwo` | stan łowiectwa: epoka umiejętności, oprawianie w toku, liczniki sesji, uśpione triggery profilu |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -342,23 +346,77 @@ lua5.1 tools/tests/ocen.lua              # 201 asercji na tekscie Z EKRANU (w ty
 lua5.1 tools/tests/surowe.lua            # 57 asercji na PRAWDZIWYM strumieniu z gry
 lua5.1 tools/tests/zbrojownia.lua        # 129 asercji: log -> baza -> wyszukiwarka (w tym regula dwoch okazow)
 lua5.1 tools/tests/lup.lua               # 113 asercji na komunikatach o łupie i kluczu gatunkowym
-lua5.1 tools/tests/wzorce.lua            # 547 asercji na SAMYCH WZORCACH triggerów
+lua5.1 tools/tests/wzorce.lua            # 624 asercje na SAMYCH WZORCACH triggerów
 lua5.1 tools/tests/najemnik.lua          # 95 asercji: bramka „to nie ja, to najemnik"
 lua5.1 tools/tests/walka.lua             # 161 asercji: broń mobów z linii walki -> baza, sprzatanie katalogu
-lua5.1 tools/tests/podreczny.lua         # 167 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/zrodelko/kowal/sklep-karczma -> /tab)
+lua5.1 tools/tests/podreczny.lua         # 208 asercji: klawisz kontekstowy ctrl+\ (brama/woda/balon/STATEK/zrodelko/oczko wodne/kowal/sklep-karczma -> /tab)
 lua5.1 tools/tests/zielnik.lua           # 324 asercje: slownik ziol na 51 opisach z gry, trzy formy znaleziska, kwiat paproci, dwa gatunki pod jedna nazwa, liczba mnoga (tylko po liczebniku 2-4, naprawa dopelniaczy), import
 lua5.1 tools/tests/plecak.lua            # 208 asercji: klasyfikacja po rzeczowniku, liczebniki, rysunek rowno z oknem, przejecie po paczce, dopiski z wiki, wszystkie frazy kontynuacji (skrzynia 20.09 -> 26 rzeczy), blat (huba), regal/sloj/skrzyneczka
 lua5.1 tools/tests/legendy.lua           # 233 asercji: wiedza z wiki - odmiana, runy potwierdzane opisem, 66 unikatow, typy, warstwy, sloty
 lua5.1 tools/tests/zbrojmistrz.lua       # 124 asercje: manekin z linii "i", bramka najemnika, kronika ran na zdaniach z logow, glos po ocen
 lua5.1 tools/tests/kalendarz.lua         # 277 asercji: zegar na 14 odczytach 'data' i 7 wschodach/zachodach z logow, rozbior linii, modele ksiezyca, korekta 'data' do krawedzi dnia, okna kwiatu paproci, alarm, pelnia 21.09 (tolerancja przy polnocy, przeskok fazy = pomiar polnocy, samonaprawa z bazy, lesny zachod)
-lua5.1 tools/tests/sloiki.lua            # 212 asercji: adresowanie sloikow ('b' to nie sloik), reguly, sortowanie w locie, przesyp + odpowiedzi gry (Bierzesz 50 / Wkladasz 13 -> zwrot 37), licznik z linii 19.09.2026, nowy sloik po pelnym (wez sloik z plecaka, przesuniecie liczników i regul, brak zapasu, zajety, reguly w dol przy chowaniu, pojemnik sloik/woreczek/plecak)
-lua5.1 tools/tests/bossowie.lua          # 181 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
-lua5.1 tools/tests/lazik.lua             # 358 asercji: lazik na symulowanym swiecie (7 lokacji z petla i slepymi uliczkami, GMCP przez handlery z idprev, timery z zegarem, sloiki naprawde zaladowane): regula 3/2, DFS+BFS, odmowy trwale/chwilowe, watchdog + spozniony Room.Info, zajety z rosnacym odstepem, stop/pauza, teren (rodzaj 14 po nazwie, woda), wroc/pomin w drodze, mapa trwala, pelny sloik -> czeka na wymiane sloika
-lua5.1 tools/tests/expowisko.lua         # 168 asercji: walka na symulowanym expowisku (GMCP jak w paczce: Nums = obecni, Data = DELTA, sztuczny zegar):
+lua5.1 tools/tests/sloiki.lua            # 232 asercje: adresowanie sloikow ('b' to nie sloik), reguly, sortowanie w locie, przesyp + odpowiedzi gry (Bierzesz 50 / Wkladasz 13 -> zwrot 37), licznik z linii 19.09.2026, nowy sloik po pelnym (wez sloik z plecaka, przesuniecie liczników i regul, brak zapasu, zajety, reguly w dol przy chowaniu, pojemnik sloik/woreczek/plecak, sufit numeracji z 'Masz przy sobie')
+lua5.1 tools/tests/bossowie.lua          # 191 asercji: slownik w kazdym przypadku gramatycznym, tabliczki kapitana (60 przydomkow, rozbior doslownego pliku), dziennik zabic, alarm raz na 10 min, karta na tablicy
+lua5.1 tools/tests/lazik.lua             # 467 asercji: lazik na symulowanym swiecie (7 lokacji z petla i slepymi uliczkami, GMCP przez handlery z idprev, timery z zegarem, sloiki naprawde zaladowane): regula 3/2, DFS+BFS, odmowy trwale/chwilowe, watchdog + spozniony Room.Info, zajety z rosnacym odstepem, stop/pauza, teren (rodzaj 14 po nazwie, woda), wroc/pomin w drodze, mapa trwala, pelny sloik -> czeka na wymiane sloika,
+                                         #   WALKA = PAUZA (27.09): 'atakuje cie' nie zatrzymuje, znalezisko w trakcie walki policzone,
+                                         #   powrot po 'Zabiles' / 'Gorzom zabil' / 'Uspokajasz sie' / 'Uciekles', nastepny przeciwnik odklada powrot,
+                                         #   walka w trakcie ruchu (krawedz zapisana), panika (oczekujRuchu), smierc najemnika = stop,
+                                         #   watchdog 5 min, 'po-walce wyl' = dawne zachowanie;
+                                         #   WODA PO TEKSCIE (log 27.09, GMCP o wodzie milczy): wpadniecie -> 'brzeg' po 0,2 s,
+                                         #   ponowienia co 3 s, znalezisko z wody policzone, cisza 8 s = lad, stop po 6 probach,
+                                         #   mob wylaniajacy sie z wody to NIE wpadniecie, 'Przeplywasz na zachod' to nie wyjscie
+                                         #   CZYNNOSC W TOKU (02.10): ruch i szukanie czekaja na oprawianie (wl.lowiectwo.zajete)
+                                         #   i na modlitwe (linie startu/konca), bezpiecznik 5 min, odbity ruch 3/6/12/24 s, stop po 60 s
+lua5.1 tools/tests/lowiectwo.lua         # 334 asercje: oprawianie cial na liniach z gry (strzyga: 3 zeby i 2 lopatki z jednego ciala),
+                                         #   kolejnosc prob pewne/nowe/awans/ponowka, awans umiejetnosci otwiera pudla, cisza NIE jest pudlem,
+                                         #   "nie ma" po udanym wycieciu nie zatruwa wiedzy, gra przechodzi na inne cialo, uspienie triggerow profilu
+                                         #   nauka BIERNA (gracz cial starym /low - i tak sie uczymy z 'Zaczynasz ...')
+                                         #   WIELE CIAL (29.09): 'z drugiego ciala' (forma z logu), swieze cialo jest PIERWSZE,
+                                         #   rejestr lokacji (zabicie / pogrzeb / rozklad), pominiecie ciala juz obrobionego,
+                                         #   'Nie ma tu niczego takiego.' konczy lokacje, tnij [nr] i tnij wszystkie
+                                         #   ctrl+L WOLANY JAKO KLAWISZ (nie przez L.komenda) - tak sie wydal blad z 29.09:
+                                         #   klawisz szedl przez L.tnij(nil) bez opcji i dalej oprawial tylko ostatnie cialo
+                                         #   /om: same 'odloz <czesc>' i NIC poza tym (test pilnuje, ze nie ma wloz/otworz/sakwy),
+                                         #   komplet nazw z wpisu gracza, formy nieregularne (ucho/oko/kiel/zab), nauka nowej formy
+                                         #   W WALCE NIE TNIE (02.10): auto odklada do konca walki, wstrzymaj + wznow z 'zrobione',
+                                         #   'zaraz oprawiam' od pierwszej chwili, stop i nowa lokacja odwoluja odlozone
+                                         #   NAJPIERW PRZESZUKANIE (02.10): rozbior 10 list z logow (pojedyncza do 'wytnij',
+                                         #   'piec paznokci', 'dwoje uszu'), 'wytnij' tyle razy, ile gra podala, ZERO 'wyrwij',
+                                         #   'Nie udalo ci sie...' = puste cialo, 'przeszukaj drugie cialo', sprawdzanie czesci,
+                                         #   ktorych przeszukanie nie zglaszalo, brak pudel po przeszukaniu, zapas bez odpowiedzi
+lua5.1 tools/tests/kolory.lua            # 101 asercji: kolorowanie walki - cztery osie na 56 liniach Z GRY (kto kogo, jaka sila, jaki zywiolak),
+                                         #   piec drabin o roznej dlugosci (8/7/9/6/7) na jednej skali 1-9, granica slowa ("muskularny" to nie "muska"),
+                                         #   drabina manewrow rapiera zmierzona medianami do zgonu, lanca i leczenie ODPUSZCZONE (naleza do magia.lua),
+                                         #   cyfra sily idzie PO selectString (inaczej przesunelaby kolumny) i PRZEZ decho, nie cecho, liczniki /stats def, wygaszenie starych malarzy
+lua5.1 tools/tests/expowisko.lua         # 481 asercji: walka na symulowanym expowisku (GMCP jak w paczce: Nums = obecni, Data = DELTA, sztuczny zegar):
                                          #   regresje z gry 26.09: rejestr obecnych z Nums (mob w Data, ale nie w Nums, sie NIE liczy), region z podobszarow,
                                          #   kto jest mobem/druzyna/graczem/cialem, biala lista na obszar (ORKI NA ORCHII odsiane), tryb sam vs zaslona,
                                          #   szeregi (juz zaslonieta / bez miejsca / cooldown / brak najemnika), leczenie najemnika z dwoma cooldownami,
                                          #   nowy mob w trakcie walki, panika moja i najemnika, prog zdrowia, watchdogi, runda po respawnie
+                                         #   REGULA DWOCH KRESEK (prog 11/13), brak leczenia z 1. szeregu, 'jedna z ran' = za wczesnie,
+                                         #   mana -> przed najemnika zamiast leczenia, ODWROT: zablokowana ucieczka, nie wracam w walke,
+                                         #   leczenie bez ruchu, powrot tam, skad uciekalem, panika bez stopu
+                                         #   SMIERC GORZOMA 27.09: limit celow (12 zabilo, 7 sie udalo), bramka many, zaslona nie kasuje
+                                         #   swiadomego wyjscia przed najemnika, kondycja NAJEMNIKA jako powod odwrotu, posilki w trakcie walki,
+                                         #   smierc najemnika = stop (stary wzorzec nie lapal 'Jednooki dojrzaly hobgoblin zabil Gorzoma.'),
+                                         #   LIMIT CELOW NA OBSZAR (28.09): wpis obszaru > wpis regionu > ogolny, 3 cele przy limicie 2 = mijam,
+                                         #   'makscelow wszedzie' nie rusza wpisu obszaru, 'makscelow usun' kasuje, karta i skladnia
+                                         #   MAGIA I MANA (29.09): lista czarow gry ('mustaw') - nauka listy z wypisu, wl/wyl/auto/nie,
+                                         #   ranny najemnik zdejmuje liste nawet przy pelnej manie (wspolny cooldown modlitw), odstep,
+                                         #   manaWalka 0 = bije przy manie 0/11 (zgloszenie 29.09), powrot za najemnika gdy wyzdrowial,
+                                         #   pierwszy szereg jako OSTATECZNOSC (najpierw 'mustaw czysc', przod dopiero po 30 s),
+                                         #   watchdog ciszy: 60 s wymiany ciosow NIE zatrzymuje, prawdziwa cisza dalej zatrzymuje
+                                         #   ODMOWY NA 'gzabij wszystkich' (29.09): 'Chcesz zaatakowac <najemnik>' = wszystko juz
+                                         #   zaatakowane (faza walka, BEZ ponawiania; trup/nowy cel zdejmuja znacznik),
+                                         #   'Spokojnie... walka dopiero sie zaczela' = ponow po 2,5 s i nie licz proby
+                                         #   ZGLOSZENIE 02.10 (z zaladowanym lowiectwem): zasadzki tylko w regionach z zapowiedziami
+                                         #   (Gobory nie czekaja, Moria tak, Gundabad uczy sie z pierwszej zapowiedzi, 'czekaj tu wyl'
+                                         #   wygrywa), piec brzmien zapowiedzi, zapowiedz po walce i tuz przed ruchem; bicie PO DRODZE
+                                         #   (trasa przerwana, 9 celow przy limicie 8 = mijam), nowy mob w ciszy po walce, atak w pauzie;
+                                         #   SOLO (bez zaslony, bez leczenia w walce, doleczanie po walce, 'Alez nie masz zadnej druzyny!',
+                                         #   dwa wejscia = solo, powrot najemnika), leczenie na miejscu zamiast stopu; MAGIA WYL (zero
+                                         #   rzucen, odwrot najemnika jak bez many, odpoczynek bez czarow); lowiectwo: lazik czeka na ciecie,
+                                         #   cialo w walce czeka do jej konca, atak w trakcie oprawiania wstrzymuje je i wznawia po walce
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -387,9 +445,20 @@ czyli silnik rozumiejący całe PCRE. Sprawdza dwie rzeczy: czy **każdy trigger
 nie łapie własnej próbki, nie złapie niczego) oraz ile trafień daje na całej
 sesji. **Po dołożeniu nowego wzorca uruchom obie drogi.**
 
-Lua 5.1 i `luac5.1` nie są zainstalowane w systemie — w razie potrzeby
-pobierz LuaBinaries (`lua-5.1.5_Win64_bin.zip`) do katalogu tymczasowego.
-`migrate.py` bierze ścieżkę do `luac` ze zmiennej `LUAC`.
+Lua 5.1 i `luac5.1` nie są zainstalowane w systemie, a **LuaBinaries
+z SourceForge nie da się już pobrać** (27.09.2026: każde z 21 sprawdzonych
+lustr oddaje stronę HTML zamiast zipa, także z `?viasf=1`). Droga, która
+działa: paczka `lupa` z PyPI ma wbudowany interpreter **Lua 5.1**
+(`lupa.lua51`). `pip` nie ma tu zaufanych certyfikatów, więc koło niego:
+URL koła z `Invoke-WebRequest https://pypi.org/pypi/lupa/json`, potem
+`python -m pip install --no-index --no-deps --target <katalog> <plik.whl>`.
+Zastępnik CLI (`python lua51.py plik.lua`, `... -p plik.lua`) trzeba napisać
+raz w scratchpadzie; **dwie pułapki**: `locale.setlocale(locale.LC_ALL, "C")`
+przed utworzeniem `LuaRuntime` (inaczej osadzony interpreter dziedziczy cp1250
+i `string.lower` psuje polskie litery — oblewa asercję o `wl.txt.male`),
+oraz `LuaRuntime(encoding=None)` ze ścieżkami jako `bytes`. Cały zestaw
+testów na tym przechodzi. `migrate.py` bierze ścieżkę do `luac` ze zmiennej
+`LUAC`.
 
 ## ⚠ GRA NIE PODAJE LICZB
 
@@ -524,6 +593,55 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
 - `wl.skale` — słowa Warlocka na liczby (wyważenie, skuteczność, parowanie,
   krytyki, szybkość, stan, okres użytkowania, siła efektów). Ta sama
   14-stopniowa drabina przysłówków obsługuje też ochronę zbroi.
+  **Sekcja WALKA** (27.09.2026): `s.rana(linia)` → siła ciosu z **siedmiu**
+  drabin przepisanych 1:1 z paczki (`opisy_rany` × 5, spec szermierza, spec na
+  żywiołaki) plus **`specRapier`** — rodzina słów, której paczka nie zna
+  (`broczaca krwia dziure`, 1 191 linii bez koloru; kolejność i siła zmierzone
+  medianami liczby linii do zgonu, jak drabina lancy w `magia.lua`).
+  Każda drabina ma inną długość (8, 7, 9, 6, 7), więc `s.mocRany` przelicza je
+  na **jedną skalę 1–9** — 0 jest zajęte i znaczy „cios nie wszedł".
+  Dopasowanie po **najdłuższej frazie** i z granicą słowa: bez tego `muska`
+  trafiałoby w nazwę moba „muskularny" (2 643 linie). Druga osoba
+  (`nacinasz`, `tniesz`) stoi w tabeli **wprost** — dwanaście form
+  zmierzonych, reszta przez tę samą, widoczną regułę odmiany; paczka dorabia
+  ją sobie, odcinając końcowe „sz", co działa tylko przy jednym słowie na „sz"
+  w linii. `s.zywiolak(linia)` → ogon zależny od **żywiołaka broni** (lód /
+  ziemia / iskra / ogień / światło / mrok, 2 667 linii — dotąd zupełnie
+  bezbarwnych), `s.celnosc` (6 stopni) osobno, bo mocny cios rzucony
+  niezdarnie boli tyle samo.
+- `wl.kolory` — **jedna paleta na cały zestaw** (`modules/wiedza/kolory.lua`).
+  Cztery osie walki × 10 szczebli (`K.rgb(os, moc[, przesuniecie])`), tło tylko
+  na dziewiątce (`K.tlo`), żywiołaki (`K.rgbZywiolu`), leczenie i reszta magii
+  (`K.LECZENIE`, `K.MAGIA_INNE`, `K.lanca(stopien)`), cyfra siły przed linią
+  (`K.znacznik`) i jej legenda słowami (`K.OPIS_MOCY` — bez niej cyfra jest
+  tak samo niema, jak było `[SZ 1/9]`).
+  **Znacznik idzie przez `decho`, nie `cecho`** — Mudlet rozwija drugi argument
+  `prefix()` przez `insertFuncs` (`GUIUtils.lua:2252`), a rodzina „c" rozumie
+  tylko **nazwy** kolorów; trójka składowych `<62,107,120>` to składnia rodziny
+  „d". Pomyłka nie wywala błędu: znacznik wypisuje się **dosłownie** w treści
+  linii (zmierzone w grze 27.09.2026 — na ekranie stało
+  `<62,107,120>[CIOS 0/9] Wyprowadzasz ciecie ...`). **Zasada: barwa mówi KTO KOGO, jasność mówi JAK MOCNO.**
+  Hierarchia wynika z pomiaru udziału w tekście walki, nie z gustu: `wróg →
+  najemnik` to 44 % linii (z tego 11 194 to ciosy, które nie weszły) i dlatego
+  jest przygaszony, a `wróg → ja` to 5 % i dlatego dostaje czerwień oraz
+  jedyne tło. Jasność **rośnie** z siłą — pierwsza wersja gradientu w
+  `magia.lua` ściemniała i dolne stopnie ginęły na tle. Kto dokłada nową
+  barwę do zestawu, dokłada ją TUTAJ, a nie obok.
+- `wl.walkaKolory` — jeden malarz na linię walki (`modules/walka_kolory.lua`).
+  `K.linia(tekst)` → `{ os, rodzaj, moc, cel, rana, zywiol, od, do_ }`, czysta
+  funkcja do testów. Rozbiór wychodzi jednoznacznie, bo gra mówi o mnie
+  w **drugiej osobie**, o mnie jako celu przez `cie` / `twoj…`, a o najemniku
+  **po imieniu** (te zna `wl.najemnik` i GMCP: `team`, `mercenary`, `avatar`).
+  **Czego celowo NIE rozbieramy:** granicy między nazwą celu a nazwą broni —
+  nie ma tam żadnego znacznika, paczka zgaduje po końcówkach przymiotników,
+  a `modules/walka.lua` odrzuciło ten kształt zdania po pomiarze (11 rozbiorów
+  na 365 krzywo). Dlatego malujemy **całą linię** barwą osi, a osobno tylko
+  frazę rany, ogon żywiołakowy i imię naszego. Prefiks idzie **na koniec** —
+  `prefix()` przesuwa kolumny, więc po nim `selectString` liczyłoby od innego
+  miejsca. Lanca i leczenie są **odpuszczone** (`K.MAGIA`): ma je
+  `modules/magia.lua`, a dwóch malarzy na linii to dokładnie to, co
+  naprawialiśmy. Liczniki `/stats def` paczki liczy teraz ten moduł —
+  triggery, które je liczyły, są wygaszane.
 - `wl.widok` — **iluminowany zwój** (rolki 3D, kolczuga, miecz, klinga;
   od 15.09.2026), paski jakości, akapity, paleta kolorów `W.K` /
   `W.k("etykieta")`. **Szerokość licz przez
@@ -619,7 +737,78 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `pewny` = licznik od znanego stanu — tylko taki uczy pojemności, i tylko
   ≥ `S.LIMIT_G_MIN` 600 g; `sloikSchowany` przesuwa liczniki numerowane
   po „Wkladasz … sloik do … plecaka").
+  **Numeracja ma sufit** (26.09.2026): `przesunWGore` podnosiło numery przy
+  każdym `Bierzesz … sloik z … plecaka`, a w dół schodziły tylko po
+  „Wkladasz … sloik do … plecaka" — w bazie gracza stała reguła
+  `jemiola → 23.` przy **jednym** słoiku w rękach, a `S.sloik("23")` odmawia,
+  więc `komendyDlaKolejki` po cichu pomijało całą grupę (zioło zostawało
+  w rękach bez słowa). Prawdę mówi linia `Masz przy sobie …` (odpowiedź na
+  `i`; bramka `wl.najemnik.teraz()`): `S.policzSloiki` liczy z niej słoiki
+  **niesione luzem** — czyli dokładnie te, które gra numeruje — a
+  `S.ileSloikow` / `S.przytnijNumery` ściągają wyżej stojące reguły i liczniki
+  na ziemię i mówią o tym głośno. Słoiki w plecaku to zapas i do numeracji
+  się nie liczą.
   **W `cecho` nie wolno użyć `<-`** — strzałki tylko `->`.
+- `wl.lowiectwo` — oprawianie ciał (`modules/lowiectwo.lua`). Czyste wejścia
+  do testów: `L.kolejkaDla(gatunek)` → lista `{czesc, powod}` w kolejności
+  **pewne → nowe → awans → ponowka** (to ona realizuje „co wyjdzie, zależy od
+  umiejętności"), `L.zapiszUdane/zapiszPudlo`, `L.awans()` (epoka + 1),
+  `L.nieznane(gatunek)`, `L.zasiej()` (wiedza z 41 logów, leniwie).
+  Maszyna: `L.tnij(mob?)` → `L.przyjete` → `L.udane` (ta **sama** część
+  jeszcze raz) / `L.brak` (następna) / `L.zajety` (ponów) →
+  `L.koniec`. Timery **tylko** przez `L.zaplanuj(nazwa, s, fn)` /
+  `L.skasuj(nazwa)` — jeden na nazwę (`odpowiedz`, `ciecie`, `krok`,
+  `zajety`). Trzy tabele w `Database_wllowiectwo.db` przez `wl.baza.otworz`.
+  **Cisza gry nie jest pudłem** — pudłem jest wyłącznie `W ciele X nie ma
+  niczego takiego.`, i tylko gdy ta część nie dała w tym ciele nic
+  (inaczej znaczy tylko „więcej tu nie ma").
+  **WIELE CIAL W LOKACJI (29.09.2026).** Zgłoszenie: „moge ciac z jednego ciala
+  tylko, tego ktore zabilem jako ostatnie". Tak działa gra: gołe `wytnij …
+  z ciala` trafia w **ostatnio zabitego** — świeże ciało staje na początku
+  stosu, jak świeżo wzięty przedmiot (zmierzone na logu `2026-09-29#20-20-36`:
+  przy trzech trupach wszystkie cięcia poszły w zabitego najpóźniej; **49 z 60
+  ciał** wyszło z lokacji nietkniętych). Do reszty sięga się liczebnikiem:
+  `wez miecz z drugiego ciala` → `Bierzesz wysluzony masywny miecz z ciala
+  prostonosego zielonowlosego orka.` (trzy takie pary w logach — forma
+  **potwierdzona odpowiedzią gry**; wyższe liczebniki tworzone tą samą regułą
+  co w słoikach, `L.PORZADKOWE`). `L.adresCiala(nr)` → `z ciala` /
+  `z drugiego ciala` / … ; `L.tnij(mob, { wszystkie = true })` idzie przez
+  wszystkie, `{ cialo = n }` przez jedno.
+  **Końca NIE liczymy z zabić** — pogrzeb (`/zsk zskpogrzeb cialo`, 622 udane
+  rytuały w logach) i rozkład zabierają ciała spod ręki. Koniec mówi gra:
+  `Nie ma tu niczego takiego.` (`L.niemaCiala`). Rejestr `L.trupy` (najświeższe
+  pierwsze) karmią trzy triggery, z których **każdy nazywa ciało**:
+  `lowiectwo-trup` (`Zabiles X` / `X zabil Y`), `lowiectwo-pogrzeb` (`Wonnymi
+  olejkami nacierasz cialo X rownoczesnie prosz…`) i `lowiectwo-rozklad`;
+  `L.nowaLokacja` zeruje go na `gmcp.Room.Info` ze zmienionym id. Gdy odpowiedź
+  nazwie ciało, które już obrobiliśmy (`S.zrobione`), `L.pomincJesliZrobione`
+  przeskakuje na następny liczebnik — to jest samonaprawa po pogrzebie.
+  **W WALCE NIE TNIE (02.10.2026)** — wycinanie blokuje leczenie i ruch.
+  `L.wWalce()` (faza expowiska albo `E.wrogowie()`), `L.poKoncuWalki(powod,
+  zrobione, s)` → `L.czeka` + timer `po-walce` → `L.poWalce` → `L.tnij(nil,
+  {wszystkie, zrobione})`; `L.wstrzymaj(powod)` (woła je `E.wLokacji`) przerywa
+  aktywne cięcie i odkłada je z zachowanym `zrobione`; `L.zajete()` → opis
+  + „naprawdę tnę" (dla bramki łazika i `E.doleczKrok`). Start trybu auto poza
+  walką też idzie przez `L.czeka` (powód `auto`), żeby łazik od pierwszej
+  chwili wiedział „zaraz tnę". `L.stop` i `L.nowaLokacja` odwołują odłożone.
+  **Nie mylić `L.poKoncuWalki` z `L.odloz`** — to drugie to `/om`.
+  **NAJPIERW PRZESZUKANIE (02.10.2026).** `L.zacznijCialo` → `L.przeszukaj`
+  (faza `szukam`, `L.cialoBiernik(nr)` = `cialo` / `drugie cialo`…) →
+  `L.przeszukujeStart` (trigger `lowiectwo-przeszukuje`, nazywa ciało → gatunek,
+  faza `szukam-trwa`) → `L.przeszukanieWynik(linia)` (`lowiectwo-przeszukanie-
+  lista`; `nil` = „Nie udalo ci sie…" przez `L.nicWCiele`) → kolejka z
+  `L.kolejkaZPrzeszukania(czesci, gatunek)`: wpisy `powod = "przeszukanie"` z polem
+  `ile` (po tylu „Wycinasz" — następna część, bez próby „na pusto") + `powod =
+  "sprawdzam"` dla „pewnych" części gatunku spoza `L.zaufane` (zbiór części, które
+  przeszukanie już wymieniało: 8 z logów + każda lista, także z ręcznego
+  przeszukania; trwale w ustawieniu `zaufane`). Rozbiór: `L.rozbierzPrzeszukanie`
+  → `L.czescZFrazy` (pojedyncza z `L.CZESCI`, mnoga z `L.MNOGA`, dopełniacz z
+  `L.DOPELNIACZ`, zbiorowe z `L.ZBIOROWE`); nieznana część bez liczebnika idzie
+  wprost, z liczebnikiem — komunikat. `S.przeszukane` trzyma kolejkę przy
+  `L.nowaTusza(mob, zachowaj)` i wyłącza zapis pudeł. Brak odpowiedzi →
+  `L.przeszukanieBezOdpowiedzi` (przy 1. ciele zapas: dawne próby; przy dalszych
+  — koniec stosu). Łazik (`lazik-zla-nazwa`) ignoruje „Nie udalo ci sie…", gdy
+  szuka łowiectwo — ta sama linia odpowiada na `szukaj <nieznane ziolo>`.
 - `wl.kalendarz` — kalendarz Orchii (`modules/kalendarz.lua`): `czasGry(t)`
   → rok/doy/godzina/minuta/abs, `rzeczywisty(rok, doy, h, m)`, `pelnia(t)` →
   okno {od, do} w czasie realnym, `modele()` → wszystkie (okres, nowDoy) zgodne
@@ -663,6 +852,35 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   cierpliwość (3, 6, 12, 24 s; stop po `L.ZAJETY_MAX_S`), nie licznik.
   `L.stan.odwiedzone` = ten przebieg (ginie z `lazik zapomnij` / nowym
   startem z obcego miejsca).
+  **Walka i woda, 27.09.2026** (zgłoszenie użytkownika): `L.pauzaWalki(linia,
+  dalej)` — pauza zamiast stopu; wchodzi się w nią z `L.walka` albo z bramki
+  `L.wolnoDzialac` (to ona ustawia fazę: `walka` / `pauza`, nie wywołujący).
+  `L.koniecWalki(powod)` planuje powrót, `L.poWalce` go wykonuje (albo odkłada,
+  gdy `wl.expowisko.wrogowie()` mówi, że ktoś nas jeszcze bije — najwyżej
+  `L.PO_WALCE_ODLOZEN` razy). `L.zabilKtos(kto, kogo)` rozdziela „najemnik dobił
+  moba" od „mob zabił najemnika" (`L.czyNasz`, też w bierniku), `L.najemnikZginal`
+  = stop, ale **tylko bez trybu** — w expowisku ramkę o śmierci najemnika stawia
+  `E.najemnikZginal` i nie wolno mu podciąć nóg wcześniejszym stopem. Nowe nazwy
+  timerów: `walka` (watchdog `L.WALKA_MAX_S`) i `po-walce`. `L.wynik` w fazie
+  `walka` **liczy** znalezisko (gra kończy szukanie zaczęte przed walką), ale
+  maszyny nie rusza. Woda **po tekście** (`L.woda` → `L.wyjdzZWody` →
+  `L.naBrzegu`, stan w `S.woda`, faza `woda`, timer `woda`); bramka
+  `L.wolnoDzialac` przepuszcza wtedy **tylko** `brzeg`. Droga zapasowa po GMCP:
+  `L.wyjsciaTutaj()` (wszystkie wyjścia, też nazwane), `L.wyjscieZWody()` →
+  nazwa z `L.RATUNEK`, `L.naBrzeg(wyjscie)` → `L.idz` tą nazwą (w mapie ląduje
+  krawędź `brzeg=ID`, więc `L.sciezka` potem umie tam wejść) + `S.odwiedzone`,
+  żeby DFS nie wracał. Przybycie **bez naszej komendy**
+  nie zatrzymuje już od razu: `S.bezKomendy` + decyzja w `naMiejscu`, po Glance
+  (wyjścia znamy dopiero stamtąd).
+  **Zaczepy trybu dołożone 27.09.2026** (do odwrotu expowiska): `witalne(w)`
+  — `{hp, mana, zmeczenie}` z `Char.Vitals` **zanim** łazik zareaguje na próg
+  `hp`; `true` = tryb przejął i łazik **nie** staje; `ruchOdrzucony(powod,
+  kierunek)` — gra odmówiła ruchu, a trasa po mapie nie pomogła;
+  `przybycie(id, m)` — `true` = tryb przejmuje i `naMiejscu` nie robi nic więcej
+  (bez tego odwrót do lokacji, którą sami wyczyściliśmy, odbiłby się o `juzTu`);
+  `doszlo(cel)` — doszliśmy trasą z `L.zaprowadz(cel)`. Plus `L.oczekujRuchu(powod)`:
+  „zaraz zmienimy lokację bez mojej komendy" (panika) — bez tego przybycie
+  wygląda na ruch ręczny i łazik staje. `L.stan.witalne` ma teraz też `mana`.
   **Wtyczka trybu** (25.09.2026): `L.tryb` = nil to zielarstwo, tabela = tryb
   zewnętrzny (`modules/expowisko.lua`) z polami `nazwa`, `ust` (nadpisania
   ustawień, czytane przez `L.u(klucz)` — exp wyłącza filtr terenu, bo expowiska
@@ -673,6 +891,17 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `L.start(kierunek, tryb)`, a jego zmiana zeruje przebieg. `L.dalej(powod)` =
   publiczne „skończyłem tutaj, idź dalej". Nie mylić z `S.zadanie`, które trzyma
   jednorazowe zlecenie „pomin" / „wroc".
+  **02.10.2026:** dwa nowe zaczepy trybu — `wartoZostac(id, m)` (pytany w
+  `naMiejscu` TYLKO, gdy łazik zamierza przejść: lokacja odwiedzona albo trasa
+  trybu; true = trasa do kosza i `wLokacji`) i `przedRuchem()` (w `L.wybierz`,
+  PRZED bramką czynności; true = faza `przybycie` i `wLokacji`). Bramka
+  **`L.czekajNaCzynnosc(dalej)`** przed ruchem (`L.wybierz`, `L.idzTrasa`)
+  i szukaniem (`L.szukaj`) — NIE przed walką: pyta `L.czynnoscWToku()`
+  (`wl.lowiectwo.zajete()` + modlitwa z triggerów `lazik-modlitwa-start/-koniec`,
+  8139 startów w 64 logach, `L.MODLITWA_S` 12 s jako zapas), faza `czynnosc`,
+  ponowienie co `L.CZYNNOSC_S`, po `L.CZYNNOSC_MAX_S` (5 min) idzie mimo to.
+  Odbity ruch (`L.zajety` w fazie ruchu) ponawia co 3/6/12/24 s, stop po
+  `L.ZAJETY_MAX_S` — dawniej 5 × 3 s, a jedno ciało ogara to ponad 20 s cięcia.
   Catch-all `tempRegexTrigger("^")` rejestrowany
   wprost (jak podajnik bloków) — `wzorce.lua` go nie testuje. Wzorce
   odmów ruchu (15 form) i walki z logów: liczby trafień w komentarzach.
@@ -686,12 +915,129 @@ Pełny opis: `README.md`, sekcja „Warstwy wspólne".
   `E.bialaLista(obszar)` → lista plus skąd się wzięła, `E.okazyZHistorii(obszar)`,
   `E.zakazany(gatunek)`, `E.dopusc(gatunek, tak)`. Maszyna: `E.wLokacji` →
   `E.atak` → `E.puls` (JEDNO miejsce, w którym padają decyzje: koniec walki,
-  leczenie, szereg, progi, watchdogi) → `E.koniecWalki` → `E.poCiszy` →
-  `L.dalej`. Timery **własne** (`E.zaplanuj` / `E.skasuj`, jeden na nazwę) —
+  leczenie, mana, szereg, progi, watchdogi) → `E.koniecWalki` → `E.poCiszy` →
+  `L.dalej`. **Druga maszyna, na ratunek** (27.09.2026): `E.witalne` (zaczep
+  łazika) → `E.odwrot` → `E.krokOdwrotu` / `E.ruchOdrzucony` (mob zablokował
+  drogę → inne wyjście) → `E.przybycie` → `E.poKrokuOdwrotu` →
+  `E.zacznijLeczenie` → `E.leczSie` (jedno rzucenie na obieg; kolejne odpalają
+  cooldowny z gry albo `E.leczPuls`) → `E.koniecLeczenia` → `L.zaprowadz` →
+  `E.doszlo`. Czyste wejścia: `E.kierunkiOdwrotu()` (kolejność: droga powrotna
+  **tylko na pierwszym kroku** → lokacje wyczyszczone przez nas, najświeższe
+  pierwsze → cokolwiek; nigdy do lokacji już odwiedzonej w tym odwrocie),
+  `E.szereg(lista)` / `E.zTylu(lista)` (nil = nie wiem → zakładamy 2. szereg,
+  bo gorzej nie leczyć wcale niż raz rzucić z przodu), `E.pilnujMany(lista)`. Timery **własne** (`E.zaplanuj` / `E.skasuj`, jeden na nazwę) —
   łazik trzyma swoje `krok` i `watchdog` na fazy chodzenia i nie wolno mu ich
   podmieniać spod ręki. Ustawienia, biała lista i lokacje w `Database_wlexp.db`.
+  **29.09.2026 — DWIE ODMOWY NA `gzabij wszystkich`** (log `2026-09-29#21-23-42`,
+  zgłoszenie: „nie widzi ze wrog atakuje sam, probuje atakowac mojego najemnika
+  a potem sie wylacza"). Po naprawie zasadzek moduł zostaje w lokacji, ale mob
+  atakuje pierwszy — więc `gzabij wszystkich` leci w **trwającą już walkę**,
+  a tam gra odpowiada inaczej. Zmierzone na 35 wysłaniach: walka NIE trwała →
+  11× `Atakujesz …` i **zero** odmów; walka już trwała → **12×** `Chcesz
+  zaatakowac Gorzoma?!?! Przeciez jestescie razem w jednej druzynie.` i 2×
+  `Spokojnie... walka dopiero sie zaczela…`. Pierwsze zdanie NIE znaczy, że
+  celujemy w najemnika — znaczy, że **wszystko wrogie jest już zaatakowane**
+  i `wszystkich` nie ma kogo dołożyć procz niego (w logach dwa imiona: Gorzom
+  i Brumb, więc wzorzec łapie imię). Moduł tego nie znał, więc widział ciszę,
+  ponawiał — i dopiero **ponowienia** robiły serię prób ataku na najemnika,
+  a po `E.ATAK_PROB` stawał z alarmem (4 stopy w jednym przebiegu). Teraz:
+  `E.atakToNajemnik` traktuje to jak potwierdzenie (faza `walka`) i stawia
+  `S.walka.wszyscyZajeci`, przez co `E.atak()` **nie wysyła** komendy ponownie,
+  dopóki znacznika nie zdejmie trup (`E.zabity`) albo nowy cel (`E.przybyl`);
+  `E.atakZaSzybko` ponawia po `E.ATAK_COFNIETY_S` (2,5 s) i **nie liczy** próby.
+  Uwaga na Lua: pojedynczy `\?` w literale ginie (Lua 5.1 po cichu zjada nieznany
+  escape), więc wzorzec tracił ucieczki i `?` stawał się kwantyfikatorem —
+  w źródle musi być `\\?`. Złapał to dopiero `tools/sprawdz_wzorce.py`
+  („nie lapie wlasnej probki"), bo test na zaślepce przepuszczał.
+
+  **29.09.2026 — MORIA ROBI ZASADZKI** (log `2026-09-29#20-20-36`). Zgłoszenie:
+  „jak wchodzimy na lokacje, wydaje sie pusta ale wystarczy chwile poczekac
+  i pojawiaja sie wrogowie". Zmierzone: ze **123 wejść 104 wyglądały pusto**,
+  a mimo to **11 razy** przyszła zasadzka. Mob **nie wchodzi piechotą** — w całym
+  logu nie ma ani jednej linii o wejściu potwora do lokacji (`nadchodzi`,
+  `przybywa`, `wylania sie` dają razem 0 trafień poza „Za toba przybywa
+  Gorzom"), więc jedynym źródłem prawdy jest GMCP, a ono pokazuje moba dopiero,
+  gdy już stoi. Stąd `E.ust.czekaj` (**6 s**, `lazik exp czekaj [s]`, 0 = wył.):
+  w pozornie pustej lokacji stoimy chwilę i zaglądamy do `Objects` jeszcze raz.
+  Gra przy tym **uprzedza**, zawsze tym samym zdaniem: `Z ciemnych korytarzy
+  Khazad-Dum dobywa sie ciezki tupot stop.` — 11 wystąpień, **11 razy
+  zakończonych atakiem**, zero fałszywych alarmów; druga forma to troll
+  (`Z cienia wylania sie wielka, barczysta postac…`). Trigger `exp-zasadzka`
+  (**nie obserwator** — przez przedłużone czekanie prowadzi do `gzabij
+  wszystkich`) → `E.zasadzka` → liczenie od nowa przez `E.ZASADZKA_S`.
+  Czekanie jest **raz na wizytę** (`S.czekanoW` + `S.czekanoKiedy`,
+  `E.CZEKANIE_WAZNE_S` 60 s), a `E.start` je zeruje. **Czasu czekania NIE dało
+  się zmierzyć** — gracz prawie nie stał w miejscu — więc 6 s to jego decyzja,
+  nie wynik pomiaru.
+
+  **29.09.2026 — MAGIA I MANA, trzy logi (28–29.09).** Zgłoszenie: „czasami
+  chciałbym aby chodził i bił bez magii a on nie bije bo mam za mało many".
+  Gra ma **własną listę czarów rzucanych automatycznie**: `mustaw [czar]`
+  dokłada, `mustaw czysc` czyści, `Aktualna liste czarow do automatycznego
+  rzucania:` + wiersze ` -- [czar]` to jej wypis, `Juz masz taki czar na
+  liscie.` = już jest. Gracz przełączał ją **ręcznie 115 razy** w trzech
+  sesjach. Pomiar: lanca poszła z tej listy **988 razy** przy **88** leczeniach,
+  **48** ze 136 prób leczenia najemnika odbiło się o **wspólny cooldown
+  modlitw** (`W twym umysle pobrzmiewaja jeszcze slowa poprzednich modlitw,
+  ochlon.`), a z braku many nie odbił się **ani jeden** czar (0 wystąpień
+  w 7,7 MB). Manie nie brakowało — **lanca kradła leczeniu cooldown**.
+  Stąd `E.ust.magia` = `wl` / `wyl` / `auto` / `nie` (domyślnie **auto**:
+  mana ≤ `magiaOd` 4/11 albo ranny najemnik → `mustaw czysc`; mana ≥ `magiaDo`
+  8/11 i najemnik zdrowy → przywróć). Lista, którą przywracamy, jest **uczona
+  z odpowiedzi gry** (`E.ust.magiaCzary`), żeby nasze `czysc` nie skasowało na
+  stałe czegoś, co gracz sobie ustawił; wypis zbiera catch-all (`E.liniaGry`),
+  a nie osobny trigger — `-- (.+)` jest za pospolite — i dlatego `magiaZbieram`
+  ma stan `"naglowek"`: catch-all dostaje **tę samą linię** co trigger nagłówka
+  i bez tego zamykałby wypis na nim samym, zawsze pusty.
+  Trzy skutki uboczne tego pomiaru:
+  (1) **`manaWalka` domyślnie 0** — 26 pauz „czekam, bo bez many", w **25**
+  walka i tak trwała (49 trupów padło w czasie „czekania"), 2 razy 10-minutowy
+  STOP; jedyne, czego odmowa nie wysyłała, to `gzabij wszystkich`, czyli
+  skupienie ognia drużyny — więc bramka robiła walkę **gorszą**, nie
+  bezpieczniejszą. Próg 3/11 był zresztą **nieosiągalny**: lanca trzymała manę
+  na 2–3/11, a regeneracja ≈ zużycie.
+  (2) **Koniec zakleszczenia w 1. szeregu** — powrót wymagał `manaTyl` 5/11,
+  więc „idę przed Gorzoma" padło 2 razy, a „wracam za najemnika" **ani razu**;
+  moduł tankował bez leczenia. Teraz wraca także, gdy **najemnik wyzdrowiał**
+  (nie ma kogo leczyć, więc nie ma po co stać z przodu), a pierwszy szereg jest
+  **ostatecznością**: najpierw `mustaw czysc`, przód dopiero gdy to nie pomogło
+  przez `E.MANA_PO_ZDJECIU_S` (30 s).
+  (3) **Watchdog ciszy nie strzela w środku walki** — `S.walka.ostatniaLinia`
+  odświeżały tylko cztery typy linii (`atakuje cie!`, `przebija sie`,
+  `Koncentrujesz sie na walce`, panika) plus **delty** `gmcp.Objects.Data`,
+  a gdy mob paruje wszystko, obrażeń nie ma → HP się nie zmienia → delty nie
+  ma: 2 razy „cisza 45 s, a wrog zyje" przy pełnej wymianie ciosów. Zwykła
+  linia walki odświeża teraz licznik (`E.liniaGry` + lista `SLOWA_WALKI`).
+  To jest **test żywotności, nie rozbiór** — po „kto kogo i jak mocno" sięgaj
+  do `wl.walkaKolory.linia`.
   **Bez `<` w treści** (`cecho` bierze je za znacznik koloru i zjada wszystko
   do najbliższego `>`): progi pisz jako „7/13 i mniej", nie jako porównanie.
+
+  **02.10.2026 — pięć spraw z jednego zgłoszenia.** (1) `E.magiaWolno()` =
+  `magia ~= "wyl"`; przy `wyl` `E.lecz` odmawia każdego rzucenia, `E.leczSie`
+  tylko czeka na regenerację, `E.pilnujMany` wraca za najemnika, a
+  `E.odwrotDlaNajemnika` liczy próg jak bez many. `E.bezpiecznikSkupienia()`:
+  skupienie, na które gra nie odpowiedziała (rzucenie odbite przez inną
+  czynność), odblokowane po `E.SKUPIENIE_MAKS_S`. (2) SOLO: `E.solo(lista)`,
+  `E.ustalSolo` (dwa wejścia bez drużyny albo „Alez nie masz zadnej druzyny!"
+  w `exp-brak-najemnika`), `S.solo` blokuje zasłonę, po walce `E.dolecz` →
+  `E.doleczKrok` → `E.poDoleczeniu` (faza `dolecz`, `/mlek` przy ≤ `lecz`,
+  czeka na NAPRAWDĘ trwające cięcie, nie na odłożone — inaczej zakleszczenie
+  z łowiectwem). (3) Zasadzki: `E.ZASADZKI_ZNANE` (Moria) + tabela `zasadzki`
+  (`E.uczZasadzke` zakłada wiersz RAZ — commit bazy, `E.zasadzkiSesji` liczy
+  w pamięci), `E.czekajTu(obszar)`, `lazik exp czekaj tu wl|wyl`
+  (`E.ustawZasadzkiTu`, wpis gracza wygrywa), karta `E.pokazZasadzki`;
+  `S.zasadzka = {id, od, odczekana}` + `E.zasadzkaTutaj()` (ważne
+  `E.ZASADZKA_WAZNA_S`). (4) `E.coTuDoRoboty(lista)` — jedno źródło „czy tu
+  bić" dla `wartoZostac`, `przedRuchem`, `juzTu` i `E.poCiszy`
+  (bezpiecznik `E.ZOSTAN_MAKS` na lokację); fazy `PONOWNIE` (czekam,
+  po-walce, dolecz, pauza): atak → `E.wLokacji`; atakowany pomija bramki many
+  i zdrowia; tłum ponad limit, który już bije → odwrót zamiast „idę dalej";
+  `E.zaksiegujWalke()` przed każdym wyjściem z `po-walce`. (5) Po „pusto"
+  i „za dużo celów" faza **`spoczynek`** przed `L.dalej` — wcześniej
+  zostawała `rozpoznanie` przez całą drogę (zaczepy by jej nie rozpoznały,
+  a `E.witalne` brał drogę za walkę). Podkomendy w `indra-pomoc`:
+  `E.PODKOMENDY` dopisywane pod wpisem „lazik" (`E.dopiszDoSpisu`).
 - `wl.pasuje(typ, wzorzec, tekst)` w rdzeniu — jedno miejsce, które wie, jak
   dopasowuje się `regex` / `substring` / `begin` / `exact`. Dla `regex` bez
   `rex_pcre` zwraca `nil` („nie umiem ocenić"), nie `false`.
