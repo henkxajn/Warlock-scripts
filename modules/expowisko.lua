@@ -119,13 +119,20 @@
 --      i przedRuchem). Log 2026-10-02#08-35-07: "wracam 10 kroki" przez osiem
 --      lokacji z hobgoblinami bez jednego ciosu.
 --
+-- ZGLOSZENIE 03.10.2026: "czesto ja nie atakuje wrogow - lazik powinien
+-- profilaktycznie raz na jakis czas wysylac podczas walki 'wesprzyj
+-- najemnika'". Przyczyna (18 logow, 847 walk): gdy MOJ cel ucieka ("X uciekl
+-- ci."), gra nie daje mi nastepnego, a reszta wrogow bije Gorzoma - stoje.
+-- Szczegoly i pomiary: sekcja "Wsparcie najemnika" (E.pilnujWsparcia).
+--
 -- W grze: lazik exp, lazik exp start [kierunek], lazik exp stop (F9),
 --         lazik exp tryb sam|zaslona, lazik exp cele [+/-gatunek],
 --         lazik exp lecz [n], lazik exp odwrot wl|wyl, lazik exp odwrot [prog] [do],
 --         lazik exp mana [przod] [tyl], lazik exp ztylu wl|wyl,
 --         lazik exp makscelow [n] (limit celow dla TEGO obszaru), ... wszedzie [n],
 --         ... usun, lazik exp manawalka [n], lazik exp odwrotnajm [n],
---         lazik exp wsparcie wl|wyl, lazik exp progi [...],
+--         lazik exp wsparcie wl|wyl, lazik exp wesprzyj [s]|wl|wyl,
+--         lazik exp progi [...],
 --         lazik exp odstep [min], lazik exp zasieg [n], lazik exp boss wl|wyl,
 --         lazik exp maks [s], lazik exp mapa, lazik exp magia wl|wyl|auto|nie,
 --         lazik exp czekaj [s], lazik exp czekaj tu wl|wyl, wl exp, wl obiekty.
@@ -156,7 +163,11 @@ E.KOMENDA_PRZODU  = "przejdz do przodu"
 E.KOMENDA_NAJM_TYL = "narozkaz przejdz do tylu"
 E.ALIAS_LECZ_NAJM = "/mlekn"        -- mwypowiedz leczenie ciezkich ran wskazujac najemnika
 E.ALIAS_LECZ_MNIE = "/mlek"         -- ... wskazujac siebie
-E.ALIAS_WSPARCIE  = "/nw"           -- narozkaz wesprzyj
+E.ALIAS_WSPARCIE  = "/nw"           -- narozkaz wesprzyj (najemnik wspiera MNIE)
+-- Odwrotny kierunek: JA wspieram najemnika - bije to, co on (03.10.2026).
+-- Komenda serwera, w profilu jej nie ma; "najemnika" bez imienia, tak jak
+-- w "przejdz za najemnika".
+E.KOMENDA_WESPRZYJ = "wesprzyj najemnika"
 
 -- entity_type z GMCP, ktore znacza "to nie mob do bicia" (paczka,
 -- walka/manewry.lua: player == 1 or entity_type == "mercenary"/"servant"/"horse"
@@ -268,6 +279,12 @@ E.DOMYSLNE = {
   manaPrzod = 2,        -- mana <= tyle i najemnik poobijany -> ide przed niego ; 0 = wyl
   manaTyl = 5,          -- mana >= tyle -> wracam za niego
   wsparcie = false,     -- po kazdym nowym celu /nw (narozkaz wesprzyj)
+  -- WESPRZYJ NAJEMNIKA (03.10.2026): tyle sekund walki BEZ MOJEGO CIOSU
+  -- -> "wesprzyj najemnika" (0 = wyl). Moje ciosy ida gesto - mediana przerwy
+  -- 2,3 s, 99% przerw ponizej 8 s (761 walk o znanym czasie) - wiec 10 s
+  -- bez ciosu to juz stanie, a nie przerwa miedzy ciosami. Ucieczka MOJEGO
+  -- celu nie czeka na ten prog (patrz E.pilnujWsparcia).
+  wesprzyj = 10,
   hpWalka = 10,         -- nie zaczynaj walki przy kondycji <= tyle (0..13)
   -- 27.09.2026: Gorzom zginal w lokacji z DWUNASTOMA hobgoblinami, przy manie
   -- 0/11 (czyli bez zadnej mozliwosci leczenia). W tym samym logu 7 celow
@@ -370,7 +387,13 @@ local function nowaWalka()
   return { celow = 0, zywych = 0, zabitych = 0, uciekli = 0, nowych = 0,
            gzabij = 0, prob = 0, zaslon = 0, zaslonieta = false, leczen = 0,
            zaslonaWyslana = 0, od = 0, ostatniaLinia = 0, cel = "", szereg = nil,
-           wszyscyZajeci = false }
+           wszyscyZajeci = false,
+           -- wsparcie najemnika (E.pilnujWsparcia)
+           ciosow = nil,        -- ostatnio widziany licznik moich ciosow (malarz walki)
+           ostatniCios = 0,     -- kiedy ostatnio bylo widac, ze walcze
+           celUciekl = nil,     -- kiedy MOJ cel uciekl (nil = nie uciekl albo juz walcze)
+           wesprzyjPilne = 0,   -- ile "wesprzyj" po tej ucieczce
+           wesprzyjKiedy = 0, wesprzyj = 0 }
 end
 
 local function nowyStan()
@@ -413,7 +436,8 @@ local function nowyLicznik()
            gzabij = 0, zaslon = 0, leczen = 0, rund = 0, stopow = 0, pominietych = 0,
            leczTrafione = 0, leczZaWczesnie = 0, przodow = 0, odwrotow = 0, powrotow = 0,
            zaTlumnych = 0, zgonowNajemnika = 0, zasadzek = 0, zajetychCelow = 0,
-           doleczen = 0, poDrodze = 0, ponownie = 0 }
+           doleczen = 0, poDrodze = 0, ponownie = 0,
+           wesprzyj = 0, wesprzyjOk = 0, wesprzyjJuz = 0, ucieczekCelu = 0 }
 end
 E.licznik = nowyLicznik()
 
@@ -1209,6 +1233,8 @@ function E.wLokacji()
   S.walka.od = teraz()
   S.przodZBrakuMany = false
   S.walka.ostatniaLinia = teraz()
+  S.walka.ostatniCios = teraz()
+  S.walka.ciosow = E.licznikCiosow()
   faza("rozpoznanie")
 
   local T2 = L.stan.tutaj
@@ -1381,6 +1407,7 @@ function E.wLokacji()
   if type(Lw) == "table" and type(Lw.wstrzymaj) == "function" then pcall(Lw.wstrzymaj, "walka") end
 
   S.pusteObroty = 0
+  S.odrodzenieOglaszane = false     -- po walce nowe czekanie na odrodzenie = nowy komunikat
   E.licznik.lokacji = E.licznik.lokacji + 1
   E.licznik.walk = E.licznik.walk + 1
   w.walk = w.walk + 1
@@ -1458,6 +1485,7 @@ function E.atakPrzyjety(wyliczenie)
   if not S.aktywny then return false end
   E.skasuj("atak")
   S.walka.prob = 0
+  E.zaangazowany()
   if wyliczenie and wyliczenie ~= "" then
     local ile = #wl.lup.rozdziel(wyliczenie)
     if ile > 0 then
@@ -1572,6 +1600,9 @@ function E.puls()
     E.pilnujMany(lista)
     E.pilnujSzeregu(lista)
   end
+  -- Czy ja w ogole bije (03.10.2026). Po zdrowiu i szeregach: odwrot ma
+  -- pierwszenstwo, a "wesprzyj" i tak idzie tylko w fazie walki.
+  E.pilnujWsparcia(lista)
 
   local hp = L.stan.witalne.hp
   if hp and E.ust.leczMnie > 0 and hp <= E.ust.leczMnie then
@@ -1686,8 +1717,10 @@ function E.liniaGry(tekst)
   -- i po 45 s szedl "cisza 45 s, a wrog zyje" w srodku pelnej wymiany ciosow
   -- (dwa razy w logu 29.09). Zwykla linia walki ma teraz prawo odswiezyc
   -- licznik; watchdog dalej lapie prawdziwa cisze, bo wtedy takich linii nie ma.
-  if (S.faza == "walka" or S.faza == "atak") and czyLiniaWalki(tekst) then
-    S.walka.ostatniaLinia = teraz()
+  if S.faza == "walka" or S.faza == "atak" then
+    if czyLiniaWalki(tekst) then S.walka.ostatniaLinia = teraz() end
+    -- Moje ciosy policzyl malarz walki - jestem w walce (E.pilnujWsparcia).
+    E.odswiezCiosy()
   end
 end
 
@@ -1698,7 +1731,8 @@ end
 -- Fazy, w ktorych NIE walczymy, choc stoimy w lokacji - atak w nich wraca do
 -- E.wLokacji (patrz E.liniaWalki). "spoczynku" tu nie ma: tam lazik juz
 -- idzie dalej, a zostanie w lokacji zalatwia jego zaczep przedRuchem.
-local PONOWNIE = { czekam = true, ["po-walce"] = true, dolecz = true, pauza = true }
+-- "odrodzenie" (05.10.2026): czekamy na respawn, stojac w miejscu.
+local PONOWNIE = { czekam = true, ["po-walce"] = true, dolecz = true, pauza = true, odrodzenie = true }
 
 -- Linia walki od lazika (L.tryb.walka): "X atakuje cie!", "X przebija sie
 -- przez twoja obrone!", "Koncentrujesz sie na walce z X.", "Wpadasz w panike!".
@@ -1744,6 +1778,7 @@ function E.nowyCel(kogo)
   if M and M.teraz and M.teraz() then return false end   -- to najemnik, nie ja
   S.walka.cel = txt.clean(kogo or "")
   S.walka.ostatniaLinia = teraz()
+  E.zaangazowany()                        -- mam nowy cel: "wesprzyj" niepotrzebne
   if E.ust.wsparcie then E.rozwin(E.ALIAS_WSPARCIE) end
   return true
 end
@@ -1763,7 +1798,10 @@ function E.zabity(kogo, kto)
   return true
 end
 
-function E.uciekl(kogo)
+-- mojCel = true: "X uciekl ci." - uciekl ktos, z kim JA walczylem (prawie
+-- zawsze moj biezacy cel). "X w panice wybiega na Y." moze byc o celu
+-- najemnika, wiec stamtad przychodzi bez tej flagi.
+function E.uciekl(kogo, mojCel)
   local S = E.stan
   if not S.aktywny then return false end
   S.walka.uciekli = S.walka.uciekli + 1
@@ -1771,6 +1809,7 @@ function E.uciekl(kogo)
   S.walka.ostatniaLinia = teraz()
   E.licznik.ucieczek = E.licznik.ucieczek + 1
   E.zdarzenie("uciekl " .. txt.clean(kogo or ""))
+  if mojCel then E.celUciekl() end
   E.pobudka(0.7)
   return true
 end
@@ -1795,8 +1834,9 @@ function E.zasadzka(linia)
   E.licznik.zasadzek = (E.licznik.zasadzek or 0) + 1
   S.zasadzka = { id = L.stan.tutaj.id, od = teraz(), odczekana = false }
   local f = S.faza
-  if f == "czekam" or f == "rozpoznanie" or f == "po-walce" or f == "dolecz" then
+  if f == "czekam" or f == "rozpoznanie" or f == "po-walce" or f == "dolecz" or f == "odrodzenie" then
     if f == "dolecz" then E.skasuj("dolecz") end
+    if f == "odrodzenie" then E.skasuj("runda"); E.skasuj("odrodzenie") end
     if f == "po-walce" then E.zaksiegujWalke() end
     E.skasuj("cisza"); E.skasuj("ciszaMaks")
     S.zasadzka.odczekana = true
@@ -1951,6 +1991,199 @@ function E.pilnujSzeregu(lista)
     E.zdarzenie("wypadlem do 1. szeregu - wracam za najemnika")
     E.zaslon()
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- Wsparcie najemnika: nie stoje bezczynnie (zgloszenie 03.10.2026)
+-- ---------------------------------------------------------------------------
+-- "Lazik exp czasami, a nawet czesto - ja nie atakuje wrogow. Powinien
+-- profilaktycznie raz na jakis czas wysylac podczas walki komende wesprzyj
+-- najemnika."
+--
+-- CO SIE DZIEJE. 18 logow z lazikiem exp (26.09-03.10.2026), 847 walk, kazda
+-- linia przez rozbior malarza walki (wl.walkaKolory, os "jaWrog" = moj cios).
+-- Moje ciosy ida gesto: mediana przerwy 2,3 s, 99% przerw ponizej 8 s.
+-- Odcinkow, w ktorych walka trwa, a ja przez 15+ linii nie wyprowadzam ani
+-- jednego ciosu, jest 45 - i 29 z nich (93% wszystkich takich linii) zaczyna
+-- sie tak samo (log 2026-10-03#08-10-15, linia 3457):
+--
+--   Przebiegly wychudzony hobgoblin uciekl ci.
+--   Przebiegly wychudzony hobgoblin w panice wybiega na polnoc.
+--   Gorzom koncentruje sie na walce z jednookim chudym hobgoblinem.
+--   ... i Gorzom bije sam: 148 linii (tam), 298, 195, 710 (w innych walkach)
+--
+-- UCIEKA MOJ CEL. Po trupie gra sama daje mi nastepnego ("Koncentrujesz sie
+-- na walce z ...") - na 2000 moich zabic stanalem tak RAZ. Po ucieczce - nie:
+-- na 58 ucieczek w trwajacej walce tylko 4 razy wzialem nowy cel sam. Reszta
+-- wrogow bije Gorzoma (stoje za nim), wiec nikt mnie nie zaczepia, a "gzabij
+-- wszystkich" tez nic nie da - druzyna walczy juz ze wszystkimi, gra odpowie
+-- "Chcesz zaatakowac Gorzoma?!?!" (E.atakToNajemnik). 03.10.2026 trzy razy
+-- STOP "walka trwa 10 min" - za kazdym razem wlasnie tak.
+-- Pozostale 16 odcinkow: 14 krotkich (15-22 linie - gesto bijacy wrogowie,
+-- nie bezczynnosc), trup bez nowego celu 1 i cel dobity przez Gorzoma 1.
+--
+-- ODPOWIEDZI GRY NA "wesprzyj". Gracz nigdy nie wspieral najemnika sam, ale
+-- serwer relacjonuje rozkaz /nw z punktu widzenia NAJEMNIKA - tym samym
+-- szablonem, ktory dostaje wspierajacy (65 logow):
+--   Juz walczysz z X.                                                    222
+--   Spokojnie... walka dopiero sie zaczela, musisz chwilke poczekac ...  200
+--   Wspierasz Indre w walce z X.                                          71
+--   Nikt z twojej druzyny nie jest zaangazowany w walke.                   4
+--   Uhh.. Nie, nie odwazysz sie na to!                                     3
+-- "Spokojnie..." i "Juz walczysz" znacza, ze wspierajacy JUZ z kims walczy.
+-- Dlatego nie strzelamy na slepo, gdy widac moje ciosy - w srodku walki
+-- dawaloby to tylko te dwie linie.
+--
+-- KIEDY "wesprzyj najemnika" (decyduje puls, triggery tylko notuja):
+--   1. zaraz po ucieczce mojego celu ("X uciekl ci." / "Twoj cel zniknal
+--      z pola widzenia."), o ile od tej chwili nie bylo mojego ciosu ani
+--      nowego celu - najwyzej E.WESPRZYJ_PILNE_MAX razy na ucieczke;
+--   2. profilaktycznie: E.ust.wesprzyj sekund (10) bez mojego ciosu - na
+--      przyczyny rzadkie albo nieznane (trup bez nowego celu, cel dobity
+--      przez Gorzoma, cokolwiek, czego logi jeszcze nie pokazaly).
+--      Bez malarza walki (walka_kolory wylaczony) moich ciosow nie widac -
+--      wtedy co E.ust.wesprzyj sekund walki, od ostatniego znaku, ze walcze.
+-- Nigdy: solo, poza faza walki (odwrot, leczenie, cisza po walce), gdy nie
+-- ma juz kogo bic.
+E.WESPRZYJ_ODSTEP_S = 2       -- nie czesciej (dwie drogi naraz, seria linii ucieczki)
+E.WESPRZYJ_PILNE_MAX = 3      -- tyle "wesprzyj" na jedna ucieczke, potem prog zwykly
+E.WESPRZYJ_MIN_S = 5          -- krotszy prog bilby w srodku zwyklej walki (10% przerw > 4,9 s)
+
+local function toNajemnik()
+  local M = rawget(wl, "najemnik")
+  return (M and M.teraz and M.teraz()) and true or false
+end
+
+-- Licznik moich ciosow u malarza walki (modules/walka_kolory.lua liczy
+-- pomalowane linie wg osi; "jaWrog" = ja bije wroga). nil, gdy malarza nie
+-- ma. Czytany LENIWIE: walka_kolory laduje sie PO nas (modules/enabled.lua).
+-- Sprawdzone na logach: wzorce malarza lapia 48 203 z 48 240 moich ciosow.
+function E.licznikCiosow()
+  local K = rawget(wl, "walkaKolory")
+  local l = type(K) == "table" and K.licznik or nil
+  local osie = type(l) == "table" and l.osie or nil
+  if type(osie) ~= "table" then return nil end
+  return tonumber(osie.jaWrog) or 0
+end
+
+-- Jestem w walce: cios, nowy cel albo odpowiedz gry na atak / wsparcie.
+function E.zaangazowany()
+  local b = E.stan.walka
+  b.ostatniCios = teraz()
+  b.celUciekl = nil
+  b.wesprzyjPilne = 0
+end
+
+-- Czy od ostatniego spojrzenia przybylo moich ciosow. Wolane z kazdej linii
+-- (E.liniaGry) i z pulsu.
+-- KOLEJNOSC TRIGGEROW: nasz catch-all jest zalozony PRZED triggerem malarza,
+-- wiec cios z linii L widzimy dopiero przy linii L+1. Dlatego E.celUciekl
+-- najpierw wchlania zalegly przyrost - inaczej ostatni cios w uciekajacego
+-- wygladalby na cios PO ucieczce i odwolywal wsparcie.
+function E.odswiezCiosy()
+  local b = E.stan.walka
+  local n = E.licznikCiosow()
+  if n == nil then return false end
+  local bylo = b.ciosow
+  b.ciosow = n
+  if bylo == nil or n == bylo then return false end
+  E.zaangazowany()
+  return true
+end
+
+-- "X uciekl ci." (przez E.uciekl) albo "Twoj cel zniknal z pola widzenia."
+-- Tylko notuje - decyzja zapada w pulsie, ktory budzimy za chwile: w tej samej
+-- paczce linii najemnik bierze nowy cel ("Gorzom koncentruje sie na walce
+-- z ..."), wiec do wysylki jest juz kogo wspierac.
+function E.celUciekl()
+  local S = E.stan
+  if not S.aktywny then return false end
+  -- linia z odpowiedzi na rozkaz: to cel NAJEMNIKA uciekl, nie moj
+  if toNajemnik() then return false end
+  local b = S.walka
+  E.odswiezCiosy()                    -- cios sprzed ucieczki to jeszcze nie walka po niej
+  if not b.celUciekl then
+    b.celUciekl = teraz()
+    b.wesprzyjPilne = 0
+    E.licznik.ucieczekCelu = (E.licznik.ucieczekCelu or 0) + 1
+    E.zdarzenie("moj cel uciekl")
+  end
+  E.pobudka(0.7)
+  return true
+end
+
+-- Czy jest sens wspierac: walka trwa, najemnik stoi przy mnie, a w lokacji
+-- jest jeszcze ktos do bicia. Bez GMCP (lista nil) - nie wiemy, wiec tak.
+local function wsparcieMozliwe(lista)
+  local S = E.stan
+  if not S.aktywny or S.faza ~= "walka" then return false end
+  if (E.ust.wesprzyj or 0) <= 0 then return false end
+  if S.solo then return false end
+  if lista ~= nil then
+    if not E.najemnikZListy(lista) then return false end
+    if #E.cele(lista) == 0 and #E.wrogowie(lista) == 0 then return false end
+  end
+  return true
+end
+
+function E.wesprzyj(powod)
+  local b = E.stan.walka
+  if (teraz() - (b.wesprzyjKiedy or 0)) < E.WESPRZYJ_ODSTEP_S then return false end
+  b.wesprzyjKiedy = teraz()
+  b.wesprzyj = (b.wesprzyj or 0) + 1
+  E.licznik.wesprzyj = (E.licznik.wesprzyj or 0) + 1
+  E.zdarzenie("wesprzyj: " .. tostring(powod))
+  E.cicho(tostring(powod) .. " - " .. E.KOMENDA_WESPRZYJ)
+  return E.wyslij(E.KOMENDA_WESPRZYJ)
+end
+
+-- Wolane z pulsu.
+function E.pilnujWsparcia(lista)
+  if not wsparcieMozliwe(lista) then return false end
+  local b = E.stan.walka
+  E.odswiezCiosy()
+  -- 1. moj cel uciekl, a ja od tamtej chwili nie bije
+  if b.celUciekl and (b.wesprzyjPilne or 0) < E.WESPRZYJ_PILNE_MAX then
+    local n = (b.wesprzyjPilne or 0) + 1
+    if E.wesprzyj("moj cel uciekl" .. (n > 1 and (" (" .. n .. ". raz)") or "")) then
+      b.wesprzyjPilne = n
+      return true
+    end
+    return false
+  end
+  -- 2. profilaktycznie: dlugo bez mojego ciosu
+  local prog = math.max(E.WESPRZYJ_MIN_S, E.ust.wesprzyj)
+  local bez = teraz() - (b.ostatniCios or b.od or teraz())
+  if bez < prog then return false end
+  if (teraz() - (b.wesprzyjKiedy or 0)) < prog then return false end
+  if E.licznikCiosow() == nil then return E.wesprzyj("profilaktycznie") end
+  return E.wesprzyj("nie bije od " .. bez .. " s")
+end
+
+-- "Wspierasz Gorzoma w walce z X." - poszlo. Po rozkazie /nw ta sama linia
+-- ("Wspierasz Indre ...") jest o najemniku - te odsiewa bramka najemnika.
+function E.wsparcieOk(kogo, zKim)
+  local S = E.stan
+  if not S.aktywny or toNajemnik() then return false end
+  E.licznik.wesprzyjOk = (E.licznik.wesprzyjOk or 0) + 1
+  S.walka.cel = txt.clean(zKim or "")
+  S.walka.ostatniaLinia = teraz()
+  E.zaangazowany()
+  E.zdarzenie("wspieram " .. txt.clean(kogo or "") .. " w walce z " .. S.walka.cel)
+  return true
+end
+
+-- "Juz walczysz z X." - wsparcie bylo niepotrzebne, ale to tez wiadomosc:
+-- walcze z X (zegar bezczynnosci od nowa).
+function E.juzWalcze(zKim)
+  local S = E.stan
+  if not S.aktywny or toNajemnik() then return false end
+  if (teraz() - (S.walka.wesprzyjKiedy or 0)) <= E.WESPRZYJ_ODSTEP_S + 1 then
+    E.licznik.wesprzyjJuz = (E.licznik.wesprzyjJuz or 0) + 1
+  end
+  S.walka.cel = txt.clean(zKim or "")
+  E.zaangazowany()
+  return true
 end
 
 -- ---------------------------------------------------------------------------
@@ -2697,7 +2930,7 @@ end
 
 -- Witalne z lazika (L.tryb.witalne) - ZANIM lazik zareaguje na prog "hp".
 -- Fazy, w ktorych stoimy w lokacji, ale nie walczymy (patrz PONOWNIE).
-local POZA_WALKA = { czekam = true, ["po-walce"] = true, dolecz = true, pauza = true }
+local POZA_WALKA = { czekam = true, ["po-walce"] = true, dolecz = true, pauza = true, odrodzenie = true }
 
 function E.witalne(w)
   local S = E.stan
@@ -2742,11 +2975,29 @@ end
 -- w E.wLokacji (czyli gdy cokolwiek sie stalo); po E.RUNDY_PUSTE stop, zeby
 -- nie krecic w kolko co minute po lokacjach, do ktorych nie ma jak wejsc.
 E.RUNDY_PUSTE = 30
+-- Co tyle sekund, czekajac na odrodzenie, patrzymy w GMCP, czy w NASZEJ
+-- lokacji ktos nie stanal (Moria: zasadzki i respawn na miejscu).
+E.ODRODZENIE_S = 10
 
 function E.wyczerpane()
   local S = E.stan
   if not S.aktywny then return false end
-  if E.ust.odstep <= 0 then return false end   -- jedno przejscie: niech lazik stanie
+  if E.ust.odstep <= 0 then
+    -- Jedno przejscie: lazik zaraz stanie ("przeszukalem wszystko"). Mowimy
+    -- glosno, DLACZEGO i co z tym zrobic - z samej linii lazika tego nie
+    -- widac. Log 2026-10-04#07-14-31: po 184 lokacjach Morii gracz probowal
+    -- "lazik exp runda", "lazik exp reset", "lazik odstep" i osmiu startow,
+    -- a "odstep 0" zostal mu z rady na pierwszy, probny przebieg (MANUAL.md).
+    local ile = 0
+    for _ in pairs(L.stan.odwiedzone) do ile = ile + 1 end
+    E.alarm("EXP - KONIEC PRZEJSCIA", {
+      "obszedlem cale expowisko: " .. ile .. " lokacji, zabitych " .. E.licznik.zabic,
+      "ustawione jest JEDNO PRZEJSCIE (lazik exp odstep 0) - dlatego staje",
+      "chodzenie w kolko, z biciem tego, co sie odrodzi:  lazik exp odstep 8",
+      "nowe przejscie od zaraz:  F10 albo lazik exp start",
+    })
+    return false
+  end
   S.pusteObroty = (S.pusteObroty or 0) + 1
   if S.pusteObroty > E.RUNDY_PUSTE then
     return E.stopAlarm("kreci sie w miejscu (" .. S.pusteObroty .. " razy nic do zrobienia)",
@@ -2764,15 +3015,57 @@ function E.wyczerpane()
     end
   end
   if gotowe == 0 then
-    E.cicho("cale expowisko czyste (" .. czekaja .. " lokacji) - czekam na odrodzenie ("
-            .. E.ust.odstep .. " min)")
-    E.zaplanuj("runda", 60, function() if E.stan.aktywny then L.wybierz() end end)
+    -- Czekanie na odrodzenie to NIE stanie w miejscu (zgloszenie 05.10.2026:
+    -- "nowe npce sie pojawiaja a on stoi"). Faza "odrodzenie" jest w PONOWNIE
+    -- (atak = walka od razu), E.zasadzka czeka w niej na zapowiedziana
+    -- zasadzke, a co E.ODRODZENIE_S patrzymy, czy ktos nie stanal tutaj.
+    -- Dawniej przez minute nie dzialo sie nic - bili nas, a modul nie leczyl.
+    if not S.odrodzenieOglaszane then
+      S.odrodzenieOglaszane = true
+      local za = nil
+      for id in pairs(LS.odwiedzone) do
+        local w = E.lokacje[id]
+        local zostalo = w and (w.kiedy + E.ust.odstep * 60 - teraz()) or nil
+        if zostalo and (za == nil or zostalo < za) then za = zostalo end
+      end
+      E.cicho("cale expowisko czyste (" .. czekaja .. " lokacji) - czekam na odrodzenie"
+              .. (za and (", najblizsza lokacja za " .. math.max(1, math.ceil(za / 60)) .. " min") or "")
+              .. "; tu pilnuje, czy ktos nie przyjdzie")
+    end
+    faza("odrodzenie")
+    E.zaplanuj("runda", 60, function()
+      if E.stan.aktywny and E.stan.faza == "odrodzenie" then
+        faza("spoczynek")              -- E.przedRuchem pyta wlasnie o te faze
+        L.wybierz()
+      end
+    end)
+    E.zaplanuj("odrodzenie", E.ODRODZENIE_S, E.pilnujOdrodzenia)
     return true
   end
+  S.odrodzenieOglaszane = false
   E.licznik.rund = E.licznik.rund + 1
   E.info("runda " .. (E.licznik.rund + 1) .. " zaczyna sie: " .. gotowe .. " lokacji gotowych na nowo")
   E.zaplanuj("runda", 1, function() if E.stan.aktywny then L.wybierz() end end)
   return true
+end
+
+-- Puls czekania na odrodzenie: ktos stanal w NASZEJ lokacji (cel z bialej
+-- listy albo ktos, kto nas bije) - zostajemy i bijemy, jak przy przejsciu
+-- przez lokacje (E.coTuDoRoboty). Lazik stoi wtedy w fazie "wybor" bez
+-- wlasnych timerow, wiec E.wLokacji moze ruszyc od razu.
+function E.pilnujOdrodzenia()
+  local S = E.stan
+  if not S.aktywny or S.faza ~= "odrodzenie" then return end
+  local co = E.coTuDoRoboty()
+  if co then
+    E.licznik.ponownie = (E.licznik.ponownie or 0) + 1
+    E.zdarzenie("w czasie czekania na odrodzenie: " .. co)
+    E.cicho("czekajac na odrodzenie: " .. co .. " - zostaje i bije")
+    E.skasuj("runda")
+    faza("spoczynek")
+    return E.wLokacji()
+  end
+  E.zaplanuj("odrodzenie", E.ODRODZENIE_S, E.pilnujOdrodzenia)
 end
 
 function E.pomin()
@@ -2859,6 +3152,7 @@ function E.start(kierunek)
   S.solo = E.solo(E.obiekty())
   S.brakNajemnikaWejsc = S.solo and 2 or 0
   S.zasadzka, S.zostan, S.doleczOd = nil, nil, nil
+  S.odrodzenieOglaszane, S.pusteObroty = false, 0
   local magiaOpis = ({ wl = "lanca wl", wyl = "magia WYL - nie czaruje", auto = "magia auto",
                        nie = "listy czarow nie ruszam" })[E.ust.magia] or ("magia " .. tostring(E.ust.magia))
   local leczOpis = ""
@@ -3009,10 +3303,16 @@ function E.pokaz()
     T.wiersz("  wlasne limity", table.concat(opis, ";  ")
              .. (#wlasne > 4 and ("  ... i " .. (#wlasne - 4) .. " innych") or ""))
   end
-  T.wiersz("wsparcie", E.ust.wsparcie and ("po kazdym celu " .. E.ALIAS_WSPARCIE) or "wyl")
+  T.wiersz("wsparcie", "najemnik mnie: " .. (E.ust.wsparcie and ("po kazdym celu " .. E.ALIAS_WSPARCIE) or "wyl"))
+  T.wiersz("wesprzyj", E.ust.wesprzyj > 0
+           and ("ja najemnika: '" .. E.KOMENDA_WESPRZYJ .. "' zaraz, gdy moj cel ucieknie, i po "
+                .. math.max(E.WESPRZYJ_MIN_S, E.ust.wesprzyj) .. " s bez mojego ciosu"
+                .. ((E.licznik.wesprzyj or 0) > 0 and ("   wyslane: " .. E.licznik.wesprzyj) or ""))
+           or "wyl - nie wysylam, gdy stoje bez celu")
   T.wiersz("progi", "walke zaczynam od " .. E.ust.hpWalka .. "/13; stop przy " .. E.ust.hpStop .. "/13"
            .. (E.ust.leczMnie > 0 and ("; lecze siebie w walce przy " .. E.ust.leczMnie .. "/13") or ""))
-  T.wiersz("runda", E.ust.odstep > 0 and ("powrot po " .. E.ust.odstep .. " min (respawn)") or "jedno przejscie")
+  T.wiersz("runda", E.ust.odstep > 0 and ("powrot po " .. E.ust.odstep .. " min (respawn)")
+                    or "jedno przejscie i stop;  w kolko: lazik exp odstep 8")
   T.wiersz("granice", (E.ust.obszar and "tylko obszar startu" or "bez zamka na obszar")
            .. (E.ust.zasieg > 0 and ("; " .. E.ust.zasieg .. " krokow od startu") or "")
            .. (E.ust.boss and "; boss = stop" or "; bossow nie sprawdzam"))
@@ -3023,7 +3323,8 @@ function E.pokaz()
            .. "lazik exp cele [+gatunek|-gatunek];  lazik exp lecz [n];  lazik exp odwrot wl|wyl;  "
            .. "lazik exp odwrot [prog] [do];  lazik exp odwrotnajm [n];  lazik exp makscelow [n] (tu);  "
            .. "lazik exp manawalka [n];  lazik exp mana [przod] [tyl];  lazik exp ztylu wl|wyl;  "
-           .. "lazik exp wsparcie wl|wyl;  lazik exp progi [walka] [stop];  lazik exp odstep [min];  "
+           .. "lazik exp wsparcie wl|wyl;  lazik exp wesprzyj [s]|wl|wyl;  "
+           .. "lazik exp progi [walka] [stop];  lazik exp odstep [min];  "
            .. "lazik exp zasieg [n];  lazik exp boss wl|wyl;  lazik exp maks [s];  lazik exp mapa;  "
            .. "wl exp;  wl obiekty", 2)
   T.stopka()
@@ -3229,6 +3530,11 @@ function E.diagnostyka()
            Lc.leczTrafione or 0, Lc.leczZaWczesnie or 0, Lc.odwrotow or 0, Lc.powrotow or 0, Lc.przodow or 0))
   W.wiersz("bramki", string.format("lokacji za tlumnych %d, zgonow najemnika %d",
            Lc.zaTlumnych or 0, Lc.zgonowNajemnika or 0))
+  local temu = (b.ostatniCios or 0) > 0 and (math.max(0, teraz() - b.ostatniCios) .. " s temu") or "-"
+  W.wiersz("wesprzyj", string.format("ucieczek celu %d, wyslane %d, przyjete %d, juz walczylem %d;  %s",
+           Lc.ucieczekCelu or 0, Lc.wesprzyj or 0, Lc.wesprzyjOk or 0, Lc.wesprzyjJuz or 0,
+           E.licznikCiosow() == nil and "moich ciosow nie widze (brak malarza walki)"
+           or ("ostatni moj cios: " .. temu .. (b.celUciekl and ", MOJ CEL UCIEKL" or ""))))
   W.wiersz("lokacje", (function() local n = 0; for _ in pairs(E.lokacje) do n = n + 1 end; return n end)() .. " w bazie")
   W.przegroda()
   local z = S.zdarzenia
@@ -3440,6 +3746,36 @@ function E.komenda(arg)
     E.info("leczenie tylko z 2. szeregu: " .. (v and "wl" or "wyl - rzucam tez z pierwszego"))
     return
   end
+  -- lazik exp wesprzyj [s] | wl | wyl  -  "wesprzyj najemnika", gdy stoje
+  -- bez celu (03.10.2026). Bez argumentu: co jest ustawione.
+  if slowo == "wesprzyj" then
+    local r = txt.norm(reszta)
+    local n = tonumber(r)
+    local v = wlwyl(r)
+    if r == "" then
+      E.info("wesprzyj: " .. (E.ust.wesprzyj > 0
+             and ("'" .. E.KOMENDA_WESPRZYJ .. "' zaraz, gdy moj cel ucieknie, i po "
+                  .. math.max(E.WESPRZYJ_MIN_S, E.ust.wesprzyj) .. " s bez mojego ciosu")
+             or "wyl") .. "   [lazik exp wesprzyj [s] | wl | wyl]")
+      return
+    end
+    if n == nil and v == nil then
+      E.blad("lazik exp wesprzyj [sekundy]  (po tylu s bez mojego ciosu wysylam '" .. E.KOMENDA_WESPRZYJ
+             .. "'; 0 = wyl);  lazik exp wesprzyj wl|wyl")
+      return
+    end
+    if v == false then n = 0
+    elseif v == true then n = (E.ust.wesprzyj > 0) and E.ust.wesprzyj or E.DOMYSLNE.wesprzyj end
+    n = math.max(0, math.min(120, math.floor(n)))
+    local przyciete = n > 0 and n < E.WESPRZYJ_MIN_S
+    if przyciete then n = E.WESPRZYJ_MIN_S end
+    E.ustaw("wesprzyj", n)
+    E.info(n == 0 and ("wesprzyj: wyl - nie wysylam '" .. E.KOMENDA_WESPRZYJ .. "', nawet gdy stoje bez celu")
+           or ("wesprzyj: '" .. E.KOMENDA_WESPRZYJ .. "' zaraz, gdy moj cel ucieknie, i po " .. n
+               .. " s bez mojego ciosu" .. (przyciete and ("  (najmniej " .. E.WESPRZYJ_MIN_S
+               .. " s - krocej wysylalbym w srodku zwyklej walki)") or "")))
+    return
+  end
   if slowo == "wsparcie" or slowo == "boss" or slowo == "obszar" then
     local v = wlwyl(reszta)
     if v == nil then E.blad("lazik exp " .. slowo .. " wl|wyl"); return end
@@ -3515,6 +3851,7 @@ E.PODKOMENDY = {
   { "lazik exp start [kierunek]", "rusza: chodzi po expowisku i bije moby z bialej listy (tez F10)" },
   { "lazik exp magia wl|wyl|auto", "wyl = NIC nie czaruje (ani lancy, ani leczenia); auto = lanca wg many" },
   { "lazik exp tryb sam|zaslona", "zaslona = chowam sie za najemnika (solo wykrywam sam)" },
+  { "lazik exp wesprzyj [s]|wl|wyl", "gdy stoje bez celu (moj cel uciekl, 10 s bez ciosu): 'wesprzyj najemnika'" },
   { "lazik exp czekaj [s]", "ile czekac na zasadzke w pustej lokacji (tylko tam, gdzie gra je zapowiada)" },
   { "lazik exp czekaj tu wl|wyl", "czekac na zasadzki w tym regionie czy nie (karta: lazik exp czekaj)" },
   { "lazik exp cele [+/-gatunek]", "co wolno bic w tym obszarze" },
@@ -3666,7 +4003,34 @@ trigger{
     { "regex", "^[> ]*([^.]+) ucieklo ci\\." },
   },
   sample = "Czerwonooki chudy hobgoblin uciekl ci.",
-  code = function() E.uciekl(matches[2]) end,
+  -- "ci" = uciekl MNIE: to moj cel (03.10.2026 - po tym stoje bezczynnie,
+  -- E.pilnujWsparcia). Paczka ma na tej linii trigger "gonienie" - rysuje
+  -- strzalke, niczego nie wysyla.
+  code = function() E.uciekl(matches[2], true) end,
+}
+-- WSPARCIE NAJEMNIKA (03.10.2026). "Twoj cel zniknal z pola widzenia." -
+-- 30 razy w logach, zawsze ta sama forma; bywa po "X uciekl ci.", bywa sama.
+trigger{
+  path = "/nowe/exp/cel-zniknal", name = "exp-cel-zniknal", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Twoj cel zniknal z pola widzenia\\.$" } },
+  sample = "Twoj cel zniknal z pola widzenia.",
+  code = function() E.celUciekl() end,
+}
+-- Odpowiedzi na "wesprzyj najemnika". Szablon z rozkazow /nw, ktore serwer
+-- relacjonuje z punktu widzenia najemnika: "Wspierasz Indre w walce z ..."
+-- (71 razy) i "Juz walczysz z ..." (222). Tamte linie stoja w oknie bramki
+-- najemnika i E.wsparcieOk / E.juzWalcze je pomijaja; nasze nazwa Gorzoma.
+trigger{
+  path = "/nowe/exp/wspieram", name = "exp-wspieram", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Wspierasz (\\S+) w walce z ([^.]+)\\.$" } },
+  sample = "Wspierasz Indre w walce z dlugowlosym dojrzalym hobgoblinem.",
+  code = function() E.wsparcieOk(matches[2], matches[3]) end,
+}
+trigger{
+  path = "/nowe/exp/juz-walcze", name = "exp-juz-walcze", active = true, obserwator = true,
+  patterns = { { "regex", "^[> ]*Juz walczysz z ([^.]+)\\.$" } },
+  sample = "Juz walczysz z przebieglym muskularnym hobgoblinem.",
+  code = function() E.juzWalcze(matches[2]) end,
 }
 trigger{
   path = "/nowe/exp/panika-ucieczka", name = "exp-panika-ucieczka", active = true, obserwator = true,
@@ -3862,6 +4226,12 @@ if type(rejestruj) == "function" then
   wl.remember("handlers", rejestruj("gmcp.Objects.Data", function()
     local S = E.stan
     if not S.aktywny then return end
+    -- Czekamy na odrodzenie: zmiana obecnych = ktos przyszedl (albo odszedl).
+    -- Patrzymy od razu, nie dopiero przy nastepnym pulsie czekania.
+    if S.faza == "odrodzenie" then
+      E.zaplanuj("odrodzenie", 0.6, E.pilnujOdrodzenia)
+      return
+    end
     S.walka.ostatniaLinia = teraz()
     E.pobudka(0.6)
   end))

@@ -89,11 +89,20 @@ A.lista = {
     nazwa = "pekniecie", poziom = "krytyczne", krzyk = "BRON PEKLA - sprawdz, czym teraz walczysz",
     -- 1 zapalenie. To jedyna linia w calej sesji zakonczona trzema
     -- wykrzyknikami, wiec falszywy alarm jest tu praktycznie wykluczony.
-    -- Czlon "Twoj ... peka" to HIPOTEZA: w tamtym logu pekla wylacznie bron
-    -- najemnika, wlasnej pekniete gra nam jeszcze nie pokazala.
-    wzorzec = "^[> ]*(?:.+? dzierzon[aeoy] przez .+?|Tw(?:oj|oja|oje) .+?) pek(?:a|aja)!+",
+    -- Do 05.10.2026 drugi czlon zgadywal TWOJA bron jako "Twoj ... peka" - i ani
+    -- razu nie trafil. Gra pisze sama nazwe broni, z wielkiej litery:
+    --   "Dlugi lsniacy miecz otoczony wyrazna czarna poswiata peka!!!"
+    -- (5 razy w 68 logach, wszystkie przegapione - modules/bron.lua). Cudza
+    -- bron ma "dzierzon[ay] przez X": najemnik z imieniem (wielka litera, 3x),
+    -- mob z nazwa (mala litera: "Miecz dzierzony przez goblina", 3x) - pekniety
+    -- miecz moba to dobra wiadomosc, a nie alarm, wiec lookahead go odsiewa.
+    -- Zmierzone na 68 logach: 8 trafien (5 Twoich + 3 najemnika), 0 falszywych.
+    wzorzec = "^[> ]*(?!.* dzierzon[aeoy] przez [a-z])[A-Z].*? pek(?:a|aja)!+",
     probka = "Czarna ciezka szabla dzierzona przez Gorzoma peka!!!",
-    opis = "bron rozpadla sie w walce",
+    opis = "Twoja albo najemnika bron pekla w walce",
+    -- Twoja bron wymienia modules/bron.lua (gdy "bron wl") - wtedy alarm tylko
+    -- koloruje, a o tym, czym walczysz, mowi tamten modul.
+    przejmuje = "bron",
   },
   {
     nazwa = "piesci", poziom = "krytyczne",
@@ -287,6 +296,18 @@ A.lista = {
 A.wylaczone = {}
 A.licznik = {}
 
+-- Wpis z "przejmuje = <modul>": krzyk milknie, gdy ten modul mowi, ze sam
+-- obsluguje TE linie (wl.<modul>.przejmie(linia) == true). Pytamy w chwili
+-- zapalenia, wiec kolejnosc ladowania modulow nie ma znaczenia.
+local function przejete(wpis)
+  if not wpis.przejmuje then return false end
+  local m = rawget(wl, wpis.przejmuje)
+  if type(m) ~= "table" or type(m.przejmie) ~= "function" then return false end
+  local ok, tak = pcall(m.przejmie, rawget(_G, "line"))
+  return ok and tak == true
+end
+A.przejete = przejete
+
 local function zarejestruj(wpis)
   local spec = {
     path = "/nowe/alarm/" .. wpis.nazwa,
@@ -302,7 +323,7 @@ local function zarejestruj(wpis)
       if A.wylaczone[wpis.nazwa] then return end
       A.licznik[wpis.nazwa] = (A.licznik[wpis.nazwa] or 0) + 1
       A.podswietl(wpis.poziom)
-      if wpis.krzyk then
+      if wpis.krzyk and not przejete(wpis) then
         cecho("\n" .. (A.znaczniki[wpis.poziom] or "<white>") .. "(!) "
               .. wpis.krzyk .. "<reset>\n")
       end

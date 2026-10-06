@@ -2535,6 +2535,419 @@ L.zatrzymaj("koniec", true)
 Lw.stop("koniec testu")
 Lw.komenda("auto wyl")
 
+-- ---------------------------------------------------------------------------
+print("\n-- 03.10: 'wesprzyj najemnika' - nie stoje, gdy moj cel ucieknie --")
+-- ---------------------------------------------------------------------------
+-- Zgloszenie: "lazik exp czasami, a nawet czesto - ja nie atakuje wrogow.
+-- Powinien profilaktycznie raz na jakis czas wysylac podczas walki komende
+-- wesprzyj najemnika." Log 2026-10-03#08-10-15: trzy razy STOP "walka trwa
+-- 10 min", za kazdym razem to samo - "X uciekl ci.", Gorzom bierze nowy cel,
+-- a ja stoje. Linie ponizej sa przepisane z tego logu (bez cyfry sily, ktora
+-- dorysowuje malarz walki - trigger jej nie widzi).
+do
+  local KW = E.KOMENDA_WESPRZYJ
+  local function ileWesprzyj()
+    local n = 0
+    for _, c in ipairs(wyslane) do if c == KW then n = n + 1 end end
+    return n
+  end
+  local HOB = { "przebiegly wychudzony hobgoblin", "jednooki chudy hobgoblin", "wytatuowany doswiadczony hobgoblin" }
+  -- log 2026-10-03#08-10-15, linie 14215 i 2951 (moje ciecia, ktore hobgoblin uniknal)
+  local MOJ_CIOS = {
+    "Przebiegly wychudzony hobgoblin niemrawo unika twojego ciecia lodowatym blyszczacym ostrzem otoczonym wyrazna niebieska poswiata.",
+    "Jednooki chudy hobgoblin szczesliwie unika twojego ciecia lodowatym blyszczacym ostrzem otoczonym wyrazna niebieska poswiata.",
+  }
+  -- linie 3425 i 3418
+  local GORZOM_BIJE = "Gorzom prosto plytko dzga przebieglego wychudzonego hobgoblina ciezkim kunsztownym kiscieniem trafiajac w korpus."
+  local BIJA_GORZOMA = "Jednooki chudy hobgoblin tnie zakrzywionym stalowym mieczem Gorzoma w korpus, trafiajac go nieszkodliwie w nowy kunsztowny plaszcz."
+  -- linie 3457, 3458 i 3464 - ucieczka, po ktorej stalem 148 linii
+  local UCIEKL = "Przebiegly wychudzony hobgoblin uciekl ci."
+  local WYBIEGA = "Przebiegly wychudzony hobgoblin w panice wybiega na polnoc."
+  local GORZOM_NOWY = "Gorzom koncentruje sie na walce z jednookim chudym hobgoblinem."
+
+  rowne(E.DOMYSLNE.wesprzyj, 10, "domyslnie: 10 s bez mojego ciosu -> wesprzyj")
+  rowne(KW, "wesprzyj najemnika", "komenda doslownie z prosby gracza")
+  for _, n in ipairs({ "exp-cel-zniknal", "exp-wspieram", "exp-juz-walcze" }) do
+    ok(nazwyTrig[n] == true or (function()
+      for _, t in ipairs(zarejestrowane) do if t.name == n then return true end end
+      return false
+    end)(), "trigger " .. n)
+  end
+
+  E.dopusc("hobgoblin", true)          -- obszar Gobory
+  odswiezUstawienia("nie")             -- lista czarow nie miesza sie do wysylek
+  E.ustaw("czekaj", 0)
+  E.ustaw("wesprzyj", E.DOMYSLNE.wesprzyj)
+  lokacja("WS1", "Mur wschodni.", { e = "WS2" }, { { desc = HOB[1] }, { desc = HOB[2] }, { desc = HOB[3] } })
+  lokacja("WS2", "Mur polnocny.", { w = "WS1" }, {})
+  lokacja("WS3", "Mur zachodni.", { e = "WS2" }, { { desc = HOB[1] } })
+
+  -- Walka w WS1: trzy hobgobliny bija Gorzoma, ja stoje za nim.
+  local function walkaWS1(opcje)
+    opcje = opcje or {}
+    startW("WS1")
+    tyknij(1.0)
+    linia("Atakujesz przebieglego wychudzonego hobgoblina, jednookiego chudego hobgoblina i wytatuowanego doswiadczonego hobgoblina.")
+    ustawObecnych({ { desc = HOB[1], atakuje = true }, { desc = HOB[2], atakuje = true },
+                    { desc = HOB[3], atakuje = true } }, { szereg = 2, bezNajemnika = opcje.solo })
+    tyknij(2.0)
+    linia("Przechodzisz do drugiego szeregu druzyny, chowajac sie za Gorzoma.")
+  end
+  -- 'sek' sekund walki krokami po 1 s, linie co 2 s (z moim ciosem albo bez).
+  -- Zwraca zegar kazdej wysylki "wesprzyj najemnika".
+  local function walcz(sek, ja)
+    local czasy, bylo = {}, ileWesprzyj()
+    for i = 1, sek do
+      if i % 2 == 1 then
+        if ja then linia(MOJ_CIOS[1]) end
+        linia(GORZOM_BIJE)
+        linia(BIJA_GORZOMA)
+      end
+      tyknij(1.0)
+      while bylo < ileWesprzyj() do bylo = bylo + 1; czasy[#czasy + 1] = zegar end
+    end
+    return czasy
+  end
+  -- Ucieczka mojego celu - jak w logu, razem z GMCP.
+  local function ucieczka()
+    linia(UCIEKL)
+    linia(WYBIEGA)
+    usunMoba(HOB[1])
+    linia(GORZOM_NOWY)
+  end
+
+  -- 1. BEZ malarza walki (walka_kolory) moich ciosow nie widac - wtedy
+  --    doslownie to, o co prosil gracz: profilaktycznie co 10 s walki.
+  ok(E.licznikCiosow() == nil, "bez malarza walki licznika moich ciosow nie ma")
+  walkaWS1()
+  rowne(E.stan.faza, "walka", "walka trwa")
+  wyczysc()
+  walcz(7, true)
+  rowne(ileWesprzyj(), 0, "przez pierwsze sekundy walki nic")
+  for _ = 1, E.ust.wesprzyj do
+    tyknij(1.0)
+    if ileWesprzyj() > 0 then break end
+  end
+  rowne(ileWesprzyj(), 1, "po 10 s walki: profilaktycznie '" .. KW .. "'")
+  ok(tekstEkranu():find("profilaktycznie", 1, true) ~= nil, "  ...i mowi, ze profilaktycznie")
+  linia("Juz walczysz z przebieglym wychudzonym hobgoblinem.")
+  rowne(E.licznik.wesprzyjJuz, 1, "'Juz walczysz z ...' zaraz po wysylce - policzone jako niepotrzebne")
+  rowne(E.stan.walka.cel, "przebieglym wychudzonym hobgoblinem", "  ...i wiem, z kim walcze")
+  wyczysc()
+  walcz(8, true)
+  rowne(ileWesprzyj(), 0, "  ...a zegar liczy od nowa: przez nastepne 8 s nic")
+  L.zatrzymaj("koniec", true)
+
+  -- 2. Z malarzem walki (tak jest w grze) widac KAZDY moj cios.
+  assert(loadfile(BASE .. "/modules/wiedza/kolory.lua"))()(wl)
+  assert(loadfile(BASE .. "/modules/walka_kolory.lua"))()(wl)
+  ok(E.licznikCiosow() ~= nil, "malarz walki zaladowany - widze swoje ciosy")
+  local przed = E.licznikCiosow()
+  linia(MOJ_CIOS[1])
+  rowne(E.licznikCiosow(), przed + 1, "'... unika twojego ciecia ...' to MOJ cios")
+  linia(GORZOM_BIJE)
+  linia(BIJA_GORZOMA)
+  rowne(E.licznikCiosow(), przed + 1, "ciosy Gorzoma i ciosy w Gorzoma - nie moje")
+
+  -- 3. Zwykla walka: bije co 2 s -> zadnego "wesprzyj" (w srodku walki gra
+  --    odpowiedzialaby tylko "Juz walczysz" albo "Spokojnie...").
+  walkaWS1()
+  wyczysc()
+  walcz(30, true)
+  rowne(ileWesprzyj(), 0, "30 s walki, bije co 2 s - nic nie wysylam")
+
+  -- 4. MOJ CEL UCIEKA: zaraz "wesprzyj najemnika"
+  ucieczka()
+  rowne(ileWesprzyj(), 0, "zaraz po 'uciekl ci' jeszcze nic (najemnik bierze nowy cel w tej samej paczce linii)")
+  tyknij(1.0)
+  rowne(ileWesprzyj(), 1, "po ucieczce mojego celu: '" .. KW .. "'")
+  ok(tekstEkranu():find("moj cel uciekl", 1, true) ~= nil, "  ...i mowi dlaczego")
+  rowne(E.licznik.ucieczekCelu, 1, "  ...ucieczka celu policzona")
+  linia("Wspierasz Gorzoma w walce z jednookim chudym hobgoblinem.")
+  rowne(E.licznik.wesprzyjOk, 1, "'Wspierasz Gorzoma w walce z ...' - przyjete")
+  rowne(E.stan.walka.cel, "jednookim chudym hobgoblinem", "  ...i wiem, z kim walcze")
+  ok(E.stan.walka.celUciekl == nil, "  ...sprawa ucieczki zamknieta")
+  wyczysc()
+  walcz(20, true)
+  rowne(ileWesprzyj(), 0, "bije dalej - zadnego kolejnego 'wesprzyj'")
+  L.zatrzymaj("koniec", true)
+
+  -- 5. KOLEJNOSC TRIGGEROW W MUDLECIE: nasz catch-all stoi PRZED malarzem,
+  --    wiec ostatni cios w uciekajacego dochodzi do licznika razem z linia
+  --    ucieczki. Nie wolno go wziac za cios PO ucieczce.
+  walkaWS1()
+  walcz(4, true)
+  wyczysc()
+  local K = wl.walkaKolory
+  K.licznik.osie.jaWrog = (K.licznik.osie.jaWrog or 0) + 1   -- malarz doliczyl poprzednia linie dopiero teraz
+  ucieczka()
+  tyknij(1.0)
+  rowne(ileWesprzyj(), 1, "zalegly cios SPRZED ucieczki nie odwoluje wsparcia")
+  L.zatrzymaj("koniec", true)
+
+  -- 6. Gra sama dala mi nowy cel -> nic
+  walkaWS1()
+  walcz(4, true)
+  wyczysc()
+  linia(UCIEKL)
+  linia("Koncentrujesz sie na walce z jednookim chudym hobgoblinem.")
+  usunMoba(HOB[1])
+  tyknij(4.0)
+  rowne(ileWesprzyj(), 0, "po ucieczce gra dala mi nowy cel ('Koncentrujesz sie...') - nie wysylam")
+  -- ...a moj cios w innego tez to zalatwia
+  linia(UCIEKL)
+  linia(MOJ_CIOS[2])
+  tyknij(4.0)
+  rowne(ileWesprzyj(), 0, "po ucieczce zaraz moj cios w innego - nie wysylam")
+  L.zatrzymaj("koniec", true)
+
+  -- 7. "Twoj cel zniknal z pola widzenia." (bez "uciekl ci") - to samo
+  walkaWS1()
+  walcz(4, true)
+  wyczysc()
+  linia("Twoj cel zniknal z pola widzenia.")
+  usunMoba(HOB[1])
+  tyknij(1.0)
+  rowne(ileWesprzyj(), 1, "'Twoj cel zniknal z pola widzenia.' - tez '" .. KW .. "'")
+  L.zatrzymaj("koniec", true)
+
+  -- 8. Stoje BEZ znanej przyczyny (np. Gorzom dobil moj cel): po ~10 s bez
+  --    mojego ciosu, potem nie czesciej niz co 10 s.
+  walkaWS1()
+  walcz(4, true)                          -- ostatni moj cios ~2 s przed 'od'
+  wyczysc()
+  local od = zegar
+  local czasy = walcz(26, false)
+  ok(#czasy >= 2, "26 s bez mojego ciosu: wsparcie idzie (" .. #czasy .. " razy)")
+  ok(czasy[1] ~= nil and czasy[1] - od >= 7 and czasy[1] - od <= 13,
+     "  ...pierwsze ok. 10 s po ostatnim ciosie (" .. tostring(czasy[1] and (czasy[1] - od)) .. " s od 'od')")
+  ok(czasy[2] ~= nil and czasy[2] - czasy[1] >= 9,
+     "  ...kolejne nie czesciej niz co 10 s (" .. tostring(czasy[2] and (czasy[2] - czasy[1])) .. " s)")
+  ok(tekstEkranu():find("nie bije od", 1, true) ~= nil, "  ...i mowi 'nie bije od N s'")
+  L.zatrzymaj("koniec", true)
+
+  -- 9. Gra nie odpowiada na wsparcie (albo "Spokojnie..."): ponawiam przy
+  --    pulsach, ale najwyzej E.WESPRZYJ_PILNE_MAX razy na jedna ucieczke.
+  walkaWS1()
+  walcz(4, true)
+  wyczysc()
+  ucieczka()
+  tyknij(1.0)
+  rowne(ileWesprzyj(), 1, "pierwsza proba po ucieczce")
+  linia("Spokojnie... walka dopiero sie zaczela, musisz chwilke poczekac aby zaatakowac kogos innego.")
+  rowne(E.stan.faza, "walka", "  'Spokojnie...' w walce niczego nie psuje")
+  walcz(7, false)
+  rowne(ileWesprzyj(), E.WESPRZYJ_PILNE_MAX, "bez odpowiedzi: " .. E.WESPRZYJ_PILNE_MAX .. " proby na ucieczke, potem przerwa")
+  ok(tekstEkranu():find("2. raz", 1, true) ~= nil, "  ...ponowienia sa ponumerowane")
+  L.zatrzymaj("koniec", true)
+
+  -- 10. Uciekl OSTATNI - nie ma kogo wspierac, walka sie konczy.
+  startW("WS3")
+  tyknij(1.0)
+  linia("Atakujesz przebieglego wychudzonego hobgoblina.")
+  ustawObecnych({ { desc = HOB[1], atakuje = true } }, { szereg = 2 })
+  tyknij(2.0)
+  wyczysc()
+  linia(UCIEKL)
+  linia(WYBIEGA)
+  usunMoba(HOB[1])
+  tyknij(2.0)
+  rowne(ileWesprzyj(), 0, "uciekl ostatni wrog - nie wysylam")
+  rowne(E.stan.faza, "po-walce", "  ...walka sie skonczyla")
+  L.zatrzymaj("koniec", true)
+
+  -- 11. SOLO: nie ma kogo wspierac.
+  SOLO = true
+  walkaWS1({ solo = true })
+  ok(E.stan.solo == true, "solo")
+  wyczysc()
+  ucieczka()
+  walcz(15, false)
+  rowne(ileWesprzyj(), 0, "SOLO: zadnego '" .. KW .. "'")
+  L.zatrzymaj("koniec", true)
+  SOLO = false
+
+  -- 12. Bramka najemnika: po rozkazie /nw serwer pisze o najemniku w DRUGIEJ
+  --     osobie ("Wspierasz Indre ...", "Juz walczysz ...") - to nie ja.
+  walkaWS1()
+  walcz(2, true)
+  local okPrzed = E.licznik.wesprzyjOk or 0
+  local celPrzed = E.stan.walka.cel
+  linia("Rozkazujesz Gorzomowi: wesprzyj.")
+  linia("Wspierasz Indre w walce z dlugowlosym dojrzalym hobgoblinem.")
+  linia("")
+  rowne(E.licznik.wesprzyjOk or 0, okPrzed, "'Wspierasz Indre ...' po /nw to najemnik - nie moje wsparcie")
+  linia("Rozkazujesz Gorzomowi: wesprzyj.")
+  linia("Juz walczysz z przebieglym muskularnym hobgoblinem.")
+  linia("")
+  rowne(E.stan.walka.cel, celPrzed, "'Juz walczysz ...' najemnika nie zmienia MOJEGO celu")
+  linia("Rozkazujesz Gorzomowi: wesprzyj.")
+  linia(UCIEKL)
+  linia("")
+  ok(E.stan.walka.celUciekl == nil, "'uciekl ci' w odpowiedzi na rozkaz - to cel najemnika, nie moj")
+  L.zatrzymaj("koniec", true)
+
+  -- 13. Komenda, karta, spis
+  wyczysc()
+  E.komenda("wesprzyj 0")
+  rowne(E.ust.wesprzyj, 0, "'lazik exp wesprzyj 0' wylacza")
+  walkaWS1()
+  walcz(4, true)
+  wyczysc()
+  ucieczka()
+  walcz(15, false)
+  rowne(ileWesprzyj(), 0, "  ...i wtedy nic nie idzie - ani po ucieczce, ani po 10 s")
+  L.zatrzymaj("koniec", true)
+  E.komenda("wesprzyj wl")
+  rowne(E.ust.wesprzyj, 10, "'lazik exp wesprzyj wl' - z powrotem 10 s")
+  wyczysc()
+  E.komenda("wesprzyj 3")
+  rowne(E.ust.wesprzyj, E.WESPRZYJ_MIN_S, "'wesprzyj 3' - najmniej " .. E.WESPRZYJ_MIN_S .. " s")
+  ok(tekstEkranu():find("najmniej", 1, true) ~= nil, "  ...i mowi dlaczego")
+  E.komenda("wesprzyj 15")
+  rowne(E.ust.wesprzyj, 15, "'lazik exp wesprzyj 15'")
+  wyczysc()
+  E.komenda("wesprzyj")
+  ok(tekstEkranu():find("15 s bez mojego ciosu", 1, true) ~= nil, "'lazik exp wesprzyj' mowi, co ustawione")
+  wyczysc()
+  E.komenda("wesprzyj bzdura")
+  ok(tekstEkranu():find("sekundy", 1, true) ~= nil, "bledna skladnia tlumaczy, o co chodzi")
+  E.ustaw("wesprzyj", E.DOMYSLNE.wesprzyj)
+  wyczysc()
+  E.pokaz()
+  ok(tekstEkranu():find("ja najemnika", 1, true) ~= nil, "karta 'lazik exp': wiersz 'wesprzyj'")
+  wyczysc()
+  E.diagnostyka()
+  ok(tekstEkranu():find("ucieczek celu", 1, true) ~= nil, "'wl exp': liczniki wsparcia")
+  local wSpisie = false
+  for _, k in ipairs(wl.komendy or {}) do
+    if k.komenda == "lazik" then
+      for _, p in ipairs(k.podkomendy or {}) do
+        if p[1]:find("lazik exp wesprzyj", 1, true) then wSpisie = true end
+      end
+    end
+  end
+  ok(wSpisie, "indra-pomoc: 'lazik exp wesprzyj' jest w spisie")
+  odswiezUstawienia("auto")
+end
+
+-- ---------------------------------------------------------------------------
+print("\n-- 05.10: koniec przejscia i czekanie na odrodzenie --")
+-- ---------------------------------------------------------------------------
+-- Zgloszenie: "zdarza mu sie chodzic dlugo po morii i wszystko dziala
+-- idealnie, a potem on staje bo wszystko uwaza ze wybil. ale nowe npce sie
+-- pojawiaja a on stoi i nie rusza sie juz". Log 2026-10-04#07-14-31: po 184
+-- lokacjach "(lazik) stop - przeszukalem wszystko", a potem OSIEM razy
+-- "lazik exp start" -> "wznawiam z: ..." -> ten sam stop w tej samej sekundzie.
+-- Ustawione bylo "odstep 0" (jedno przejscie) - z rady na pierwszy przebieg.
+do
+  E.ustaw("czekaj", 0)
+  odswiezUstawienia("nie")
+  local KONIEC = "przeszukalem wszystko"
+  lokacja("K1", "W obozie goborow.", { e = "K2" }, { { desc = "brudny garbaty gobor" } })
+  lokacja("K2", "W obozie goborow.", { w = "K1" }, { { desc = "stary niski gobor" } })
+  local function przejscie()
+    tyknij(1.0)
+    linia("Atakujesz brudnego garbatego gobora.")
+    zabij("brudny garbaty gobor")
+    tyknij(6.0)                       -- cisza po walce -> lazik idzie dalej (e)
+    rowne(ruch(), "poszedl e", "  [K1 -> K2]")
+    tyknij(1.0)
+    linia("Atakujesz starego niskiego gobora.")
+    zabij("stary niski gobor")
+    tyknij(6.0)
+  end
+
+  -- 1. Jedno przejscie: stop z wyjasnieniem, a F10 = NOWE przejscie
+  E.ustaw("odstep", 0)
+  ok(startW("K1"), "[start: jedno przejscie]")
+  przejscie()
+  ok(L.stan.aktywny == false and L.stan.powod:find(KONIEC, 1, true) ~= nil,
+     "jedno przejscie: po ostatniej lokacji lazik staje")
+  ok(tekstEkranu():find("KONIEC PRZEJSCIA", 1, true) ~= nil, "  ramka 'KONIEC PRZEJSCIA' - nie sama zielona linia lazika")
+  ok(tekstEkranu():find("lazik exp odstep 8", 1, true) ~= nil, "  ...mowi, jak chodzic w kolko")
+  ok(tekstEkranu():find("F10", 1, true) ~= nil, "  ...i ze F10 zaczyna nowe przejscie")
+  ok(tekstEkranu():find("zabitych 2", 1, true) ~= nil, "  ...z podsumowaniem (2 zabitych)")
+  -- REGRESJA: w K2 odrodzil sie gobor, gracz wciska F10
+  swiat["K1"].moby = { { desc = "mlody krepy gobor" } }
+  swiat["K2"].moby = { { desc = "wlochaty zwinny gobor" } }
+  ustawObecnych(swiat["K2"].moby)
+  wyczysc()
+  ok(E.start("") == true, "F10 po koncu przejscia")
+  ok(L.stan.aktywny == true, "  lazik CHODZI (dawniej: 'wznawiam' i stop w tej samej sekundzie)")
+  ok(tekstEkranu():find("wznawiam", 1, true) == nil, "  ...nie 'wznawiam'")
+  ok(tekstEkranu():find("poprzednie przejscie bylo skonczone", 1, true) ~= nil, "  ...tylko nowe przejscie")
+  tyknij(1.0)
+  ok(wyslanoKiedys(E.KOMENDA_ATAKU), "  nowe przejscie bije to, co sie odrodzilo")
+  L.zatrzymaj("koniec", true)
+
+  -- 2. W kolko (odstep > 0): czekanie na odrodzenie PILNUJE lokacji
+  E.ustaw("odstep", 5)
+  swiat["K1"].moby = { { desc = "brudny garbaty gobor" } }
+  swiat["K2"].moby = { { desc = "stary niski gobor" } }
+  ok(startW("K1"), "[start: odstep 5]")
+  przejscie()
+  ok(L.stan.aktywny == true, "odstep 5: po wyczyszczeniu wszystkiego NIE staje")
+  rowne(E.stan.faza, "odrodzenie", "  faza: czekam na odrodzenie")
+  ok(tekstEkranu():find("czekam na odrodzenie", 1, true) ~= nil, "  mowi, ze czeka na odrodzenie")
+  ok(tekstEkranu():find("najblizsza lokacja za 5 min", 1, true) ~= nil, "  ...i za ile najblizsza lokacja")
+  -- zgloszenie: "nowe npce sie pojawiaja a on stoi" - mob staje w NASZEJ lokacji
+  wyczysc()
+  ustawObecnych({ { desc = "mlody krepy gobor" } })
+  tyknij(1.0)
+  ok(wyslanoKiedys(E.KOMENDA_ATAKU), "mob staje w naszej lokacji (GMCP) -> bije od razu, nie po minucie")
+  linia("Atakujesz mlodego krepego gobora.")
+  zabij("mlody krepy gobor")
+  wyczysc()
+  tyknij(6.0)
+  rowne(E.stan.faza, "odrodzenie", "  po walce znowu czeka na odrodzenie")
+  ok(tekstEkranu():find("czekam na odrodzenie", 1, true) ~= nil, "  ...i znowu o tym mowi (po walce)")
+  ok(not wyslanoKiedys("w") and not wyslanoKiedys("e"), "  ...i nigdzie nie idzie - wszystko swiezo czyste")
+  -- bez zdarzenia GMCP (zgubione): zapasowy puls co E.ODRODZENIE_S
+  wyczysc()
+  obiekty[#obiekty + 1] = { id = "7001", desc = "wlochaty zwinny gobor", avatar = 0, team = 0, player = 0,
+                            mercenary = 0, enemy = 1, hp = 13, team_rank = 0, attack_num = 0, entity_type = "living" }
+  _G.scripts.walka.objects["7001"] = obiekty[#obiekty]
+  _G.scripts.walka.nums[#_G.scripts.walka.nums + 1] = 7001
+  _G.gmcp.Objects.Nums = _G.scripts.walka.nums
+  tyknij(E.ODRODZENIE_S + 0.5)
+  ok(wyslanoKiedys(E.KOMENDA_ATAKU), "bez zdarzenia GMCP mob i tak zauwazony (puls co " .. E.ODRODZENIE_S .. " s)")
+  linia("Atakujesz wlochatego zwinnego gobora.")
+  zabij("wlochaty zwinny gobor")
+  tyknij(6.0)
+  rowne(E.stan.faza, "odrodzenie", "  ...i z powrotem czekanie")
+  -- komunikat RAZ na czekanie, a nie co minute
+  wyczysc()
+  tyknij(61)
+  tyknij(61)
+  ok(tekstEkranu():find("czekam na odrodzenie", 1, true) == nil, "  czekajac, nie powtarza komunikatu co minute")
+  rowne(E.stan.faza, "odrodzenie", "  ...a faza dalej 'odrodzenie' (runda co 60 s nic nie zmienila)")
+  -- atak w trakcie czekania -> walka od razu (faza 'odrodzenie' jest w PONOWNIE)
+  wyczysc()
+  linia("Wlochaty zwinny gobor atakuje cie!")
+  ustawObecnych({ { desc = "wlochaty zwinny gobor", atakuje = true } })
+  tyknij(0.45)                      -- PONOWNIE: 0,3 s; puls z GMCP bylby dopiero po 0,6 s
+  ok(wyslanoKiedys(E.KOMENDA_ATAKU), "atak w trakcie czekania -> walka od razu (linia 'atakuje cie!')")
+  tyknij(0.6)
+  linia("Atakujesz wlochatego zwinnego gobora.")
+  zabij("wlochaty zwinny gobor")
+  tyknij(6.0)
+  -- zapowiedz zasadzki w trakcie czekania -> czekamy na nia, jak w Morii
+  wyczysc()
+  rowne(E.stan.faza, "odrodzenie", "[znowu czekanie]")
+  linia("Z ciemnych korytarzy Khazad-Dum dobywa sie ciezki tupot stop.")
+  rowne(E.stan.faza, "czekam", "zapowiedz zasadzki w trakcie czekania -> czekam na nia (faza 'czekam')")
+  -- po odstepie lokacje wracaja do gry: nowa runda
+  wyczysc()
+  zegar = zegar + 6 * 60
+  tyknij(E.ZASADZKA_S + 61)
+  ok(wyslanoKiedys("w"), "po odstepie: nowa runda - idzie do K1")
+  ok(tekstEkranu():find("runda", 1, true) ~= nil, "  ...i mowi o rundzie")
+  L.zatrzymaj("koniec", true)
+  E.ustaw("odstep", 0)
+  odswiezUstawienia("auto")
+end
+
 -- ===========================================================================
 -- Podsumowanie
 -- ===========================================================================

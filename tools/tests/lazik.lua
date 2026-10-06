@@ -425,6 +425,27 @@ ok(not L.stan.aktywny, "  na starcie: stop")
 ok(tekstEkranu():find("jestem na miejscu", 1, true) ~= nil, "  komunikat: jestem na miejscu")
 
 -- ===========================================================================
+print("\n-- start po SKONCZONYM przebiegu = nowy przebieg (zgloszenie 05.10.2026) --")
+-- ===========================================================================
+-- Log 2026-10-04#07-14-31: po "przeszukalem wszystko" gracz osiem razy pod rzad
+-- wpisal "lazik exp start" i osiem razy dostal "wznawiam z: ..." oraz w tej
+-- samej sekundzie "stop - przeszukalem wszystko". Skonczony przebieg mial
+-- odwiedzone wszystkie lokacje, a wznowienie je zachowywalo.
+ok(L.stan.skonczony == true, "po 'przeszukalem wszystko' przebieg jest skonczony ('lazik wroc' tego nie zdejmuje)")
+ok(next(L.stan.odwiedzone) ~= nil and L.stan.odwiedzone["A"], "  ...a A jest odwiedzone (dawniej = wznowienie)")
+wyczysc()
+ok(L.start(), "lazik start na starcie skonczonego przebiegu")
+ok(tekstEkranu():find("start z", 1, true) ~= nil and tekstEkranu():find("wznawiam", 1, true) == nil,
+   "  'start', nie 'wznawiam'")
+ok(tekstEkranu():find("poprzednie przejscie bylo skonczone", 1, true) ~= nil, "  mowi, ze zaczyna od nowa")
+ok(L.stan.aktywny and next(L.stan.odwiedzone) == nil, "  nowy przebieg: nic jeszcze nie odwiedzone")
+ok(L.stan.skonczony == nil, "  znacznik zdjety")
+tyknij(0.5)
+rowne(ostatnie(), "szukaj ziol", "  i naprawde rusza: szuka w A od nowa, zamiast stanac")
+L.zatrzymaj("koniec testu", true)
+ok(L.stan.skonczony == nil, "  zwykly stop NIE oznacza przebiegu jako skonczonego")
+
+-- ===========================================================================
 print("\n-- zapomnij + nowy przebieg; odmowa ruchu; watchdog; zajety --")
 -- ===========================================================================
 L.zapomnij()
@@ -637,6 +658,23 @@ L.stop()
 wejdz("D"); wyczysc(); L.start()
 ok(L.stan.start.id == "D" and next(L.stan.odwiedzone) == nil, "  start z obcego miejsca = nowy przebieg (start D)")
 L.stop()
+-- Lokacja odwiedzona, ale w INNYM obszarze niz start starego przebiegu - przy
+-- zamku na obszar to nowy przebieg. Log 2026-10-05#17-48-17: wznowienie ze
+-- starym startem (Moria, Miasto01) dawalo "tu nie ma czego szukac (inny
+-- obszar: Moria, Kopalnia01)" i lazik nie ruszal wcale.
+L.komenda("obszar wl")
+L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
+szukanie(nil); tyknij(0.5); szukanie(nil); tyknij(0.5)
+ok(L.stan.odwiedzone["A"], "  A przeszukane w przebiegu ze startem w obszarze Las")
+L.stop()
+swiat["A"].opcje.obszar = "Gory"   -- ta sama lokacja, w GMCP juz inny obszar
+wejdz("A"); wyczysc(); L.start()
+ok(L.stan.aktywny and L.stan.start.obszar == "Gory" and next(L.stan.odwiedzone) == nil,
+   "  odwiedzona lokacja z innego obszaru -> nowy przebieg (obszar startu: Gory)")
+ok(tekstEkranu():find("inny obszar", 1, true) == nil, "  bez odmowy 'tu nie ma czego szukac (inny obszar)'")
+L.stop()
+swiat["A"].opcje.obszar = nil
+L.komenda("obszar wyl")
 -- malo zdrowia
 L.zapomnij(); wejdz("A"); wyczysc(); L.start(); tyknij(0.5)
 witalne(3, 9)

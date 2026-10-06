@@ -306,6 +306,7 @@ local function nowyStan()
     start = nil,          -- { id, nazwa, obszar }
     ostatniKierunek = nil, -- ktorym kierunkiem weszlismy do biezacej lokacji
     odwiedzone = {},      -- id -> true: przeszukane (albo pominiete) w tym przebiegu
+    skonczony = nil,      -- true: przebieg zakonczyl "przeszukalem wszystko" - start = NOWY przebieg
     szukanie = { znaleziska = 0, pudla = 0, proby = 0, przyjete = false, powtorzen = 0, komenda = "" },
     ruch = nil,           -- { kierunek, zId, powrot, cel, powtorzen }
     trasa = nil,          -- lista kierunkow do przejscia (lazik wroc)
@@ -1459,7 +1460,13 @@ function L.wybierz()
   end
   -- nic niezbadanego: tryb moze zdecydowac inaczej (expowisko: nowa runda po respawnie)
   if L.tryb and L.tryb.wyczerpane and L.tryb.wyczerpane() then return true end
-  return L.zatrzymaj(string.format("przeszukalem wszystko w zasiegu: lokacji %d, znalezisk %d - 'lazik wroc' zaprowadzi na start",
+  -- Przebieg SKONCZONY: nastepny start zaczyna nowy, zamiast go wznawiac (patrz
+  -- L.start). Log 2026-10-04#07-14-31: po "przeszukalem wszystko" gracz osiem
+  -- razy pod rzad wpisal "lazik exp start", a lazik za kazdym razem "wznawial"
+  -- skonczone przejscie i w tej samej sekundzie stawal znowu.
+  S.skonczony = true
+  return L.zatrzymaj(string.format("przeszukalem wszystko w zasiegu: lokacji %d, znalezisk %d - 'lazik wroc' zaprowadzi na start,"
+                                   .. " start = nowe przejscie",
                                    L.licznik.lokacji, L.licznik.znalezisk), true)
 end
 
@@ -2031,8 +2038,19 @@ function L.start(kierunek, tryb)
   end
   -- Wznowienie (ten sam przebieg: co przeszukane, punkt startu) tylko z miejsca
   -- zatrzymania albo z lokacji juz przeszukanej; z obcego miejsca = nowy przebieg.
-  local wznowienie = S.start ~= nil and next(S.odwiedzone) ~= nil
+  -- Nigdy po "przeszukalem wszystko" (S.skonczony): wznowiony skonczony przebieg
+  -- staje w tej samej sekundzie - i tak w kolko, za kazdym "lazik exp start".
+  -- Nigdy tez z innego obszaru, gdy trzymamy sie obszaru startu: stary start
+  -- uznalby te lokacje za "nie teren" i nie ruszylibysmy wcale (log
+  -- 2026-10-05#17-48-17: "tu nie ma czego szukac (inny obszar: Moria, Kopalnia01)").
+  local skonczony = S.skonczony == true
+  local wznowienie = S.start ~= nil and next(S.odwiedzone) ~= nil and not skonczony
                      and (S.zatrzymanyW == S.tutaj.id or S.odwiedzone[S.tutaj.id] == true)
+  if wznowienie and L.u("obszar") and (S.start.obszar or "") ~= "" and (S.tutaj.obszar or "") ~= ""
+     and S.tutaj.obszar ~= S.start.obszar then
+    wznowienie = false
+  end
+  S.skonczony = nil
   if not wznowienie then
     S.start = { id = S.tutaj.id, nazwa = S.tutaj.nazwa, obszar = S.tutaj.obszar }
     S.odwiedzone = {}
@@ -2064,6 +2082,7 @@ function L.start(kierunek, tryb)
   end
   info((wznowienie and "wznawiam" or "start") .. " z: " .. (S.tutaj.nazwa ~= "" and S.tutaj.nazwa or S.tutaj.id)
        .. opisTrybu
+       .. (skonczony and "  - poprzednie przejscie bylo skonczone, zaczynam od nowa" or "")
        .. (powod and ("  UWAGA: tu nie szukam - " .. powod) or "") .. ostrz)
   ustawFaze("przybycie")
   L.zaplanuj("krok", L.ODSTEP_S, L.naMiejscu)
@@ -2099,7 +2118,7 @@ function L.zapomnij()
   local S = L.stan
   local byl = S.aktywny
   L.zatrzymaj("zapominam przebieg", true)
-  S.start, S.odwiedzone = nil, {}
+  S.start, S.odwiedzone, S.skonczony = nil, {}, nil
   info("pamiec przebiegu wyczyszczona (mapa zostaje); 'lazik start' zaczyna od nowa")
   return byl
 end

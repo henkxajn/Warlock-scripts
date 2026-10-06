@@ -159,6 +159,12 @@ return {
   -- czyta linie i zmienia jej kolor. W grze: "wl alarmy".
   "alarmy.lua",
 
+  -- Pekla Twoja bron ("<nazwa> peka!!!", bez "dzierzona przez"): WYSYLA
+  -- "odloz zlamane bronie", "wez miecz z plecaka", "dobadz miecza" i mowi,
+  -- jak poszlo (glosno, gdy w plecaku nie ma zapasu). Alarm "pekniecie"
+  -- wtedy tylko koloruje linie. W grze: "bron", "bron wl|wyl".
+  "bron.lua",
+
   -- Kolory linii walki: JEDEN malarz na linie. Barwa mowi kto kogo (cztery
   -- osie), jasnosc - jak mocno (0-9 na wspolnej skali). Przy ladowaniu wygasza
   -- kolorowanie walki z paczki warlock_scripts (foldery bez_obrazen,

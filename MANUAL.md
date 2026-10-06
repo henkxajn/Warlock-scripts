@@ -289,6 +289,64 @@ komendą, np. `wl alarmy agro`. Najczęstszy jest właśnie `agro` (66 razy
 w sesji z 11.09); reszta odzywa się od raz do kilkudziesięciu razy.
 Wyłączenie obowiązuje do najbliższego `reload`.
 
+### Pęknięta broń — sam bierze zapasowy miecz (5.10.2026)
+
+Zgłoszenie: *„dodaj opcję, że jak gra wychwyci, że miecz pęka, to daje
+komendę »odłóż miecz«, »weź miecz z plecaka«, »dobądź miecza«"*.
+
+Od 26.09 do 5.10 Twoja broń pękła **pięć razy** i za każdym razem walczyłeś
+dalej bez niej. Linia o pęknięciu ginie w lawinie ciosów, a alarm jej nie
+łapał (szukał „Twoj … peka", a gra pisze samą nazwę broni):
+
+| kiedy | co pękło | ile walczyłeś bez niej |
+|---|---|---|
+| 30.09 | kunsztowny zielonkawy espadon | 261 ciosów **pięściami i łokciami**, 13 zabitych |
+| 2.10 | lodowate błyszczące ostrze | 60 zabitych jedną bronią |
+| 4.10 | długi lśniący miecz | 98 zabitych jedną bronią (zauważone dopiero przy `i`) |
+| 4.10 | lodowate błyszczące ostrze | zapasu w plecaku już nie było |
+
+Teraz, gdy gra napisze `Dlugi lsniacy miecz otoczony wyrazna czarna poswiata
+peka!!!`, zestaw od razu wysyła:
+
+```
+odloz zlamane bronie
+wez miecz z plecaka
+dobadz miecza
+```
+
+i po odpowiedziach gry mówi jednym wierszem, jak poszło:
+`(bron) wymieniony: pekl Dlugi lsniacy miecz … -> w prawej rece: dlugi lsniacy miecz …`.
+Gdy w plecaku nie ma zapasu — czerwone **`(!) … w plecaku nie ma zapasowego
+miecza`**.
+
+**Dlaczego `odloz zlamane bronie`, a nie `odloz miecz`.** „Miecz" to w grze
+nazwa całej klasy broni. 30.09 na `wez miecz z plecaka` gra dała Ci
+**lodowate ostrze**, a 14.09 `odloz miecz` odłożyło miecz trzymany w ręce.
+Gdy pęka ostrze (3 razy z 5), a w drugiej ręce masz cały miecz, `odloz miecz`
+położyłoby na ziemi **ten dobry**. `odloz zlamane bronie` to Twoja własna
+komenda z 30.09 — gra odkłada nią tylko złamane. Dwie pozostałe komendy są
+dokładnie Twoje. `wez miecz z plecaka` bierze też ostrze albo espadon,
+a `dobadz miecza` dobywa właśnie wziętego, bo gra stawia go na początku
+ekwipunku.
+
+- **Broń najemnika** (`Czarna ciezka szabla dzierzona przez Gorzoma peka!!!`)
+  — nic nie wysyła, tylko alarm (czerwona linia i „BRON PEKLA").
+- **Broń moba** (`Miecz dzierzony przez goblina peka!!!`) — nic, nawet
+  alarmu: to dobra wiadomość, nie zagrożenie.
+- **Trzymaj zapasowy miecz w plecaku** — bez niego wymiana tylko odkłada
+  złamany.
+
+| komenda | co robi |
+|---|---|
+| `bron` | karta: co robię, gdy pęknie, i co pękło w tej sesji |
+| `bron wyl` | wyłącza wymianę — zostaje sam alarm, jak dawniej |
+| `bron wl` | włącza z powrotem (domyślnie **włączona**) |
+
+**Czego nie sprawdziłem w grze:** całej sekwencji naraz. Każda z trzech
+komend działała u Ciebie osobno (logi 14.09, 30.09, 4.10), ale nigdy nie
+poszły w jednej chwili, zaraz po pęknięciu. Jeśli wiersz `(bron)` powie coś
+dziwnego — wklej mi kawałek logu od linii `… peka!!!`.
+
 ### Kolory walki — kto kogo i jak mocno
 
 Od 27.09.2026 linie walki koloruje **jeden** skrypt, a nie cztery naraz.
@@ -1175,7 +1233,7 @@ ma drugą drogę: wyjście nazwane `brzeg` w wyjściach z GMCP.
 | komenda | co robi |
 |---|---|
 | `lazik` | karta: gdzie jest, co zrobi, które wyjścia jeszcze do sprawdzenia, liczniki przebiegu, ustawienia |
-| `lazik start` | rusza stąd (najpierw szuka tu). Po `lazik stop` albo po zatrzymaniu (mało zdrowia, śmierć najemnika, Twój ruch) — **wznawia** ten sam przebieg (pamięta, co przeszukał), jeśli stoisz tam, gdzie stanął, albo w lokacji już przeszukanej; z obcego miejsca zaczyna nowy |
+| `lazik start` | rusza stąd (najpierw szuka tu). Po `lazik stop` albo po zatrzymaniu (mało zdrowia, śmierć najemnika, Twój ruch) — **wznawia** ten sam przebieg (pamięta, co przeszukał), jeśli stoisz tam, gdzie stanął, albo w lokacji już przeszukanej; z obcego miejsca zaczyna nowy. Po „przeszukałem wszystko" (i z innego obszaru niż start) — **zawsze nowy przebieg** (od 5.10.2026; wcześniej wznawiał skończony i od razu stawał) |
 | `lazik start [kierunek]` | jak wyżej, ale pierwszy krok w podanym kierunku (np. `lazik start n`) |
 | `lazik stop` / **F9** | zatrzymuje. Jeśli gra jeszcze szuka, wynik i tak przyjdzie — łazik już na niego nie zareaguje |
 | `lazik wroc` | najkrótsza znana droga na miejsce startu (bez szukania po drodze) |
@@ -1307,7 +1365,9 @@ w kółko. Szczegóły — razem z maną i odwrotem — niżej. Wyłączasz prze
 
 **Kółko po odrodzeniu.** Po obejściu całego expowiska wraca do lokacji
 wyczyszczonych ponad 8 minut temu i zaczyna nową rundę — bez końca, dopóki
-nie wciśniesz F9. `lazik exp odstep 0` = jedno przejście i koniec.
+nie wciśniesz F9. `lazik exp odstep 0` = jedno przejście i koniec (ramka
+„EXP - KONIEC PRZEJŚCIA"; F10 zaczyna wtedy nowe przejście). Szczegóły
+i to, co się zmieniło 5.10.2026 — niżej, „Koniec przejścia".
 
 **Łupu nie zbiera** — robi to Twój własny trigger z profilu („kosztownosci":
 `wez kosztownosci z ciala;wloz monety do plecaka;…;/zsk`, 1084 razy w logach).
@@ -1329,6 +1389,7 @@ przerywa czar.
 | `lazik exp lecz [0..13]` | kondycja najemnika, przy której leczysz go `/mlekn` (domyślnie **11** = dwie kreski, `0` = nie lecz) |
 | `lazik exp leczmnie [0..13]` | to samo dla siebie (`/mlek`; domyślnie wyłączone) |
 | `lazik exp wsparcie wl\|wyl` | po każdym nowym celu wysyłaj `/nw` (`narozkaz wesprzyj`), żeby najemnik bił to samo. Domyślnie **wyl** |
+| `lazik exp wesprzyj [s]` \| `wl` \| `wyl` | odwrotnie: **Ty** wspierasz najemnika. Gdy Twój cel ucieknie albo przez 10 s nie wyprowadzisz ciosu, łazik wysyła `wesprzyj najemnika` (szczegóły niżej). Domyślnie **10 s**; `0` albo `wyl` = nie wysyłaj; samo `lazik exp wesprzyj` mówi, co ustawione |
 | `lazik exp progi [walka] [stop]` | kondycja, od której zaczynasz walkę, i ta, przy której stop (domyślnie `10 5`) |
 | `lazik exp odstep [min]` | po ilu minutach wracać do wyczyszczonej lokacji (domyślnie 8, `0` = jedno przejście) |
 | `lazik exp zasieg [n]` | nie dalej niż n kroków od startu (`0` = bez limitu) |
@@ -1758,7 +1819,122 @@ zaatakuje, kiedy łazik czeka na zdrowie — bije się, bo walka i tak trwa.
 **Pierwszy przebieg zrób krótko i przy klawiaturze.** Najlepiej w obozie
 goborów: `lazik exp odstep 0` (jedno przejście), `lazik exp zasieg 3`
 (trzy lokacje od startu), i patrz na ekran. Potem `wl exp` — powie, co
-widział i co zrobił.
+widział i co zrobił. **Po teście wróć do `lazik exp odstep 8` i `lazik exp
+zasieg 0`** — z „jednym przejściem" łazik po obejściu expowiska staje, choć
+moby się odradzają (tak było u Ciebie od 26.09 do 5.10.2026: patrz „Koniec
+przejścia").
+
+#### Gdy przestajesz bić — `wesprzyj najemnika` (3.10.2026)
+
+Zgłoszenie: *„czasami, a nawet często, ja nie atakuję wrogów — łazik powinien
+profilaktycznie raz na jakiś czas wysyłać podczas walki `wesprzyj
+najemnika`"*.
+
+Przejrzałem wszystkie walki łazika (18 logów, 847 walk) linia po linii.
+Normalnie bijesz gęsto — kolejny Twój cios co ok. 2 s, prawie nigdy przerwa
+dłuższa niż 8 s. Ale są odcinki, w których przez minutę, dwie, a raz przez
+**dziesięć** minut nie pada ani jeden Twój cios, a Gorzom bije się sam.
+Prawie zawsze (93 % tego czasu) zaczynają się tak samo — log z 3.10.2026:
+
+```
+Przebiegly wychudzony hobgoblin uciekl ci.
+Przebiegly wychudzony hobgoblin w panice wybiega na polnoc.
+Gorzom koncentruje sie na walce z jednookim chudym hobgoblinem.
+... i dalej już tylko Gorzom ...
+```
+
+**Ucieka Twój cel.** Gdy go zabijesz, gra sama daje Ci następnego
+(„Koncentrujesz sie na walce z…"). Gdy **ucieknie** — nie. Pozostałe
+hobgobliny biją Gorzoma (stoisz za nim), więc nikt Cię nie zaczepia,
+a `gzabij wszystkich` nic nie da — drużyna walczy już ze wszystkimi, gra
+odpowiada tylko „Chcesz zaatakowac Gorzoma?!?!". 3.10.2026 trzy razy
+skończyło się to stopem „walka trwa 10 min".
+
+Teraz łazik:
+
+- **zaraz po ucieczce Twojego celu** (`X uciekl ci.` albo `Twoj cel zniknal z
+  pola widzenia.`) wysyła `wesprzyj najemnika` — chyba że w tej samej chwili
+  gra sama dała Ci nowy cel albo już bijesz kogoś innego. Gdy gra nie
+  odpowie, ponawia najwyżej trzy razy;
+- **profilaktycznie**: gdy przez 10 s nie wyprowadzisz żadnego ciosu, wysyła
+  `wesprzyj najemnika` — i potem nie częściej niż co 10 s. To na rzadkie
+  przypadki (np. Gorzom dobił Twój cel, a nowego gra nie dała);
+- **nie wysyła na ślepo, gdy bijesz** — w środku walki gra odpowiedziałaby
+  tylko „Juz walczysz z…" albo „Spokojnie... walka dopiero sie zaczela"
+  (tak odpowiada Gorzom na Twoje `/nw`, sprawdziłem w logach);
+- **nie wysyła solo**, poza walką (odwrót, leczenie, zbieranie łupu) i gdy
+  uciekł ostatni wróg.
+
+Na ekranie zobaczysz jedną przygaszoną linię, np. `(exp) moj cel uciekl -
+wesprzyj najemnika`, a zaraz potem odpowiedź gry — powinna brzmieć
+`Wspierasz Gorzoma w walce z …`. Licznik jest w `wl exp` (wiersz
+„wesprzyj": ile ucieczek, ile wysłanych, ile przyjętych).
+
+| komenda | co robi |
+|---|---|
+| `lazik exp wesprzyj` | mówi, co ustawione |
+| `lazik exp wesprzyj 15` | po 15 s bez ciosu (najmniej 5 s — krócej wysyłałby w środku zwykłej walki) |
+| `lazik exp wesprzyj wyl` / `0` | nie wysyłaj wcale |
+| `lazik exp wesprzyj wl` | z powrotem 10 s |
+
+**Sprawdzone w grze (logi 4–5.10.2026):** gra odpowiada dokładnie tak, jak
+oczekiwałem — raz `Wspierasz Gorzoma w walce z …`, a 17 razy `Juz walczysz
+z …`. To drugie znaczy, że wsparcie było niepotrzebne: w tych logach żaden
+Twój cel nie uciekł, a „10 s bez ciosu" wypadało zwykle wtedy, gdy rzucałeś
+lancę (w skupieniu modlitwy nie tniesz mieczami). Szkody z tego nie ma —
+jedna zbędna komenda — ale da się to wyciszyć, gdyby przeszkadzało.
+
+#### Koniec przejścia — łazik staje, choć moby się odradzają (5.10.2026)
+
+Zgłoszenie: *„zdarza mu się chodzić długo po Morii i wszystko działa
+idealnie, a potem on staje, bo wszystko uważa, że wybił. Ale nowe NPC się
+pojawiają, a on stoi i nie rusza się już"*.
+
+Przejrzałem logi z 3–5.10.2026. Wszystko działało, dopóki łazik nie obszedł
+**całego** obszaru (w Morii 184–207 lokacji, ok. 4 godziny). Wtedy
+`(lazik) stop - przeszukalem wszystko w zasiegu`. Złożyły się na to dwie
+rzeczy:
+
+1. **Miałeś ustawione „jedno przejście"** (`lazik exp odstep 0` — widać to
+   w linii startu: `jedno przejscie]`). Zostało z mojej rady na pierwszy,
+   próbny przebieg (26.09). Przy jednym przejściu łazik po obejściu
+   wszystkiego ma stanąć — i stawał, a moby w tym czasie się odradzały.
+2. **Nie dało się go ruszyć z powrotem.** `lazik exp start` / F10
+   „wznawiał" skończone przejście (`(lazik) wznawiam z: …`) i w tej samej
+   sekundzie stawał znowu. 4.10 rano próbowałeś tak osiem razy pod rząd
+   (i `lazik odstep`), wieczorem jeszcze `lazik exp runda` i `lazik exp
+   reset`. Ruszał dopiero po `lazik start` (zielarskim, który przypadkiem
+   kasował pamięć przejścia) albo w innej części Morii. To był błąd w łaziku.
+
+**Co się zmieniło:**
+
+- Po „przeszukałem wszystko" **F10 zawsze zaczyna nowe przejście**
+  (`(lazik) start z: … - poprzednie przejscie bylo skonczone, zaczynam od
+  nowa`). To samo dotyczy łazika zielarskiego.
+- Start w **innym obszarze** niż poprzednie przejście też jest zawsze nowym
+  przejściem. 5.10 łazik odpowiedział `tu nie ma czego szukac (inny obszar:
+  Moria, Kopalnia01)`, bo trzymał się startu z Miasta.
+- Koniec jednego przejścia to teraz **ramka**, a nie cicha zielona linia:
+
+  ```
+    /\/\/\  EXP - KONIEC PRZEJSCIA  /\/\/\
+          obszedlem cale expowisko: 184 lokacji, zabitych 402
+          ustawione jest JEDNO PRZEJSCIE (lazik exp odstep 0) - dlatego staje
+          chodzenie w kolko, z biciem tego, co sie odrodzi:  lazik exp odstep 8
+          nowe przejscie od zaraz:  F10 albo lazik exp start
+  ```
+- **Czekanie na odrodzenie pilnuje lokacji, w której stoisz.** Przy
+  `odstep 8` łazik po obejściu wszystkiego idzie od razu na drugą rundę do
+  lokacji wyczyszczonych ponad 8 minut temu. Gdy wszystko jest świeżo czyste
+  (małe expowisko), czeka — ale już nie bezczynnie przez minutę. Gdy
+  ktoś stanie w Twojej lokacji, bije od razu (a najpóźniej po 10 s).
+  Tak samo, gdy ktoś Cię zaatakuje albo gra zapowie zasadzkę („gluchy
+  tupot…"). Dawniej przez tę minutę bili Was, a moduł nie leczył Gorzoma.
+
+**Co masz zrobić:** wpisz raz `lazik exp odstep 8`. Od tej chwili łazik chodzi
+w kółko, aż wciśniesz F9. Linia startu powie wtedy `runda co 8 min` zamiast
+`jedno przejscie`.
+
 
 ## 6. Kiedy coś nie działa
 
