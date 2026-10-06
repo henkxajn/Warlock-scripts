@@ -142,6 +142,16 @@ gramatyczne muszą łapać wzorce.
   z czymś, co dawno nie działa. Lek: `python tools/odswiez_kolizje.py`
   (podgląd) i `... zapisz`. Liczy **skuteczną** aktywność: element × wszystkie
   foldery nad nim, bo Mudlet nie wchodzi do wnętrza wyłączonego folderu.
+- **Testy nie widzą części kolizji.** `zaslepka_rex.lua` nie umie ocenić wielu
+  wzorców starego zestawu (np. `|` w grupie przechwytującej) i odpowiada „nie
+  umiem” — a `findConflicts` traktuje to jak brak kolizji. Test przechodzi,
+  a w Mudlecie (pełne PCRE) trigger **nie-obserwator** zostaje odbity.
+  Złapane 06.10.2026 przy `modules/medrzec.lua`: **każdą** linię `X mowi: …`
+  łapie aktywny `/warlock_scripts/warlock/Mowienie/mowa/mowienie` (przepisuje
+  mowę do okna rozmów), więc na mowie NPC może siedzieć tylko obserwator.
+  Akcję (np. stop łazika) przypnij do linii obok, której nikt nie łapie.
+  Próbkę każdego nie-obserwatora sprawdź **pythonowym `re`** na
+  `modules/legacy/conflicts.lua`, zanim uwierzysz zielonemu testowi.
 - **`modules/legacy/manifest.lua` ma domyślnie wszystko wyłączone.** Nie zmieniaj
   tego bez wyraźnej decyzji użytkownika — jego profil Mudleta nadal ma te
   elementy zainstalowane i włączenie ich zdublowałoby wszystko
@@ -317,6 +327,7 @@ gramatyczne muszą łapać wzorce.
 | `/om` / `lowiectwo mnoga [czesc] = [forma]` | **odkładanie części ciała** (`modules/lowiectwo.lua`): komenda gry `odloz` na każdy rodzaj, **bez chowania do pojemnika** (zgłoszenie 29.09.2026 — pierwsza wersja robiła `wloz … do sakwy` i była błędem; wklejony alias `/sak` był tylko źródłem NAZW). Lista liczona z `L.CZESCI`, więc nowa część wchodzi sama; formy mnogie w `L.MNOGA` — **reguły nie ma**: `ucho→uszy`, `oko→oczy`, `kiel→kly`, `zab→zeby`, potwierdzone własnymi komendami gracza z logów (`odloz czaszki`, `odloz kly`, `odloz miesa`). Brak znanej formy = głośne ostrzeżenie, nie ciche pudło |
 | `wl lowiectwo` | stan łowiectwa: epoka umiejętności, oprawianie w toku, liczniki sesji, uśpione triggery profilu |
 | `bron` / `bron wl\|wyl` | **pęknięta broń** (`modules/bron.lua`, 05.10.2026): na `<Nazwa broni> peka!!!` **bez** `dzierzon[ay] przez X` (tak gra mówi wyłącznie o TWOJEJ broni: 5× w 68 logach; najemnik 3×, mob 3× mają „dzierzona przez") wysyła `odloz zlamane bronie`, `wez miecz z plecaka`, `dobadz miecza` i po odpowiedziach gry (`Odkladasz …zlaman…`, `Bierzesz … z otwartego … plecaka.`, każda linia z „dobywasz", `Juz dzierzysz`, `Dobadz czego?`, `Nie masz wolnej reki…`; bez odpowiedzi — po `B.CZEKAJ_S` 5 s) mówi jednym wierszem: wymieniony / **BRAK zapasu** / wzięty, ale nie dobyty. Gracz prosił o `odloz miecz` — **celowo NIE**: „miecz" to klasa broni (`wez miecz z plecaka` → „Bierzesz lodowate OSTRZE", 30.09), a `odloz miecz` odkładało miecz trzymany (14.09), więc przy pękniętym ostrzu (3 z 5) położyłoby cały miecz z drugiej ręki; `odloz zlamane bronie` to komenda gracza z 30.09 i bierze tylko złamane. `dobadz miecza` dobywa wziętego, bo wzięty przedmiot jest pierwszy w ekwipunku. Tarcza (`B.NIE_BRON`) nie uruchamia wymiany; „Dobywasz swej szabli." w oknie rozkazu to najemnik (bramka); druga broń pęknięta w trakcie = druga runda po podsumowaniu. Alarm `pekniecie` (`alarmy.lua`) łapie teraz Twoją broń i najemnika, moba **nie** (lookahead), a krzyk milknie, gdy wymianę robi ten moduł (`przejmuje = "bron"` → `B.przejmie(linia)`). Ustawienie w `Database_wlbron.db` |
+| `medrzec` / `medrzec test` / `medrzec cisza` | **test antybotowy** (`modules/medrzec.lua`, 06.10.2026): gra przenosi postać do `Posrod mgiel.` z `Tajemniczy surowy medrzec` (3 wizyty w logach: 14.09 i 21.09 zdane, **06.10 02:47:56 oblany** — lazik exp w Morii, gracz spał → kula u nogi `Do twej nogi przyczepiona jest ogromna zelazna kula na lancuchu.`, zmierzone ~1/3 mniej expa za zabicie: 10,4 → 15,9 zabić na postęp). Moduł **nic nie wysyła i nie odpowiada** (to obejście antybota — nie proponować): ramka ze ściągawką (`popros medrca o pytanie`, odpowiedź **tylko** `wypowiedz <odp>`, 3 dobre = zdane), `playSoundFile` (`C:/Windows/Media/Alarm01.wav`, głośność 100) **co 30 s do pierwszego pytania** (`… Pamietaj ze musisz wypowiedziec odpowiedz.`), `showNotification` co 2 min, `alert()` (miga do wejścia w okno), najwyżej 20 min; `lazik` (zwykły i exp) staje przez `L.zatrzymaj`. **Stop łazika tylko na linii `Tajemniczy surowy medrzec.`** — powitanie i każde `… medrzec mowi: …` łapie aktywny trigger paczki `Mowienie/mowa/mowienie`, więc te triggery są obserwatorami (patrz „Testy nie widzą części kolizji”). W teście `Mowisz:` / `Mozesz odpowiedziec tylko wtedy…` → podpowiedź „to się nie liczy — wypowiedz”. Wynik: `Pomyslnie przesz…` / `Nie udalo ci sie zdac tej proby` |
 | `kronika` / `kronika sesja` / `kronika wyczysc` | **kronika ran**: per część ciała ile ciosów przeszło, ile stanęło i na czym; parowania wg jakości (przysłówek gry: zgrabnie … niemrawo); rada wg wiki (`Database_wlkronika.db`, zapis buforowany co 30 s) |
 | `wl zbrojmistrz` | stan zbrojmistrza: co pamięta z `i`, liczniki kroniki, ile razy odezwał się po `ocen` |
 | `lua <kod>` | wykonuje kod Lua (alias Mudleta, np. `lua wl.cleanup()`) |
@@ -435,6 +446,11 @@ lua5.1 tools/tests/bron.lua              # 78 asercji: PEKNIETA BRON (05.10) na 
                                          #   wymieniony / BRAK zapasu / niedobyty / po 5 s, bron najemnika i moba = nic (mob nawet bez alarmu),
                                          #   bron magiczna ('Kiedy dobywasz ...'), 'Wydobywasz' to nie dobycie, bramka najemnika, dwie bronie
                                          #   naraz = dwie rundy, tarcza bez wymiany, 'bron wyl' = sam alarm (krzyk wraca), trwalosc, karta
+lua5.1 tools/tests/medrzec.lua           # 103 asercje: TEST ANTYBOTOWY (06.10) na liniach z trzech wizyt (14.09 zdany z pomylkami,
+                                         #   21.09 zdany, 06.10 oblany): alarm raz na wizyte (spis obecnych + powitanie), lazik staje
+                                         #   (tylko na 'Tajemniczy surowy medrzec.'), dzwiek co 30 s do pierwszego pytania, dymek co 2 min,
+                                         #   'Mowisz:' / 'Mozesz odpowiedziec tylko wtedy' -> podpowiedz 'wypowiedz', ZDANE / OBLANE,
+                                         #   20 min bez odzewu, cisza, test, karta, kontrakty playSoundFile/showNotification/alert, ZERO send
 lua5.1 tools/tests/smoke.lua [katalog]   # pełne załadowanie x3, brak duplikatów
 luac5.1 -p <plik.lua>                    # sama składnia
 python tools/migrate.py                  # regeneracja modułów z XML-a
@@ -551,6 +567,13 @@ polskiego +2 h latem. Wiersze `walka`/`rozklad` są kluczowane (klucz = mob,
 rzecz, lokacja) — ich `kiedy` to PIERWSZE wystąpienie w danej lokacji, więc
 jako kotwice bywają mylące; pewne są `ocen` (`przedmioty.kiedy` = ostatnia
 ocena) i zabicia bossów. Zbiór: `tools/tests/logi/kalendarz_obserwacje.txt`.
+**Najlepsza kotwica (06.10.2026): licznik zabić paczki** — `Database_counterlog.db`,
+tabela `counter2_log`, **każde** Twoje zabicie z sekundą (`hour` = czas polski,
+`changed` = UTC); wiersze idą 1:1 z liniami `Zabiles …` w logu (sesja 05–06.10:
+1920/1920, zgodne gatunki). Czas niosą też linie paczki `(skrypty): [dd/mm
+hh:mm:ss] Wlasnie wbiles postepy` i jej tabela postępów (`Aktualny czas`).
+W Morii, gdy nikt nie ginie: linie `Dum... Dum...` co ~42 s, prawie bez
+rozrzutu (21±1 na 15 min). Bazy czytaj `?mode=ro` — Mudlet zwykle chodzi.
 
 Mudlet potrafi zacząć plik logu **później niż połączenie** (14.09: połączenie
 08:51, log od 09:08) i dzielić jedną sesję na kilka plików — nagłówek to czas

@@ -347,6 +347,53 @@ komend działała u Ciebie osobno (logi 14.09, 30.09, 4.10), ale nigdy nie
 poszły w jednej chwili, zaraz po pęknięciu. Jeśli wiersz `(bron)` powie coś
 dziwnego — wklej mi kawałek logu od linii `… peka!!!`.
 
+### Mędrzec — test antybotowy (6.10.2026)
+
+W nocy z 5 na 6 października łazik exp bił hobgobliny w Morii, a Ty spałeś.
+**6.10 o 02:47:56**, zaraz po zabiciu hobgoblina, gra przeniosła Cię do
+lokacji `Posrod mgiel.`, do „Tajemniczego surowego mędrca”. To test, czy przy
+klawiaturze siedzi człowiek. Nikt nie odpowiedział, więc po mniej więcej
+kwadransie mędrzec ogłosił, że test oblany, i odesłał Cię z **kulą u nogi**.
+Ten kwadrans to szacunek z rytmu bębnów Morii — w mgle log nie ma żadnej
+kotwicy czasu. Kula zabiera **około 1/3 expa za każde zabicie**: na jeden
+„postęp” trzeba było 10 zabić przed nią i 16 po niej.
+
+Teraz, gdy w lokacji pojawi się `Tajemniczy surowy medrzec.`, zestaw:
+
+- rysuje dużą ramkę ze ściągawką (niżej),
+- gra dźwięk alarmu (`C:\Windows\Media\Alarm01.wav`, pełna głośność)
+  i powtarza go **co 30 s**, dopóki mędrzec nie zada pierwszego pytania —
+  wtedy wiadomo, że jesteś,
+- pokazuje **dymek Windows** (widać go nawet przy zminimalizowanym Mudlecie)
+  i **miga Mudletem na pasku zadań**, aż do niego wejdziesz,
+- **zatrzymuje łazika** — zwykły i exp. Po teście wznawiasz go sam
+  (`lazik exp start` / F10 albo `lazik start`).
+
+**Odpowiadasz zawsze sam.** Zestaw nic nie wysyła do gry i nie zna odpowiedzi.
+Test sprawdza, czy jesteś przy komputerze, i tak ma zostać.
+
+**Jak zdać** (tak zdałeś 14.09 i 21.09):
+
+1. `popros medrca o pytanie` (działa też `popros o pytanie`).
+2. Odpowiadasz **tylko** komendą `wypowiedz <odpowiedź>`, np. `wypowiedz
+   plaszcz`. Zwykłe mówienie (`'…`) i `odpowiedz …` się **nie liczą** —
+   14.09 próbowałeś obu i zestaw teraz od razu Ci to podpowie.
+3. Trzy dobre odpowiedzi kończą test: `Pomyslnie przeszedles przez probe`.
+   Za złą odpowiedź testu nie przegrywasz — próbuj dalej albo napisz
+   `popros o nowe pytanie`.
+
+| komenda | co robi |
+|---|---|
+| `medrzec` | ściągawka, plik dźwięku, co było w tej sesji |
+| `medrzec test` | **alarm na próbę** — ramka, dźwięk, dymek, miganie; łazik nie staje |
+| `medrzec cisza` | przestań dzwonić (test dalej trwa, wynik i tak zobaczysz) |
+
+**Czego nie sprawdziłem w grze:** dźwięku, dymku i migania — w testach są
+zaślepki. Po `reload` wpisz raz **`medrzec test`**. Jeśli nic nie usłyszysz,
+zestaw powie dlaczego, a jeśli powie, że zagrało — sprawdź głośność Mudleta
+w mikserze Windows. Nie wiem też, na jak długo nałożono kulę: opis o tym
+milczy, a `pomoc` jej nie zna.
+
 ### Kolory walki — kto kogo i jak mocno
 
 Od 27.09.2026 linie walki koloruje **jeden** skrypt, a nie cztery naraz.

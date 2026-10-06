@@ -165,6 +165,14 @@ return {
   -- wtedy tylko koloruje linie. W grze: "bron", "bron wl|wyl".
   "bron.lua",
 
+  -- Test antybotowy: gra przenosi postac do "Tajemniczego surowego medrca"
+  -- i czeka na odpowiedzi (06.10.2026 nikt nie odpowiedzial - kula u nogi).
+  -- Modul NIC nie wysyla i za Ciebie nie odpowiada: rysuje ramke ze
+  -- sciagawka, gra dzwiek co 30 s, pokazuje dymek Windows, miga na pasku
+  -- zadan i zatrzymuje lazika. Stoi PO alarmy.lua (czerwien krytycznych)
+  -- i PO lazik.lua (zatrzymuje go). W grze: "medrzec", "medrzec test".
+  "medrzec.lua",
+
   -- Kolory linii walki: JEDEN malarz na linie. Barwa mowi kto kogo (cztery
   -- osie), jasnosc - jak mocno (0-9 na wspolnej skali). Przy ladowaniu wygasza
   -- kolorowanie walki z paczki warlock_scripts (foldery bez_obrazen,
