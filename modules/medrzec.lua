@@ -202,7 +202,7 @@ end
 -- Ramka ze sciagawka
 -- ===========================================================================
 
-function M.rysujAlarm(proba, lazikStoi)
+function M.rysujAlarm(proba, lazikStoi, gornikStoi, drwalStoi)
   local k = W.kb
   T.naglowek("MEDRZEC", proba and "alarm na probe" or "TEST ANTYBOTOWY - ODPOWIEDZ SAM")
   T.pusta()
@@ -217,6 +217,8 @@ function M.rysujAlarm(proba, lazikStoi)
   T.wiersz("", "zla odpowiedz: probuj dalej albo popros o nowe pytanie")
   T.przegroda()
   if lazikStoi then T.wiersz("lazik", "zatrzymany - po tescie wznow go sam") end
+  if gornikStoi then T.wiersz("gornik", "zatrzymany - po tescie: gornik start") end
+  if drwalStoi then T.wiersz("drwal", "zatrzymany - po tescie: drwal tutaj / drwal start") end
   if proba then
     T.wiersz("dzwiek", M.dzwiek and "jeden raz - tak brzmi alarm" or "BRAK pliku - patrz: medrzec")
   else
@@ -240,8 +242,21 @@ local function zatrzymajLazika()
   return tryb
 end
 
+-- Gornik i drwal (modules/gornik.lua, modules/drwal.lua) pracuja sami tak,
+-- jak lazik chodzi - test zatrzymuje wszystkie.
+local function zatrzymajModul(nazwa)
+  local Gm = rawget(wl, nazwa)
+  if type(Gm) ~= "table" or type(Gm.stan) ~= "table" or not Gm.stan.aktywny then return nil end
+  if type(Gm.zatrzymaj) ~= "function" then return nil end
+  pcall(Gm.zatrzymaj, "medrzec - test antybotowy, odpowiedz sam")
+  return true
+end
+local function zatrzymajGornika() return zatrzymajModul("gornik") end
+local function zatrzymajDrwala() return zatrzymajModul("drwal") end
+
 local function jakWznowic(tryb)
   if tryb == "exp" then return "lazik exp start (F10)" end
+  if tryb == "drwal" then return "drwal start" end
   return "lazik start"
 end
 
@@ -266,6 +281,8 @@ function M.start(zatrzymac)
     if zatrzymac and not S.lazikSprawdzony then
       S.lazikSprawdzony = true
       S.lazik = zatrzymajLazika()
+      S.gornik = zatrzymajGornika()
+      S.drwal = zatrzymajDrwala()
     end
     return false
   end
@@ -277,9 +294,11 @@ function M.start(zatrzymac)
   if zatrzymac then
     S.lazikSprawdzony = true
     S.lazik = zatrzymajLazika()
+    S.gornik = zatrzymajGornika()
+    S.drwal = zatrzymajDrwala()
   end
   if M.dzwiek == nil then M.wybierzDzwiek() end
-  M.rysujAlarm(false, S.lazik ~= nil)
+  M.rysujAlarm(false, S.lazik ~= nil, S.gornik ~= nil, S.drwal ~= nil)
   wolaj("Odpowiedz sam w Mudlecie: " .. M.PROSBA .. ", potem " .. M.ODPOWIEDZ .. ".")
   zaplanuj(M.POWTORZ_S, M.powtorz)
   return true

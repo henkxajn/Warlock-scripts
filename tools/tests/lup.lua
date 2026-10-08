@@ -160,6 +160,21 @@ if zZiemi then
   ok(zZiemi.zrodlo == nil, "zrodla nie znamy - lezalo na ziemi")
 end
 
+-- Wlasny woz (log 2026-10-07#10-32-27, fiz. 1258 i 1365). Zaprzegniety ma
+-- w nazwie kuca - ostatnie slowo frazy to "kuca", nie "wozu". Do 07.10 te
+-- linie szly jako "ziemia" z nazwa wozu i kuca doklejona do nazwy bala.
+local zWozu = wl.lup.linia("Bierzesz drewniany bal z prostego drewnianego wozu zaprzegnietego w wlochatego krepego kuca.")
+ok(zWozu ~= nil, "bal z zaprzegnietego wozu rozpoznany")
+if zWozu then
+  rowne(zWozu.rodzaj, "pojemnik", "woz to wlasny pojemnik (przekladanie), nie ziemia")
+  rowne(zWozu.rzeczy[1], "drewniany bal", "nazwa bala BEZ doklejonego wozu i kuca")
+end
+local zWozu2 = wl.lup.linia("Bierzesz cztery drewniane bale z prostego drewnianego wozu.")
+rowne(zWozu2 and zWozu2.rodzaj, "pojemnik", "niezaprzegniety woz tez (ostatnie slowo 'wozu')")
+-- Scinanie drzewa (log 2026-10-07#10-32-27, fiz. 684): "Bierzesz zamach" to nie lup.
+ok(wl.lup.linia("Bierzesz zamach i z calej sily rabiesz w drzewo, utwierdzajac w nim ostrze stalowego dlugiego oskarda.") == nil,
+   "'Bierzesz zamach ...' przy scinaniu drzewa to nie podniesienie")
+
 ok(wl.lup.linia("Zabiles wyrosnietego pobliznionego goblina.") == nil,
    "komunikat o zabiciu to nie lup")
 ok(wl.lup.linia("Wyprowadzasz ciecie mieczem.") == nil, "linia walki to nie lup")

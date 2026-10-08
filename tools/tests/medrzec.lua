@@ -464,6 +464,46 @@ ok(tekstEkranu():find("TEST TRWA", 1, true) ~= nil, "w trakcie testu karta mowi 
 zero()
 
 -- ===========================================================================
+print("\n-- automatyczny gornik kuje, a gracza nie ma (07.10.2026) --")
+-- ===========================================================================
+-- Gornik na niby: tylko to, czego modul dotyka (stan.aktywny, zatrzymaj).
+local zatrzymanGornik = {}
+wl.gornik = { stan = { aktywny = true }, zatrzymaj = function(powod)
+  zatrzymanGornik[#zatrzymanGornik + 1] = powod
+  wl.gornik.stan.aktywny = false
+  return true
+end }
+lazik(false)
+wyczysc()
+linia(MGLA)
+linia(MEDRZEC)
+rowne(#zatrzymanGornik, 1, "test antybotowy zatrzymuje gornika")
+ok(zatrzymanGornik[1] and zatrzymanGornik[1]:find("medrzec", 1, true) ~= nil, "  ...z powodem 'medrzec'")
+ok(tekstEkranu():find("gornik start", 1, true) ~= nil, "  ...a ramka mowi, jak go wznowic")
+rowne(#zatrzymania, 0, "  lazik nie chodzil - jego nie ruszamy")
+wl.gornik = nil
+zero()
+
+-- ===========================================================================
+print("\n-- automatyczny drwal scina, a gracza nie ma (07.10.2026) --")
+-- ===========================================================================
+local zatrzymanDrwal = {}
+wl.drwal = { stan = { aktywny = true }, zatrzymaj = function(powod)
+  zatrzymanDrwal[#zatrzymanDrwal + 1] = powod
+  wl.drwal.stan.aktywny = false
+  return true
+end }
+lazik(false)
+wyczysc()
+linia(MGLA)
+linia(MEDRZEC)
+rowne(#zatrzymanDrwal, 1, "test antybotowy zatrzymuje drwala")
+ok(zatrzymanDrwal[1] and zatrzymanDrwal[1]:find("medrzec", 1, true) ~= nil, "  ...z powodem 'medrzec'")
+ok(tekstEkranu():find("drwal tutaj / drwal start", 1, true) ~= nil, "  ...a ramka mowi, jak go wznowic")
+wl.drwal = nil
+zero()
+
+-- ===========================================================================
 print("\n-- do gry nic --")
 -- ===========================================================================
 rowne(wyslaneRazem, 0, "przez caly test modul nie wyslal do gry ani jednej komendy")

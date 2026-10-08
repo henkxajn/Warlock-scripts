@@ -234,6 +234,14 @@ ok(type(handlery["gmcp.Room.Glance"]) == "function", "nasluch na gmcp.Room.Glanc
 ok(type(handlery["gmcp.Char.Vitals"]) == "function", "nasluch na gmcp.Char.Vitals")
 ok(aliasy["^lazik$"] ~= nil and aliasy["^lazik (.+)$"] ~= nil and aliasy["^wl lazik$"] ~= nil, "komendy lazik / lazik [...] / wl lazik")
 ok(#klawisze == 1 and klawisze[1].code == 0x01000030 + 8 and klawisze[1].mod == 0, "klawisz F9")
+-- F9 = "stoj" takze dla gornika (modules/gornik.lua, 07.10.2026).
+do
+  local zatrzymany = false
+  wl.gornik = { stan = { aktywny = true }, stop = function() zatrzymany = true; wl.gornik.stan.aktywny = false end }
+  klawisze[1].fn()
+  ok(zatrzymany and not L.stan.aktywny, "F9 przy pracujacym gorniku zatrzymuje gornika (lazik i tak stal)")
+  wl.gornik = nil
+end
 for _, n in ipairs({ "lazik-rozgladasz", "lazik-nic", "lazik-zla-nazwa", "lazik-zajety", "lazik-ruch-nieudany",
                      "lazik-walka", "lazik-najemnik-zgubiony", "lazik-najemnik-dobiegl", "lazik-sloik-pelny",
                      "lazik-zabity", "lazik-zabity-druzyna", "lazik-koniec-walki", "lazik-najemnik-zginal",

@@ -2404,7 +2404,16 @@ wl.komenda{
 local klawisz = {
   path = "/nowe/lazik/klawisz-stop", name = "lazik F9 stop", active = true,
   keyCode = 0x01000030 + 8, keyModifier = 0,
-  code = function() if L.stan.aktywny then L.stop() else info("nie chodze (F9 zatrzymuje lazika)") end end,
+  code = function()
+    -- F9 = "stoj" dla kazdego automatu: gornik i drwal (modules/gornik.lua,
+    -- modules/drwal.lua) tez. Drwal w lesie jedzie lazikiem - jego stop
+    -- zatrzymuje oba.
+    local Gm = rawget(wl, "gornik")
+    if Gm and type(Gm.stan) == "table" and Gm.stan.aktywny then return Gm.stop() end
+    local Dr = rawget(wl, "drwal")
+    if Dr and type(Dr.stan) == "table" and Dr.stan.aktywny then return Dr.stop() end
+    if L.stan.aktywny then L.stop() else info("nie chodze (F9 zatrzymuje lazika, gornika i drwala)") end
+  end,
 }
 if wl.checkConflicts(klawisz) then wl.key(klawisz) end
 

@@ -72,7 +72,9 @@ B.KOMENDY = { "odloz zlamane bronie", "wez miecz z plecaka", "dobadz miecza" }
 B.CZEKAJ_S = 5
 -- Peka, ale to nie bron: tego nie wymieniamy (tylko alarm). Tarcze gra opisuje
 -- tak samo ("... tarcza ...") - w logach jeszcze nie pekla, ale moze.
-B.NIE_BRON = { "tarcz", "pawez", "puklerz" }
+-- Oskard i kilof to narzedzia gornika (modules/gornik.lua, 07.10.2026):
+-- pekniety w kopalni nie ma byc zastapiony mieczem z plecaka.
+B.NIE_BRON = { "tarcz", "pawez", "puklerz", "oskard", "kilof" }
 
 -- ===========================================================================
 -- Ustawienia (trwale)

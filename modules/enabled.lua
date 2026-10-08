@@ -173,6 +173,35 @@ return {
   -- i PO lazik.lua (zatrzymuje go). W grze: "medrzec", "medrzec test".
   "medrzec.lua",
 
+  -- Kuc i woz: zaprzeganie jedna komenda. "kuc zaprzeg" WYSYLA po kolei
+  -- "kzaloz oglowie kucowi", "kprzyczep wodze kucowi", "zaprzegnij kuca do
+  -- wozu" i "wejdz na woz" - kazda dopiero po odpowiedzi gry na poprzednia;
+  -- gdy prowadzisz kuca za wodze, wstawia "kpusc kuca". "kuc prowadz" =
+  -- oglowie, wodze, "kchwyc kuca". Pamieta, gdzie zostawiles woz (GMCP).
+  -- Stoi PO najemnik.lua (bramka: odpowiedzi w oknie rozkazu to najemnik).
+  -- W grze: kuc, kuc zaprzeg, kuc prowadz, kuc pusc, kuc stop.
+  "kuc.lua",
+
+  -- Automatyczny gornik: WYSYLA cykl "wloz rudy do wozu", "wez bale z wozu",
+  -- wejscie do kopalni, droga do sciany, "ustaw bal" x2 + "wsun bal" (podpora),
+  -- "kuj na X" az do "Sciana peka", "wez rudy", powrot - i od nowa. Kazda
+  -- komenda po odpowiedzi gry; w trakcie kucia nic (kazda komenda je przerywa).
+  -- Baza kopaln w Database_wlgornik.db, uczy sie komendy wejscia z Twojego
+  -- recznego wejscia (sysDataSendRequest). Usypia stary skrypt "Gornik" z
+  -- profilu i przejmuje jego /gs. Stoi PO wiedza/lup.lua (listy, liczebniki),
+  -- PO najemnik.lua (bramka) i PO kuc.lua (czy siedzisz na wozie).
+  -- W grze: gornik, gornik start [n], gornik stop (F9), gornik raz, /gs, wl gornik.
+  "gornik.lua",
+
+  -- Automatyczny drwal: WYSYLA "zetnij drzewo", czeka, az drzewo padnie,
+  -- "ociosaj drzewo" do "Nie mozesz juz bardziej obciosac...", "wez bale" +
+  -- "wloz bale do wozu" do pustej ziemi - i nastepne drzewo. "drwal start"
+  -- jedzie potem wozem do nastepnej lokacji lasu jako TRYB lazika ("wejdz na
+  -- woz" przed ruchem, "zejdz z wozu" po). Stoi PO lazik.lua (tryb), PO
+  -- kuc.lua (czy siedzisz na wozie), PO najemnik.lua (bramka) i PO wiedza/lup.lua.
+  -- W grze: drwal, drwal tutaj, drwal start [kierunek], drwal stop (F9), wl drwal.
+  "drwal.lua",
+
   -- Kolory linii walki: JEDEN malarz na linie. Barwa mowi kto kogo (cztery
   -- osie), jasnosc - jak mocno (0-9 na wspolnej skali). Przy ladowaniu wygasza
   -- kolorowanie walki z paczki warlock_scripts (foldery bez_obrazen,

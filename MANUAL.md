@@ -394,6 +394,270 @@ zestaw powie dlaczego, a jeśli powie, że zagrało — sprawdź głośność Mu
 w mikserze Windows. Nie wiem też, na jak długo nałożono kulę: opis o tym
 milczy, a `pomoc` jej nie zna.
 
+### Kuc i wóz — zaprzęganie jedną komendą (7.10.2026)
+
+Prośba: *„zrób mi jakiś sposób na automatyzację zakładania wodzy, ogłowia,
+przyczepiania kuca, zaprzęgania itd."*
+
+7.10 rano w stajni w Ereborze kupiłeś kuca, wodze i ogłowie. Działającej
+kolejności komend szukałeś na próbę: kilkanaście razy gra odpowiedziała
+`Zaloz co?` albo `Erm... Slucham?`, zanim przyjęła pierwszą. Teraz robi to
+jedna komenda:
+
+| komenda | co wysyła do gry, po kolei |
+|---|---|
+| `kuc zaprzeg` | `kzaloz oglowie kucowi` → `kprzyczep wodze kucowi` → `zaprzegnij kuca do wozu` → `wejdz na woz` |
+| `kuc prowadz` | `kzaloz oglowie kucowi` → `kprzyczep wodze kucowi` → `kchwyc kuca` (kuc idzie za Tobą) |
+| `kuc pusc` | `kpusc kuca` |
+| `kuc stop` | przerywa trwającą serię |
+| `kuc` | karta: komendy, stan kuca i wozu, **gdzie zostawiłeś wóz** |
+
+Jak to działa:
+
+- **Każda komenda idzie dopiero po odpowiedzi gry na poprzednią.** Nic nie
+  leci na ślepo. Gdy gra milczy, zestaw czeka 3 s i idzie dalej.
+- **Prowadzisz kuca za wodze, a każesz go zaprząc** — gra odpowie
+  `Ten kon jest przez kogos prowadzony.` (tak było u Ciebie 7.10). Zestaw
+  wtedy sam wysyła `kpusc kuca` i zaprzęga jeszcze raz.
+- **Ogłowie albo wodze już są na kucu** — gra odmówi (`Co takiego chcesz
+  zalozyc?`), bo nie masz ich wtedy przy sobie. To nie przerywa, idzie dalej.
+- **Nie ma tu kuca albo wozu** (`Zaprzegnij konia do wozu?`) — stop. Nie
+  wsiada na wóz, którego nie zaprzągł.
+- Na koniec jeden wiersz, np. `(kuc) gotowe: oglowie zalozone; wodze
+  przyczepione; kuc puszczony; zaprzegniety do prostego drewnianego wozu;
+  siedzisz na wozie (zejscie: /zw)`. Gdy coś poszło inaczej — co dokładnie
+  powiedziała gra.
+- **Gdzie zostawiłeś wóz.** Przy zaprzęganiu i przy każdym `Schodzisz z …
+  wozu` zestaw zapisuje lokację (z GMCP). Pamięta ją też po `reload`
+  i restarcie Mudleta. Widać ją w karcie `kuc`, np. „woz stoi: Glowna aleja
+  w Ereborze (Erebor), 07.10 10:41".
+
+Twoje stare aliasy `/ww` (wejdź na wóz), `/zw` (zejdź z wozu), `/wbdw`,
+`/wbzw` i `/wrdw` (bale, ruda i węgiel do wozu i z wozu) działają jak
+dotąd. Nic z nimi nie robiłem.
+
+**Po pierwszym teście w grze (7.10 wieczorem) poprawiłem dwie rzeczy:**
+- `kuc zaprzeg` tam, gdzie **nie było wozu**: gra odpowiedziała dwa razy
+  `Erm... Slucham?`, a zestaw pisał „już zaprzęgnięty?" i mimo to wysłał
+  `wejdz na woz`. Teraz to stop z „nie ma tu wozu?" i nic więcej nie idzie.
+- `kuc prowadz`, gdy ogłowie i wodze **już były na kucu**: wszystko się
+  udało, a podsumowanie było pomarańczowe („gra nie przyjęła…"). Gdy kuca
+  udało się chwycić albo zaprząc, odmowa przy ogłowiu i wodzach znaczy „już
+  były na kucu" — teraz podsumowanie jest zielone: „gotowe: oglowie juz bylo
+  na kucu; wodze juz byly przyczepione; prowadzisz kuca".
+
+**Czego jeszcze nie umiem:** wyprzęgania, zdejmowania ogłowia i wodzy
+(w pomocy gry: `kzdejmij`, `kodczep`), siodłania (`kosiodlaj`), oddania kuca
+do stajni i wozu do wozowni. Tych komend nie ma w żadnym Twoim logu, a nie
+zgaduję, co gra na nie odpowie. Zrób to raz ręcznie i wklej mi log — dopiszę.
+
+**Czego nie sprawdziłem w grze:** samej serii. Każda z tych komend zadziałała
+u Ciebie 7.10 osobno, wpisana ręcznie, ale nigdy nie poszły jedna po drugiej
+z zestawu. Log nie ma echa Twoich komend, więc ich brzmienie wziąłem ze
+składni, którą podaje gra (`kpomoc`, `Zaloz co komu?`, `Zaprzegnij konia do
+wozu?`). Jeśli wiersz `(kuc)` powie coś dziwnego, wklej mi kawałek logu.
+
+**Poprawka przy okazji.** Bale, które bierzesz z wozu (`Bierzesz drewniany
+bal z prostego drewnianego wozu zaprzegnietego w …`), zbrojownia brała za
+podniesione **z ziemi** i zapisywała z doklejoną nazwą wozu i kuca. Teraz
+wóz to Twój pojemnik, jak plecak, i nic z niego nie trafia do katalogu.
+Do wieczora 7.10 uzbierały się 4 takie wpisy (`drewniany bal z prostego
+drewnianego wozu …` i podobne). Razem z innymi śmieciami, opisanymi niżej przy
+„Górniku", jest ich 12. Mogę je usunąć, gdy zamkniesz Mudleta.
+
+### Górnik — sam kopie, stawia podpory i wozi rudę (7.10.2026)
+
+Prośba: *„chcę mieć automatycznego górnika, czyli skrypt, który będzie mi
+zabierał bale z wozu, ustawiał bale i wsuwał bal, czyli tworzył podporę,
+potem kuł aż do otworzenia przejścia, zbierał rudy z ziemi i zanosił do wozu,
+brał bale znowu, wracał do kopalni itd."*
+
+7.10 przebiłeś ręcznie 10 ścian w kopalni cyny i miedzi na stoku Samotnej
+Góry, a potem kilka w kopalni węgla. Teraz cały ten cykl robi jedna komenda:
+
+1. **Przy wozie:** `wloz rudy do wozu`, potem `wez bale z wozu` (na podporę
+   trzeba 3 bali).
+2. **Wejście do kopalni** i marsz chodnikiem aż do ściany (lokacji bez
+   wyjścia w stronę kucia).
+3. **Podpora:** `ustaw bal`, `ustaw bal`, `wsun bal`. Gdy gra powie „Aby zbic
+   stemple, potrzebujesz jeszcze gwozdzi.", sam wyjmie gwoździe z plecaka.
+   W samym wejściu podpory nie stawia, bo to lokacja stała.
+4. **Kucie:** `kuj na zachod` aż do „Sciana peka. Korytarz przedluza sie na
+   zachod.". **W trakcie kucia nic nie wysyła**, bo każda komenda przerywa
+   kucie. Gdy kucie się urwie, kuje dalej.
+5. **Zbieranie:** `wez rudy` tam, gdzie kułeś. W drodze powrotnej podnosi też
+   rudę, która gdzieś została po drodze.
+6. **Powrót do wozu** i od nowa.
+
+| komenda | co robi |
+|---|---|
+| `gornik start` | cykl, aż skończą się bale albo gwoździe |
+| `gornik start 5` | tylko 5 ścian i stop przy wozie |
+| `gornik stop` albo **F9** | stój |
+| `gornik raz` albo `/gs w` | jedna runda tam, gdzie stoisz (podpora, kucie, zbieranie) — jak stare `/gs` |
+| `gornik` | karta: kopalnia, w której jesteś, ile wykopałeś, ile jest w wozie |
+| `gornik kopalnie` | co wiem o kopalniach: wejścia, komendy, kierunki |
+| `wl gornik` | od środka: w jakiej jest fazie, ostatnie komendy i zdarzenia |
+
+**Zanim wpiszesz `gornik start`:** stań przy wozie przed kopalnią (albo
+w kopalni), **trzymaj oskard** (`Trzymasz oburacz stalowy dlugi oskard.`),
+miej gwoździe w rękach albo w plecaku i bale w wozie. Na początku zestaw sam
+wpisze `i`, żeby sprawdzić, co masz przy sobie.
+
+**Znam dwie kopalnie:**
+
+- **Cyna i miedź** — stok Samotnej Góry („Strome, skaliste zbocze Samotnej
+  Gory"). Log nie pokazuje Twoich komend, więc **nie wiem, jak do niej
+  wchodzisz**. Wejdź do niej raz ręcznie przy załadowanym zestawie. Zestaw
+  zapamięta komendę i napisze `(gornik) … zapamietalem komende wejscia '…'`.
+  Od tej chwili `gornik start` działa.
+- **Węgiel** — „Kamienista polana w cieniu Gor Mirkwoodu". Wejście to
+  wyjście `kopalnia`, więc działa od razu. Węgiel zbiera `wez wegle`, bo
+  `wez rudy` daje tam „Wez co?".
+
+**Nowa kopalnia:** stań przed nią i wpisz `gornik nowa [nazwa]`. Potem wejdź
+ręcznie i raz zacznij kuć. Wejście, komendę i kierunek zapamiętam sam. Gdyby
+coś nie wyszło: `gornik wejscie [komenda]`, `gornik kierunek [kierunek]`.
+
+**Sam staje, gdy:**
+- skończą się bale w wozie albo udźwigniesz mniej niż 3,
+- skończą się gwoździe,
+- nie trzymasz oskarda,
+- ktoś Cię zaatakuje — **na stoku krążą wilki**, 7.10 trzy razy Cię
+  zaatakowały; walcz sam, bo w rękach masz oskard, nie miecze,
+- spadnie Ci zdrowie,
+- gra odbije ruch („Nie widzisz zadnego wyjscia prowadzacego na …"),
+- znajdziesz się poza kopalnią,
+- przyjdzie test antybotowy z mędrcem.
+
+Po każdym stopie powie dlaczego, ile ścian przebił i co niesiesz.
+
+Stary skrypt „Gornik" usypiam przy ładowaniu, a jego `/gs` robi teraz to
+samo co `gornik raz`. Stary wysyłał tylko **jedno** `kuj`. Gdy kucie urwało
+się przed przebiciem, czekał w nieskończoność. Nie znał też dzisiejszego
+zdania o brakujących gwoździach.
+
+**Czego jeszcze nie umiem:**
+- **Wynoszenia gruzu**, gdy go za dużo. Wiki: wtedy nie da się chodzić ani
+  kuć; brzmienia tej linii nie znam.
+- **Odnawiania starych podpór.** Wiem już, co mówi `ob podpore`: „…zdola
+  jeszcze wytrzymac okolo czterech dni.".
+- **Rozpoznawania zawału.**
+
+Gdy coś takiego zobaczysz, wklej mi log.
+
+**Czego nie sprawdziłem w grze:** całego cyklu. W testach chodzi po
+symulowanej kopalni, zbudowanej z Twoich dzisiejszych logów: te same linie
+gry, ten sam układ lokacji i GMCP. Za pierwszym razem patrz, co robi, i trzymaj
+palec na F9. Gdy wiersz `(gornik)` powie coś dziwnego, wpisz `wl gornik`
+i wklej mi to razem z kawałkiem logu.
+
+**Poprawki przy okazji:**
+- Linia z rąbania drzewa „Bierzesz zamach i z calej sily rabiesz w drzewo…"
+  trafiała do katalogu znalezisk jako dwie „rzeczy". Uzbierało się 8 takich
+  wpisów i 4 z wozu, razem 12 śmieci. Mogę je usunąć, gdy zamkniesz Mudleta.
+- Moduł `kuc` brał nazwę miejsca, w którym stoi wóz, z niewłaściwego pola GMCP.
+  W grze nie zapamiętałby nic. Teraz działa jak łazik.
+
+**Po pierwszym wieczorze w grze (7.10, log `20-40-24`)** — górnik przebił
+kilkanaście ścian, ale trzy razy stanął. Wszystkie trzy przyczyny są
+poprawione:
+
+1. **„nie widze drogi powrotnej" w ciemnym przodku.** Z każdą ścianą chodnik
+   jest dłuższy (przodek był po 3, 5, 7… aż 10 lokacjach), a głęboko jest
+   **ciemno**: „Panujacy mrok nie pozwala ci dokladnie okreslic gdzie sie
+   znajdujesz." i „Zdaje ci sie ze nie ma stad wyjscia.". Gra nie podaje wtedy
+   wyjść, choć one są. Teraz górnik idzie po ciemku **na pamięć**: z powrotem
+   w stronę, z której przyszedł, a do ściany próbuje iść w stronę kucia.
+   Gdy gra powie „Nie widzisz zadnego wyjscia prowadzacego na zachod.", to
+   znaczy „tu jest ściana" — i stawia podporę. Rudy po ciemku gra nazywa
+   krócej („ciemna skala", „matowa skala") — też je rozpoznaje. Zrobiłeś
+   potem najlepszą rzecz: **sferę blasku** — w jej świetle wszystko widać
+   normalnie. Gdy zgaśnie w głębi chodnika, górnik już sobie poradzi.
+2. **„mam tylko 1 bali" na pierwszym starcie.** Miałeś w rękach 13 węgli
+   z drugiej kopalni, a `wloz rudy do wozu` węgla nie bierze („Wloz co do
+   czego?"). Z węglem nie udźwignąłeś bali. Teraz przy wozie odkładam
+   **wszystko, co niesiesz**, każde swoją komendą (`wloz wegle do wozu` też),
+   a węgiel liczę kopalni węgla.
+3. **„gra nie odpowiedziala na 'ustaw bal'".** W przodku stały już dwa
+   stemple bez belki („Tunel jest podparty dwoma balami."), a gra na `ustaw
+   bal` mówi wtedy „Nie ustawisz wiekszej ilosci bali.". Teraz od razu
+   `wsun bal` i dalej.
+
+**Nowe przy okazji:** zamiast 30 linii „Drewniany bal jest zbyt ciezki…" przy
+braniu bali z wozu jest jedna: `(gornik) w wozie zostalo 34 bali (starczy na
+11 podpor)`. Gdy zostaną mniej niż 3, ostrzega, że to ostatnia podpora.
+
+### Drwal — ścina, ociosuje, bale do wozu (7.10.2026)
+
+Prośba: *„chcę drwala"*. Górnik zużywa 3 bale na każdą podporę, a wieczorem
+w wozie zostały dwa. Rano i po południu robiłeś bale ręcznie: `/zt` (zetnij
+drzewo), kilka razy `/oc` (ociosaj drzewo), `/wbdw` (bale do wozu) — kilkanaście
+komend na jedno drzewo. Teraz robi to:
+
+| komenda | co robi |
+|---|---|
+| `drwal tutaj` | ścina w **tej** lokacji drzewo po drzewie, aż drzew zabraknie |
+| `drwal start` | to samo, a potem **jedzie wozem** do następnej lokacji lasu i tak dalej |
+| `drwal start e` | jw., pierwszy krok na wschód |
+| `drwal stop` albo **F9** | stój |
+| `drwal` | karta: ile ściąłeś, gdzie było najwięcej bali |
+| `drwal zasieg 6` | jak daleko (kroków od startu) wolno mu odjechać; `0` = bez limitu |
+| `drwal odstep 120` | lokacje wycięte w ciągu tylu minut przejeżdża bez zatrzymania |
+| `drwal obszar wl` / `wyl` | trzymaj się obszaru, w którym zacząłeś (domyślnie tak) |
+| `wl drwal` | od środka: faza, timery, ostatnie zdarzenia |
+
+Jak to wygląda w jednej lokacji (dokładnie Twoja kolejność z logów):
+
+1. `zejdz z wozu` (jeśli na nim siedzisz),
+2. `ociosaj drzewo` — gdy leży tu ścięte drzewo (7.10 po południu zaczynałeś
+   od „Dorodna sosna." — 2 bale bez ścinania),
+3. `zetnij drzewo` i **czeka**, aż drzewo padnie („…z przerazliwym trzaskiem
+   pada na ziemie."); w trakcie ścinania nic nie wysyła,
+4. `ociosaj drzewo`, aż gra powie „Nie mozesz juz bardziej obciosac tego
+   drzewa." — każde ociosanie to jeden bal na ziemi (z drzewa wychodzi 0–6),
+5. `wez bale` + `wloz bale do wozu`, aż na ziemi nic nie zostanie (udźwigniesz
+   4, więc przy 6 balach robi to dwa razy),
+6. następne drzewo. Gdy gra powie „Nie widzisz takiego drzewa w okolicy.",
+   lokacja jest wycięta.
+
+`drwal start` wsiada wtedy na wóz (`wejdz na woz`) i jedzie dalej tym samym
+silnikiem co łazik — z mapą, omijaniem ślepych uliczek i zasięgiem. Wóz jedzie
+z Tobą tylko, gdy na nim siedzisz, więc **żaden ruch nie idzie bez wozu**.
+Lokacje, które nie są lasem (ścieżka, trakt), tylko przejeżdża. Na koniec:
+`(drwal) koniec - przejechalem caly las w zasiegu … sciete drzewa: N, bali: M`.
+
+**Sam staje, gdy:**
+- ktoś Cię zaatakuje (wilki!),
+- spadnie Ci zdrowie,
+- pęknie oskard („Musisz miec odpowiednie narzedzie by obciosywac drzewa."),
+- nie ma tu wozu (wziął bale, a „Wloz co do czego?"),
+- przyjdzie test antybotowy z mędrcem.
+
+**Gdy jesteś zmęczony** („Jestes zbyt zmeczony by obciosywac drzewa.") — nie
+staje, tylko **odpoczywa**: co minutę próbuje znowu, a gdy GMCP powie, że
+wypocząłeś, wraca od razu. Po pół godzinie zmęczenia staje.
+
+**Zanim wpiszesz `drwal start`:** stań w lesie przy wozie z zaprzęgniętym
+kucem (`kuc zaprzeg`) i trzymaj oskard albo topór. Pierwszy raz patrz, co
+robi, i trzymaj palec na F9.
+
+**Czego nie wiem (nie ma tego w logach):**
+- co gra mówi na `ociosaj drzewo`, gdy nic nie leży — zakładam „Nie widzisz
+  takiego drzewa w okolicy." albo ciszę (oba działają),
+- czy da się ścinać, siedząc na wozie — zawsze schodzę; gdyby ścinanie nie
+  ruszyło, raz schodzę z wozu i próbuję jeszcze raz,
+- co mówi **pełny wóz** — gdy gra odpowie coś nieznanego na `wloz bale do
+  wozu`, drwal stanie i powie dlaczego,
+- jak szybko las odrasta — stąd `drwal odstep`.
+
+Twoje aliasy `/zt`, `/oc`, `/wbdw` działają jak dotąd.
+
+**Czego nie sprawdziłem w grze:** niczego z tego — drwal chodzi w testach po
+symulowanym lesie zbudowanym z Twoich logów z 7.10 (te same linie gry, ten sam
+GMCP). Gdy wiersz `(drwal)` powie coś dziwnego, wpisz `wl drwal` i wklej mi to
+razem z kawałkiem logu.
+
 ### Kolory walki — kto kogo i jak mocno
 
 Od 27.09.2026 linie walki koloruje **jeden** skrypt, a nie cztery naraz.

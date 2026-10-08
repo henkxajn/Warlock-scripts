@@ -452,6 +452,38 @@ jest ostatnim skryptem profilu (snapshot 2026-09-20#11-02-36: linia 22901,
 oba łaziki 17125 i 17742), więc nasz zestaw ładuje się po nich także przy
 starcie Mudleta.
 
+### B20. „Gornik" (`/gs`): jedna runda, jedno `kuj`, a gwoździe po starej linii
+
+**Gdzie.** `modules/legacy/user/scripts/gornik.lua` (`isActive="yes"`,
+folder `2026-02-21#20-32-00`).
+
+**Co robi.** `/gs <kierunek>` wysyła naraz `ustaw bal;ustaw bal` i `wsun bal`,
+czeka na „konczysz prace nad podpora", wysyła **jedno** `kuj na <kierunek>`,
+czeka na „korytarz" + „przedluza" w buforze 12 linii, potem `wez rudy`
+i `wez wegle`, zbiera linie łupu przez 2,5 s ciszy i staje. Przez cały czas
+trzyma trigger `^.*$` na każdej linii.
+
+**Usterki** (zmierzone na logu `2026-10-07#10-32-27`):
+- kucie przerwane przed przebiciem (`Przestajesz kuc sciane.` — każda inna
+  komenda w trakcie kucia je przerywa, 1× w tym logu) zostawia skrypt
+  czekającego w nieskończoność: drugiego `kuj` nie wyśle;
+- brak gwoździ w rękach gra opisuje dziś zdaniem `Aby zbic stemple,
+  potrzebujesz jeszcze gwozdzi.`, a skrypt szuka „Masz zbyt malo gwozdzi"
+  + „aby zbic cala konstrukcje" — i znowu czeka na podporę, która nie powstanie;
+- `wez wegle` idzie zawsze, także w kopalni cyny i miedzi (`Wloz co do
+  czego?` 8× przy `/wrdw` w tym samym logu — to samo przy wozie);
+- woz, bale i droga do ściany są poza nim — cały cykl robiłeś ręcznie.
+
+**Co już zrobione (07.10.2026).** `modules/gornik.lua` to następca: przy
+ładowaniu woła `Gornik:stop(true)` i ubija jego alias `/gs` (`killAlias`
+z ID jako tekstem), a własne `/gs` robi to samo co `gornik raz`. Zna obie
+linie o gwoździach (starą zostawił jako drugi wzorzec).
+
+**Propozycja.** Wyłączyć skrypt w profilu: dopisany do
+`tools/profil_wylacz_przejete.py` (Mudlet zamknięty, procedura z CLAUDE.md).
+Do tego czasu usypianie przy ładowaniu wystarcza — `wl-bootstrap` ładuje się
+po skryptach profilu (B19), a Mudlet i tak wykonuje kod wyłączonego skryptu.
+
 ---
 
 ## C. Usterki w paczce zewnętrznej (`warlock_scripts`) — do zgłoszenia upstreamowi

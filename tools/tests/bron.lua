@@ -174,6 +174,9 @@ ok(B.rozbierz("6 Z trudem gleboko tniesz zwinnego pobliznionego hobgoblina lodow
 ok(B.czyBron("Dlugi lsniacy miecz otoczony wyrazna czarna poswiata"), "miecz to bron")
 ok(B.czyBron("Kunsztowny zielonkawy espadon otoczony nikla brazowa poswiata"), "espadon to bron")
 ok(not B.czyBron("Stalowa owalna tarcza"), "tarcza to nie bron")
+-- Oskard gornika (log 2026-10-07: "Trzymasz oburacz stalowy dlugi oskard.")
+-- peknietego w kopalni nie zastepujemy mieczem z plecaka.
+ok(not B.czyBron("Stalowy dlugi oskard"), "oskard (narzedzie gornika) to nie bron do wymiany na miecz")
 
 -- ===========================================================================
 print("\n-- Twoj miecz peka: wymiana --")

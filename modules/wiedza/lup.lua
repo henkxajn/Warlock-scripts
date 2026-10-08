@@ -223,12 +223,18 @@ end
 -- Nierozpoznany pojemnik zwraca nil i linia idzie dalej, do przypadku "ziemia".
 local POJEMNIKI = {
   { rdzen = "plecak", rodzaj = "pojemnik" },   -- wlasny - przekladanie
+  { rdzen = "woz",    rodzaj = "pojemnik" },   -- wlasny woz: bale, skaly (log 2026-10-07#10-32-27)
   { rdzen = "skrzyn", rodzaj = "skrzynia" },   -- swiata - prawdziwe nabycie
   { rdzen = "urn",    rodzaj = "skrzynia" },
 }
 
 function lup.rodzajPojemnika(fraza)
-  local ostatnie = wl.txt.norm(fraza):match("(%S+)%s*$")
+  -- Zaprzegniety woz nazywa sie dalej: "z prostego drewnianego wozu
+  -- ZAPRZEGNIETEGO W wlochatego krepego kuca" - ostatnie slowo to kuc, nie
+  -- woz. Bez tego odciecia bale z wozu szly do katalogu jako znalezione na
+  -- ziemi, z nazwa wozu i kuca doklejona do nazwy bala (07.10.2026).
+  local f = wl.txt.norm(fraza):gsub("%s+zaprzegniet%a*%s+w%s+.+$", "")
+  local ostatnie = f:match("(%S+)%s*$")
   if not ostatnie then return nil end
   for _, p in ipairs(POJEMNIKI) do
     if ostatnie:sub(1, #p.rdzen) == p.rdzen then return p.rodzaj end
@@ -239,6 +245,10 @@ end
 function lup.linia(tekst)
   local l = wl.txt.clean(tekst):gsub("^[>%s]+", "")
   if l == "" then return nil end
+  -- "Bierzesz zamach i z calej sily rabiesz w drzewo, utwierdzajac w nim
+  -- ostrze ..." to zamach przy scinaniu drzewa, nie podniesienie - do 07.10
+  -- szly z niego do katalogu dwie "rzeczy" na kazda lokacje (8 wierszy).
+  if l:find("^Bierzesz zamach") then return nil end
 
   -- 0. Rytual pogrzebowy. Nie wypisuje rzeczy - podaje tylko, czyje cialo
   --    znika. To jedyny slad, po ktorym da sie pozniej rozpoznac, czyj jest

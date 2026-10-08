@@ -121,6 +121,9 @@ DO_WYLACZENIA = [
     ("Trigger", "niewielkie rana", "malowal CALA linie na jeden zielony na kazde wystapienie slow "
                                    "'niewielka rane' - 635 razy w czterech logach, bez wzgledu na to, kto "
                                    "kogo uderzyl (zielony w schemacie paczki znaczy 'moja obrona')"),
+    # 07.10.2026 - automatyczny gornik (modules/gornik.lua) przejmuje /gs.
+    ("Script", "Gornik", "zastapiony przez modules/gornik.lua - jedna runda i JEDNO 'kuj' (gdy kucie urwalo "
+                         "sie przed przebiciem, czekal w nieskonczonosc); jego /gs dublowalby nowe /gs"),
 ]
 
 # Te maja ZOSTAC wlaczone - kontrola w druga strone po zapisie.
